@@ -13,6 +13,7 @@ on:
     paths:
       - ".github/workflows/blender-cloud-studio.yml"
       - "scripts/**"
+      - "ci/**"
       - "CREATURE_CLASH_WILDHAVEN_Foundation_*.zip"
 
 permissions:
@@ -31,6 +32,25 @@ jobs:
         run: |
           mkdir -p .ci/game
           unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.4_GitHubPages.zip -d .ci/game
+
+      - name: Apply Vite type declaration patch
+        run: |
+          PROJECT_DIR=".ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4"
+          test -d "$PROJECT_DIR/src"
+          cp ci/foundation-overlays/vite-env.d.ts "$PROJECT_DIR/src/vite-env.d.ts"
+
+      - name: Package patched Foundation source
+        run: |
+          cd .ci/game
+          zip -qr "$GITHUB_WORKSPACE/wildhaven-foundation-0.4-patched.zip" CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Upload patched Foundation source
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-foundation-0.4-patched-source
+          path: wildhaven-foundation-0.4-patched.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -68,15 +88,16 @@ jobs:
       - name: Test cloud asset discovery
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
 
-      - name: Install Blender
+      - name: Install Blender and GLB importer dependency
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Run Blender pipeline
         id: blender-pipeline
         env:
           OUTPUT_NAME: ${{ github.event.inputs.output_name || 'wildhaven-cloud-build' }}
+          PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           mkdir -p cloud_output
           blender --background --factory-startup --python scripts/cloud_blender_pipeline.py -- --project-root "$GITHUB_WORKSPACE" --output-dir "$GITHUB_WORKSPACE/cloud_output" --output-name "$OUTPUT_NAME" --require-assets

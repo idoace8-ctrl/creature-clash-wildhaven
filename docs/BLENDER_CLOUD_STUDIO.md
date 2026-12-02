@@ -2,44 +2,34 @@
 
 ## Purpose
 
-The GitHub Actions workflow runs Blender in background mode on a temporary GitHub-hosted runner. It imports existing GLB/GLTF creature assets, saves a `.blend` studio scene, exports normalized GLB files, and writes `build_manifest.json`.
+The GitHub Actions workflow runs Blender in background mode on a temporary GitHub-hosted runner. It imports existing GLB/GLTF creature assets, saves a .blend studio scene, exports normalized GLB files, and writes build_manifest.json.
 
-This is an import/packaging pipeline. It does **not** generate finished organic creature models, sculpting, UVs, textures, deformation rigs, or final animation sets from scratch.
+This is an import/packaging pipeline. It does not generate finished organic creature models, sculpting, UVs, textures, deformation rigs, or final animation sets from scratch.
 
 ## Asset discovery order
 
-The pipeline searches these folders in the repository:
+The pipeline searches assets/creatures/, models/creatures/, public/assets/creatures/, and public/models/creatures/. It also safely extracts top-level files matching CREATURE_CLASH_WILDHAVEN_Foundation_*.zip into a temporary directory and searches the same folder patterns inside the archive. ZIP paths that attempt directory traversal, symbolic links, or excessive expansion are rejected.
 
-1. `assets/creatures/`
-2. `models/creatures/`
-3. `public/assets/creatures/`
-4. `public/models/creatures/`
-
-It also safely extracts top-level files matching `CREATURE_CLASH_WILDHAVEN_Foundation_*.zip` into a temporary directory and searches the same folder patterns inside the archive. ZIP paths that attempt directory traversal, symbolic links, or excessive expansion are rejected.
-
-When an identical model appears in both the canonical `assets/` directory and Vite's `public/assets/` copy, SHA-256 deduplication imports it only once. A canonical repository copy takes precedence over an archived copy.
+When an identical model appears in both the canonical assets/ directory and Vite's public/assets/ copy, SHA-256 deduplication imports it only once. A canonical repository copy takes precedence over an archived copy.
 
 ## Build acceptance rules
 
-The GitHub workflow passes `--require-assets`. A run must discover at least one asset, import it into Blender, and export it again as GLB. A zero-asset or partial import/export is a failed build, not a successful empty studio.
+The GitHub workflow passes --require-assets. A run must discover at least one asset, import it into Blender, and export it again as GLB. A zero-asset or partial import/export is a failed build, not a successful empty studio.
 
-`build_manifest.json` records:
+build_manifest.json records Blender version, source archives and extracted file counts, candidate and duplicate asset counts, imported source files and Blender object counts, exported GLB names, import/export/archive errors, and overall build status.
 
-- Blender version
-- Source archives and extracted file counts
-- Candidate and duplicate asset counts
-- Imported source files and Blender object counts
-- Exported GLB names
-- Import, export, and archive errors
-- Overall build status
+## Web build compatibility patch
 
-## Triggering
+The Foundation 0.4 archive does not currently contain the standard Vite ambient type declaration for CSS imports. The workflow overlays ci/foundation-overlays/vite-env.d.ts into the extracted project's src/ directory before TypeScript validation, then publishes a 14-day wildhaven-foundation-0.4-patched-source artifact. The original ZIP in the repository is not silently overwritten.
 
-The workflow can be started manually from GitHub Actions. It also runs automatically on pushes to `main` when the Blender workflow, scripts, or Foundation ZIP changes.
+## Blender dependencies
 
-The workflow has two independent jobs:
+The Blender job installs Ubuntu's python3-numpy package in addition to Blender because the packaged glTF importer imports NumPy. The runner exposes Ubuntu's Python package directory through PYTHONPATH.
 
-- `validate-game` extracts the Foundation project, installs its pinned npm dependencies, runs the JavaScript tests and offline validation, then creates the Vite production build (which includes the official TypeScript check).
-- `package-creatures` runs the Python asset-discovery tests, installs Blender, imports the creature assets, saves the `.blend` scene, and exports GLB files.
+## Triggering and jobs
 
-The `wildhaven-web-build` and Blender artifact are temporary and retained for 14 days. They are not permanent project storage. A successful Blender job does not imply that the browser game was tested on a physical Android device.
+The workflow can be started manually from GitHub Actions. It also runs automatically on pushes to main when the Blender workflow, CI overlays, scripts, or Foundation ZIP changes.
+
+The validate-game job extracts the Foundation project, applies the Vite CSS type declaration, installs npm dependencies, runs offline validation, and creates the Vite production build. The package-creatures job runs Python asset-discovery tests, installs Blender plus NumPy, imports creature assets, saves the .blend scene, and exports GLB files.
+
+Web, patched-source, and Blender artifacts are temporary and retained for 14 days. They are not permanent project storage. A successful CI build does not imply that the browser game was tested on a physical Android device.
