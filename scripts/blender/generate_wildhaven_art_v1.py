@@ -466,7 +466,7 @@ def create_environment(coll, mats):
         coll.objects.link(obj)
         obj.location = (x, y, z)
         obj.scale = (scale, scale * random.uniform(0.92, 1.13), scale)
-        obj.rotation_euler[2] = random.uniform(-math.pi, math.pi)
+        obj.rotation_euler[1] = random.uniform(-math.pi, math.pi)
         objects.append(obj)
     bpy.data.objects.remove(tree_proto, do_unlink=True)
 
@@ -484,7 +484,7 @@ def create_environment(coll, mats):
         obj.location = (x, surface_height(x, z), z)
         s = random.uniform(0.65, 1.35)
         obj.scale = (s, s * random.uniform(0.8, 1.1), s)
-        obj.rotation_euler[2] = random.uniform(-math.pi, math.pi)
+        obj.rotation_euler[1] = random.uniform(-math.pi, math.pi)
         objects.append(obj)
     bpy.data.objects.remove(shrub_proto, do_unlink=True)
 
@@ -827,21 +827,21 @@ def setup_lighting(scene, lighting_coll):
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     bg.inputs["Color"].default_value = (0.36, 0.49, 0.53, 1)
-    bg.inputs["Strength"].default_value = 0.62
+    bg.inputs["Strength"].default_value = 0.44
 
     # Aim every light at the playable slice instead of relying on guessed Euler angles.
     bpy.ops.object.light_add(type="SUN", location=(-38, 58, -42))
     sun = bpy.context.object
     sun.name = "Wildhaven_Sun"
     aim_camera(sun, (0, 0, 0))
-    sun.data.energy = 3.1
+    sun.data.energy = 2.2
     sun.data.angle = math.radians(22)
     move_to_collection(sun, lighting_coll)
 
     bpy.ops.object.light_add(type="AREA", location=(-24, 34, -28))
     key = bpy.context.object
     key.name = "Meadow_Soft_Fill"
-    key.data.energy = 2800
+    key.data.energy = 1450
     key.data.shape = "DISK"
     key.data.size = 30
     aim_camera(key, (0, 0, 0))
@@ -850,7 +850,7 @@ def setup_lighting(scene, lighting_coll):
     bpy.ops.object.light_add(type="AREA", location=(28, 29, 34))
     rim = bpy.context.object
     rim.name = "River_Rim_Light"
-    rim.data.energy = 2100
+    rim.data.energy = 850
     rim.data.size = 22
     aim_camera(rim, (0, 0, 0))
     move_to_collection(rim, lighting_coll)
@@ -872,7 +872,7 @@ def setup_render(scene, output_dir, render_scale):
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.exposure = 0.55
+    scene.view_settings.exposure = 0.10
     scene.render.image_settings.color_depth = "8"
     scene.render.filepath = str(output_dir / "emerald_meadows_overview.png")
     scene.render.use_compositing = True
@@ -904,7 +904,8 @@ def export_selection(filepath, objects, animations=False):
         filepath=str(filepath),
         export_format="GLB",
         use_selection=True,
-        export_apply=True,
+        # Applying the Armature modifier bakes the pose and removes the glTF mesh->skin link.
+        export_apply=not animations,
         export_animations=animations,
         export_skins=animations,
         export_nla_strips=animations,
@@ -1041,9 +1042,10 @@ def main():
     hero_camera = bpy.data.objects.new("Zephyra_Hero_Camera", hero_camera_data)
     lighting_coll.objects.link(hero_camera)
     # Zephyra faces +Z; place the hero camera on that side to show her face and eyes.
-    hero_camera.location = (5.2, 3.5, 8.2)
-    aim_camera(hero_camera, (0, 1.05, -0.15))
-    hero_camera.data.lens = 48
+    # Three-quarter front/side view shows the fox profile and separates its three tails.
+    hero_camera.location = (8.2, 3.8, 5.2)
+    aim_camera(hero_camera, (0, 1.05, -0.25))
+    hero_camera.data.lens = 46
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
@@ -1094,6 +1096,7 @@ def main():
             "meshes": len(gltf.get("meshes", [])),
             "materials": len(gltf.get("materials", [])),
             "skins": len(gltf.get("skins", [])),
+            "skinned_mesh_nodes": sum(1 for node in gltf.get("nodes", []) if node.get("skin") is not None),
             "animations": [a.get("name") for a in gltf.get("animations", [])],
         }
 
@@ -1137,9 +1140,14 @@ def main():
     validation_warnings = {}
     if missing_environment_nodes:
         validation_warnings["missing_environment_nodes"] = missing_environment_nodes
-    if zephyra_info["skins"] < 1 or not required.issubset(actual):
+    if (
+        zephyra_info["skins"] < 1
+        or zephyra_info["skinned_mesh_nodes"] < 1
+        or not required.issubset(actual)
+    ):
         validation_warnings["character"] = {
             "skin_count": zephyra_info["skins"],
+            "skinned_mesh_nodes": zephyra_info["skinned_mesh_nodes"],
             "expected_animations": sorted(required),
             "actual_animations": sorted(actual),
         }
