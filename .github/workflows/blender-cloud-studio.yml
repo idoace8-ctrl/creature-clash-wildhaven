@@ -107,7 +107,7 @@ jobs:
       - name: Install Blender and GLB importer dependency
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
 
       - name: Run Blender pipeline
         id: blender-pipeline
@@ -131,7 +131,7 @@ jobs:
         id: art-pass
         run: |
           mkdir -p cloud_output/art-v1
-          blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
           test -s cloud_output/art-v1/WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend
           test -s cloud_output/art-v1/emerald_meadows_environment_v1.glb
           test -s cloud_output/art-v1/zephyra_art_v1.glb
