@@ -1,27 +1,19 @@
 # Creature Clash: Wildhaven
 
-Creature Clash: Wildhaven oyun projesinin herkese açık kaynak deposu.
+## 🎮 Oyunu tarayıcıda oyna
 
-## Güncel kaynak paketi
+**[OYUNU AÇ](https://idoace8-ctrl.github.io/creature-clash-wildhaven/)**
 
-**Art V1 – güncel kaynak arşivi**
+Oyunu açmak için ZIP indirmen gerekmez. Bağlantıya dokun; oyun tarayıcıda çalışır.
 
-[CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip dosyasını indir](https://github.com/idoace8-ctrl/creature-clash-wildhaven/raw/refs/heads/main/CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip)
+> **Önizleme notu:** Şu anda yayımlanan web oynanış paketi Foundation 0.4'tür. Foundation 0.8 kaynak arşivi henüz bu depoya yüklenmedi ve web sürümü olarak derlenip doğrulanmadı. Bu nedenle 0.8'i canlı sürüm olarak göstermiyorum.
 
-[SHA-256 doğrulama dosyası](./CREATURE_CLASH_WILDHAVEN_ArtV1_Source.sha256)
+## Kaynaklar
 
-## Depoda neler var?
-
-- Güncel Art V1 kaynak ZIP'i
-- Önceki Foundation 0.4 GitHub Pages paketi
-- Sanat yönü ve Blender iş akışı belgeleri
-- Mobil giriş düzeltmeleri ve geliştirme betikleri
-- Kaynak paketini doğrulayıp yayımlamak için GitHub Actions iş akışları
-
-## Önemli
-
-Bu GitHub sayfası projenin kaynak deposudur; ZIP dosyasını tarayıcıda açarak oyunu doğrudan oynatmazsın. Güncel kaynak paketini indirmek için yukarıdaki bağlantıyı kullan.
+- [GitHub deposundaki dosyalar](https://github.com/idoace8-ctrl/creature-clash-wildhaven)
+- [Eski Foundation 0.4 kaynak arşivi](https://github.com/idoace8-ctrl/creature-clash-wildhaven/blob/main/CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip)
+- [Foundation 0.4 kaynak SHA-256 doğrulaması](./CREATURE_CLASH_WILDHAVEN_ArtV1_Source.sha256)
 
 ## Geliştirme
 
-Proje geliştikçe güncel kaynak paketi ve ilgili belgeler bu depoda yayımlanacaktır.
+Bu depo herkese açıktır. Web oynanış sürümü GitHub Pages üzerinden yayımlanır. Yeni kaynak sürümleri test edilip tarayıcı derlemesi doğrulandıkça canlı oyuna aktarılacaktır.
