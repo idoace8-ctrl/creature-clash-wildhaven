@@ -547,6 +547,7 @@ def create_environment(coll, mats):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=6.4, depth=0.46, location=(sx, sy + 0.23, sz))
     dais = bpy.context.object
     dais.name = "Observatory_Dais"
+    dais.rotation_euler[0] = math.pi / 2
     assign_material(dais, mats["stone_warm"])
     move_to_collection(dais, coll)
     bevel = dais.modifiers.new("Worn Dais Edge", "BEVEL")
@@ -659,7 +660,7 @@ def create_zephyra(coll, mats):
                               0.105, mats["ear_inner"], coll, "ear_left" if side < 0 else "ear_right", 0.15))
 
     # Forehead wind crystal and eyebrow tufts.
-    parts.append(add_ico("Zephyra_Forehead_Crystal", (0, 1.71, 1.30), (0.15, 0.23, 0.12), mats["crystal"], coll, 2, "head"))
+    parts.append(add_ico("Zephyra_Forehead_Crystal", (0, 1.71, 1.30), (0.15, 0.23, 0.12), mats["crystal_char"], coll, 2, "head"))
     parts.append(add_leaf("Zephyra_Brow_Tuft", (-0.12, 1.63, 1.35), (-0.27, 1.78, 1.42), 0.10, mats["fur_warm"], coll, "head"))
     parts.append(add_leaf("Zephyra_Brow_Tuft", (0.12, 1.63, 1.35), (0.27, 1.78, 1.42), 0.10, mats["fur_warm"], coll, "head"))
 
@@ -793,8 +794,8 @@ def create_vfx(coll, mats):
     objects.append(add_curve("VFX_Wind_Glide_Ribbon_C", [
         (-0.8, 0.1, 0.2), (-0.2, 0.48, -0.55), (0.7, 0.75, -0.85), (1.35, 0.25, -0.45)
     ], 0.022, mats["gold_emissive"], coll))
-    objects.append(add_torus("VFX_Bond_Sigil_Ring", (0, 0.08, 0), 0.88, 0.035, mats["gold_emissive"], coll, (0, 0, 0)))
-    objects.append(add_torus("VFX_Bond_Inner_Ring", (0, 0.10, 0), 0.58, 0.018, mats["ice_emissive"], coll, (math.radians(12), 0, 0)))
+    objects.append(add_torus("VFX_Bond_Sigil_Ring", (0, 0.08, 0), 0.88, 0.035, mats["gold_emissive"], coll, (math.pi / 2, 0, 0)))
+    objects.append(add_torus("VFX_Bond_Inner_Ring", (0, 0.10, 0), 0.58, 0.018, mats["ice_emissive"], coll, (math.pi / 2, math.radians(12), 0)))
     for i in range(12):
         angle = i * math.tau / 12
         x, z = math.cos(angle)*0.9, math.sin(angle)*0.9
@@ -902,7 +903,7 @@ def export_selection(filepath, objects, animations=False):
         export_animations=animations,
         export_skins=animations,
         export_nla_strips=animations,
-        export_yup=True,
+        export_yup=False,
     )
     try:
         bpy.ops.export_scene.gltf(**kwargs)
@@ -1026,14 +1027,14 @@ def main():
     overview_camera_data = bpy.data.cameras.new("Emerald_Meadows_Overview_Camera")
     overview_camera = bpy.data.objects.new("Emerald_Meadows_Overview_Camera", overview_camera_data)
     lighting_coll.objects.link(overview_camera)
-    overview_camera.location = (68, -88, 68)
+    overview_camera.location = (68, 68, -88)
     aim_camera(overview_camera, (-2, 0.5, 0))
     overview_camera.data.lens = 48
 
     hero_camera_data = bpy.data.cameras.new("Zephyra_Hero_Camera")
     hero_camera = bpy.data.objects.new("Zephyra_Hero_Camera", hero_camera_data)
     lighting_coll.objects.link(hero_camera)
-    hero_camera.location = (4.8, -7.8, 3.4)
+    hero_camera.location = (4.8, 3.4, -7.8)
     aim_camera(hero_camera, (0, 1.1, 0.0))
     hero_camera.data.lens = 58
 
