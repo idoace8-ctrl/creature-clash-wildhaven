@@ -228,3 +228,71 @@ jobs:
           path: cloud_output/art-v1/
           if-no-files-found: warn
           retention-days: 14
+
+  generate-visual-v2:
+    name: Generate Emerald Meadows Visual V2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Blender renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+
+      - name: Check Blender generator syntax
+        run: python3 -m py_compile scripts/blender/generate_wildhaven_art_v2.py
+
+      - name: Build V2 environment, props and VFX in Blender
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/art-v2
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_wildhaven_art_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v2" --render-scale 0.72
+
+      - name: Validate V2 manifest and deliverables
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("cloud_output/art-v2")
+          manifest = json.loads((root / "wildhaven_art_v2_manifest.json").read_text(encoding="utf-8"))
+          required = [
+              "emerald_meadows_environment_v2.glb",
+              "wind_vfx_kit_v2.glb",
+              "bond_vfx_kit_v2.glb",
+              "water_vfx_kit_v2.glb",
+              "emerald_meadows_overview_v2.png",
+              "emerald_meadows_gameplay_v2.png",
+              "forgotten_observatory_detail_v2.png",
+              "WILDHAVEN_Emerald_Meadows_Visual_V2.blend",
+          ]
+          missing = [name for name in required if not (root / name).is_file() or (root / name).stat().st_size == 0]
+          if missing:
+              raise SystemExit("Missing V2 outputs: " + ", ".join(missing))
+          if manifest.get("status") != "created":
+              raise SystemExit("Art V2 manifest did not pass: " + json.dumps(manifest, ensure_ascii=False))
+          env = manifest["files"]["emerald_meadows_environment_v2.glb"]
+          if env["meshes"] < 8 or env["materials"] < 8:
+              raise SystemExit("Environment GLB is unexpectedly sparse: " + json.dumps(env))
+          print("Art V2 validated:", json.dumps({
+              "blender": manifest["blender_version"],
+              "environment": env,
+              "previews": manifest["previews"],
+              "counts": manifest["counts"],
+          }, ensure_ascii=False))
+          PY
+
+      - name: Upload Emerald Meadows Visual V2
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-emerald-meadows-visual-v2
+          path: cloud_output/art-v2/
+          if-no-files-found: warn
+          retention-days: 14
