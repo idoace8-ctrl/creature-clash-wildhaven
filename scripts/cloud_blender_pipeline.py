@@ -57,7 +57,7 @@ def import_asset(path: Path, collection):
 
 
 def export_asset(item, output_dir: Path, used_names: set[str]):
-    source = Path(item["path"])
+    source = Path(item["file"])
     stem = source.stem
     export_name = f"{stem}_cloud.glb"
     suffix = 2
