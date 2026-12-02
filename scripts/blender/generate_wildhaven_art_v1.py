@@ -212,7 +212,7 @@ def add_leaf(name, base, tip, width, mat, coll, bone=None, thickness=0.13):
             b = row * sides + (col + 1) % sides
             c = (row + 1) * sides + (col + 1) % sides
             d = (row + 1) * sides + col
-            faces.append((a, b, c, d))
+            faces.append((a, d, c, b))
     mesh = bpy.data.meshes.new(name + "_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(mat)
@@ -398,7 +398,9 @@ def scatter_grass(coll, materials, count=760):
                 tuple(tip + Vector((0, length * 0.13, 0))),
             ])
             faces.append((start, start + 1, start + 2))
-            mat_ids.append(random.randrange(len(materials)))
+            faces.append((start + 2, start + 1, start))
+            mat_id = random.randrange(len(materials))
+            mat_ids.extend((mat_id, mat_id))
     mesh = bpy.data.meshes.new("Meadow_Grass_Cluster_Mesh")
     mesh.from_pydata(verts, [], faces)
     for mat in materials:
@@ -869,7 +871,6 @@ def setup_render(scene, output_dir, render_scale):
     scene.view_settings.view_transform = "AgX"
     scene.render.image_settings.color_depth = "8"
     scene.render.filepath = str(output_dir / "emerald_meadows_overview.png")
-    scene.camera.data.lens = 48
     scene.render.use_compositing = True
     scene.use_nodes = True
     nodes = scene.node_tree.nodes
@@ -1060,6 +1061,8 @@ def main():
 
     # Save the native scene before exporting; the .blend remains the editable source.
     scene.camera = overview_camera
+    scene.render.resolution_x = int(1440 * max(0.45, min(1.0, args.render_scale)))
+    scene.render.resolution_y = int(900 * max(0.45, min(1.0, args.render_scale)))
     scene.render.filepath = str(out / "emerald_meadows_overview.png")
     blend_path = out / "WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
