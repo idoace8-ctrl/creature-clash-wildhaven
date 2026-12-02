@@ -31,7 +31,7 @@ class WildhavenArtDirectionTests(unittest.TestCase):
 
     def test_generator_does_not_claim_final_art_or_mobile_validation(self) -> None:
         source = (ROOT / "scripts/blender/generate_wildhaven_art_v1.py").read_text(encoding="utf-8")
-        self.assertIn("not final sculpt/hand-painted production art", source)
+        self.assertIn("not a claim of final sculpt/hand-painted production art", source)
         self.assertIn("No browser or physical Android runtime test", source)
         self.assertIn("export_yup=False", source)
 
