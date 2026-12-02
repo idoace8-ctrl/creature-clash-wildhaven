@@ -39,6 +39,15 @@ try {
     page.on('console', onWorldReady);
   });
 
+  await page.addInitScript(() => {
+    const target = window as unknown as { __wildhavenRafFrames?: number };
+    target.__wildhavenRafFrames = 0;
+    const original = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => original((timestamp) => {
+      target.__wildhavenRafFrames = (target.__wildhavenRafFrames ?? 0) + 1;
+      callback(timestamp);
+    });
+  });
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     const value = message.text();
@@ -49,6 +58,7 @@ try {
     failures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText ?? 'request failed'}`);
   });
 
+  await page.bringToFront();
   const response = await page.goto('http://127.0.0.1:4173/', {
     waitUntil: 'domcontentloaded',
     timeout: 30_000,
@@ -118,6 +128,23 @@ try {
   if (failures.length > 0) process.exitCode = 1;
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
+  const diagnostics = await page.evaluate(() => {
+    const canvas = document.getElementById('renderCanvas') as HTMLCanvasElement | null;
+    const gl = canvas?.getContext('webgl2') as WebGL2RenderingContext | null;
+    return {
+      visibility: document.visibilityState,
+      hidden: document.hidden,
+      fps: document.getElementById('fps-readout')?.textContent ?? null,
+      status: document.getElementById('status-readout')?.textContent ?? null,
+      canvas: canvas ? { width: canvas.width, height: canvas.height, clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight } : null,
+      rafFrames: (window as unknown as { __wildhavenRafFrames?: number }).__wildhavenRafFrames ?? null,
+      gl: gl ? {
+        version: gl.getParameter(gl.VERSION),
+        renderer: gl.getParameter(gl.RENDERER),
+      } : null,
+    };
+  }).catch((diagnosticError) => String(diagnosticError));
+  console.error('Runtime diagnostics:', diagnostics);
   console.error('Browser console:', consoleMessages.slice(-30));
   console.error('Console errors:', consoleErrors);
   console.error('Page errors:', pageErrors);
