@@ -1,8 +1,9 @@
 declare module '@babylonjs/core/Loading/sceneLoader' {
-  import { AnimationGroup, Scene, TransformNode } from '@babylonjs/core';
+  import { AnimationGroup, Mesh, Scene, TransformNode } from '@babylonjs/core';
 
   interface AssetContainer {
     rootNodes: TransformNode[];
+    meshes: Mesh[];
     transformNodes: TransformNode[];
     animationGroups: AnimationGroup[];
     addAllToScene(): void;
