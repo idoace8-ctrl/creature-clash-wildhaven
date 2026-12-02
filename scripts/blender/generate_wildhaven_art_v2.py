@@ -332,6 +332,13 @@ def join_group(objects, name):
     return result
 
 
+def join_by_prefix(coll, prefix, name):
+    items=[o for o in list(coll.objects) if o.type=="MESH" and o.name.startswith(prefix)]
+    if len(items)<2:
+        return items[0] if items else None
+    return join_group(items,name)
+
+
 def grass_field(coll, materials, count=720):
     verts, faces, indices = [], [], []
     for _ in range(count):
@@ -634,12 +641,16 @@ def export_glb(path,objects):
         obj.hide_set(False)
         obj.select_set(True)
     bpy.context.view_layer.objects.active=selected[0]
-    bpy.ops.export_scene.gltf(
+    options=dict(
         filepath=str(path),export_format="GLB",use_selection=True,
         export_apply=True,export_animations=False,export_yup=False,
-        export_materials="EXPORT",export_vertex_color="ACTIVE",
-        export_cameras=False,export_lights=False,
+        export_materials="EXPORT",export_cameras=False,export_lights=False,
     )
+    # Vertex-color export property differs across bundled glTF exporter revisions.
+    try:
+        bpy.ops.export_scene.gltf(**options, export_vertex_color="ACTIVE")
+    except TypeError:
+        bpy.ops.export_scene.gltf(**options)
     bpy.ops.object.select_all(action="DESELECT")
 
 
@@ -824,6 +835,28 @@ def main():
             continue
         y=height(x,z)+random.uniform(0.65,2.2)
         ico("Ambient_Light_Mote",(x,y,z),(0.028,0.028,0.028),mats["ice"] if i%4==0 else mats["gold"],env,1)
+
+    # Merge repeated static props by visual layer to keep draw-call and node counts mobile-conscious.
+    for prefix,name in [
+        ("Trail_Edge_Paver","EMV2_Path_Edge_Stones"),
+        ("Riverbank_Stone","EMV2_Riverbank_Stones"),
+        ("Reed_Stem","EMV2_River_Reeds"),
+        ("Water_Lily","EMV2_Water_Lilies"),
+        ("Waterfall_","EMV2_Waterfall_And_Spray"),
+        ("Shrub_Leaf","EMV2_Shrub_Clusters"),
+        ("Shrub_Bloom","EMV2_Shrub_Blooms"),
+        ("Fern_Cluster","EMV2_Fern_Clusters"),
+        ("Flower_","EMV2_Flower_Fields"),
+        ("Meadow_Rock","EMV2_Rock_Outcrops"),
+        ("Rock_Moss","EMV2_Rock_Moss"),
+        ("Meadow_Fallen_Log","EMV2_Fallen_Timber"),
+        ("Log_Cut_End","EMV2_Log_Details"),
+        ("Old_Path_Marker","EMV2_Path_Markers"),
+        ("Marker_Rune","EMV2_Marker_Runes"),
+        ("Meadow_Crystal","EMV2_Crystal_Groves"),
+        ("Ambient_Light_Mote","EMV2_Ambient_Motes"),
+    ]:
+        join_by_prefix(env,prefix,name)
 
     # Effect kits are isolated from world geometry to let gameplay activate them selectively.
     wind_objs=create_wind_vfx(vfx_wind,mats["wind"],mats["ice"],mats["gold"])
