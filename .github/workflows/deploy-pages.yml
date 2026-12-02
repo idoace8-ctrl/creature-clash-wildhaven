@@ -1,15 +1,14 @@
-name: Deploy Wildhaven playable preview
+name: Build and deploy Wildhaven 0.8
 
 on:
   push:
     branches:
       - main
     paths:
-      - ".github/workflows/deploy-pages.yml"
+      - "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip"
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
   pages: write
   id-token: write
@@ -20,28 +19,48 @@ concurrency:
 
 jobs:
   build:
-    name: Prepare browser game
+    name: Build browser game from Foundation 0.8
     runs-on: ubuntu-latest
     steps:
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+      - name: Check out repository
+        uses: actions/checkout@v6
 
-      - name: Download validated browser build
-        uses: actions/download-artifact@v4
-        with:
-          name: wildhaven-web-build
-          repository: ${{ github.repository }}
-          run-id: 46969216280
-          github-token: ${{ github.token }}
-          path: ./_site
-
-      - name: Verify playable web files
+      - name: Check source archive
         run: |
           set -euo pipefail
-          test -s ./_site/index.html
-          test -d ./_site/assets
-          echo "Web build files:"
-          find ./_site -maxdepth 2 -type f | head -30
+          test -s CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+
+      - name: Extract Foundation 0.8
+        run: |
+          set -euo pipefail
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .publish-source
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/index.html
+
+      - name: Install dependencies
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Build production game
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Verify production output
+        run: |
+          set -euo pipefail
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/index.html
+          mkdir -p _site
+          cp -a .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/. _site/
+          test -d _site/assets
+          echo "Foundation 0.8 production files are ready."
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v4
