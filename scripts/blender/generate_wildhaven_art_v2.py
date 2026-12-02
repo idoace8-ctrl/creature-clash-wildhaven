@@ -115,7 +115,7 @@ def make_tileable_texture(out, name, base_rgb, strength=0.18, resolution=512, se
     return image
 
 
-def apply_texture(material, image, mix_vertex=False, bump_strength=0.075):
+def apply_texture(material, image, mix_vertex=False, bump_strength=0.075, multiply_base=False):
     """Connect a packed UV texture to Principled BSDF; keep vertex tint as a gentle overlay."""
     nodes = material.node_tree.nodes
     links = material.node_tree.links
@@ -142,6 +142,15 @@ def apply_texture(material, image, mix_vertex=False, bump_strength=0.075):
             links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
         else:
             links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    elif multiply_base:
+        base = nodes.new("ShaderNodeRGB")
+        base.outputs["Color"].default_value = material.diffuse_color
+        mix = nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Fac"].default_value = 0.58
+        links.new(base.outputs["Color"], mix.inputs["Color1"])
+        links.new(tex.outputs["Color"], mix.inputs["Color2"])
+        links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
     else:
         links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 
@@ -919,10 +928,10 @@ def main():
         # Related materials share the same packed image to reduce texture count.
         if name == "weathered_stone":
             for related in (mats["stone_warm"], mats["stone_light"], mats["path_edge"]):
-                apply_texture(related, image, bump_strength=0.10)
+                apply_texture(related, image, bump_strength=0.10, multiply_base=True)
         if name == "deep_leaf_surface":
             for related in (mats["leaf_dark"], mats["leaf_light"], mats["grass_a"], mats["grass_b"], mats["grass_c"], mats["moss"]):
-                apply_texture(related, image, bump_strength=0.06)
+                apply_texture(related, image, bump_strength=0.06, multiply_base=True)
         texture_manifest[name] = {"file": image.filepath_raw, "size": [512,512], "packed": bool(image.packed_file)}
 
     # Sculpted rolling meadow with vertex-tinted trail and river banks.
