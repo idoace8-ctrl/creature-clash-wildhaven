@@ -131,7 +131,22 @@ jobs:
         id: art-pass
         run: |
           mkdir -p cloud_output/art-v1
-          blender --background --factory-startup --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
+          blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
+          test -s cloud_output/art-v1/WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend
+          test -s cloud_output/art-v1/emerald_meadows_environment_v1.glb
+          test -s cloud_output/art-v1/zephyra_art_v1.glb
+          test -s cloud_output/art-v1/wind_and_bond_vfx_kit_v1.glb
+          test -s cloud_output/art-v1/emerald_meadows_overview.png
+          test -s cloud_output/art-v1/zephyra_art_v1_preview.png
+          test -s cloud_output/art-v1/wildhaven_art_v1_manifest.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("cloud_output/art-v1/wildhaven_art_v1_manifest.json").read_text(encoding="utf-8"))
+          if manifest.get("status") != "created":
+              raise SystemExit("Art pass contract is incomplete: " + json.dumps(manifest.get("validation_warning", {})))
+          print("Art pass manifest validation: created")
+          PY
 
       - name: Upload original Wildhaven Art V1
         if: always() && steps.art-pass.outcome != 'skipped'
