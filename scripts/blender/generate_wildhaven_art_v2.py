@@ -297,8 +297,9 @@ def catmull(points, steps=10):
     return out
 
 
-PATH_POINTS = [(-3, -46), (-4, -34), (-1, -24), (-5, -14),
-               (-8, -4), (-7, 7), (-13, 17), (-23, 29)]
+PATH_POINTS = [(-3, -46), (-4, -34), (-2, -25), (1, -17), (7, -11),
+               (15, -7), (22, -5.5), (28, -5.5), (34, -1), (36, 7),
+               (35, 16), (30, 23), (33, 27)]
 PATH_SAMPLES = catmull(PATH_POINTS, 12)
 
 
@@ -323,7 +324,7 @@ def height(x, z):
     h = 0.34*math.sin(x*0.105)*math.cos(z*0.093)
     h += 0.22*math.sin((x+z)*0.16)
     h += 0.13*math.cos(z*0.23-x*0.07)
-    h += 2.5*math.exp(-(((x+31)**2)/260 + ((z-27)**2)/180))
+    h += 2.5*math.exp(-(((x-33)**2)/260 + ((z-27)**2)/180))
     h += 1.65*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
     h += 1.05*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
     # Lower, soften the river corridor and keep the main trail gently graded.
@@ -653,7 +654,7 @@ def create_bridge(coll,stone,stone_light,bronze):
 
 
 def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
-    sx,sz=-25.0,27.0
+    sx,sz=33.0,27.0
     sy=height(sx,sz)
     # Layered circular dais with carved concentric steps.
     for radius,depth,material in [(5.8,0.56,stone_warm),(4.95,0.32,stone),(4.05,0.18,moss)]:
@@ -953,8 +954,8 @@ def main():
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         path_d=polyline_distance(x,z,PATH_POINTS)
         river_d=abs(x-river_x(z))
-        shrine_d=math.hypot(x+25,z-27)
-        spawn_d=math.hypot(x,z+2.0)
+        shrine_d=math.hypot(x-33,z-27)
+        spawn_d=math.hypot(x,z+16.0)
         if path_d<5.8 or river_d<6.5 or shrine_d<9.8 or spawn_d<8.5:
             continue
         if any(math.hypot(x-a,z-b)<4.2 for a,b,_ in tree_spots):
@@ -1007,7 +1008,7 @@ def main():
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         river_d=abs(x-river_x(z))
         path_d=polyline_distance(x,z,PATH_POINTS)
-        spawn_d=math.hypot(x,z+2.0)
+        spawn_d=math.hypot(x,z+16.0)
         if spawn_d<8.0:
             continue
         if i<34 and river_d>6.5:
@@ -1027,7 +1028,7 @@ def main():
         obj=cylinder_between("Meadow_Fallen_Log",(x,y+0.28,z),(x+math.cos(angle)*3.0,y+0.36,z+math.sin(angle)*3.0),0.22,0.18,mats["bark"],env,10)
         for side in (-1,1):
             ico("Log_Cut_End",(x+math.cos(angle)*3.0+side*0.04,y+0.36,z+math.sin(angle)*3.0),(0.19,0.18,0.18),mats["path_edge"],env,1)
-    for x,z in [(-14,22),(-18,34),(8,27),(12,-31)]:
+    for x,z in [(-14,22),(-18,34),(28,17),(36,19),(12,-31)]:
         y=height(x,z)
         box("Old_Path_Marker",(x,y+0.65,z),(0.58,1.3,0.42),mats["stone"],env,0.11)
         ico("Marker_Rune",(x,y+1.24,z),(0.11,0.15,0.11),mats["gold"],env,1)
@@ -1087,9 +1088,9 @@ def main():
 
     scene=bpy.context.scene
     scene_lighting(scene,lights)
-    overview=make_camera(lights,"EMV2_Overview_Camera",(88,78,-104),(-2,1.5,0),42)
-    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(18,10,-28),(-4,1.5,7),42)
-    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(-3,11,55),(-25,3,27),40)
+    overview=make_camera(lights,"EMV2_Overview_Camera",(100,78,-95),(7,1.5,-4),42)
+    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(8,7,-24),(-3,1.4,-7),38)
+    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(47,14,39),(33,3,27),40)
     configure_render(scene,out,scale)
 
     # Render three distinct useful views.
