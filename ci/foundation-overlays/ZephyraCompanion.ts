@@ -205,6 +205,7 @@ export class ZephyraCompanion {
     effect.root.scaling = new Vector3(1, 1, 1);
     effect.root.setEnabled(true);
     this.activeEffect = effect;
+    console.info(`[WILDHAVEN] Zephyra ${name} VFX activated.`);
   }
 
   private updateEffect(deltaSeconds: number): void {
