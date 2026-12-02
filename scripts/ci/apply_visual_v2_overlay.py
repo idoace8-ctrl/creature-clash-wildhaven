@@ -31,6 +31,18 @@ def main() -> None:
     if missing:
         raise SystemExit("Foundation 0.8 files are missing: " + ", ".join(missing))
 
+    player_rig_overlay = repo_root / "ci/visual-v2/PlayerRig.ts"
+    styles_overlay = repo_root / "ci/visual-v2/styles-v2.css"
+    if not player_rig_overlay.is_file() or not styles_overlay.is_file():
+        raise SystemExit("Visual V2 player rig or styles overlay is missing")
+    shutil.copy2(player_rig_overlay, root / "src/player/PlayerRig.ts")
+    shutil.copy2(styles_overlay, root / "src/visual-v2.css")
+    replace_once(
+        root / "src/main.ts",
+        "import './styles.css';",
+        "import './styles.css';\nimport './visual-v2.css';",
+    )
+
     world_overlay = repo_root / "ci/visual-v2/WildhavenWorld.ts"
     if not world_overlay.is_file():
         raise SystemExit("Visual V2 WildhavenWorld overlay is missing")
