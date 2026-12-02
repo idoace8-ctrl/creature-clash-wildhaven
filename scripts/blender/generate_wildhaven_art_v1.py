@@ -278,7 +278,8 @@ def add_grid_terrain(coll, mat):
             b = a + 1
             d = a + steps + 1
             c = d + 1
-            faces.append((a, b, c, d))
+            # X/Z terrain grid with Y as up: wind faces upward (+Y).
+            faces.append((a, d, c, b))
     mesh = bpy.data.meshes.new("EmeraldMeadows_Terrain_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(mat)
@@ -373,8 +374,10 @@ def make_shrub_prototype(coll, leaf_a, leaf_b, bark):
     return join_meshes(pieces, "Shrub_Prototype")
 
 
-def scatter_grass(coll, materials, count=760):
-    verts, faces, mat_ids = [], [], []
+def scatter_grass(coll, materials, count=820):
+    # One simple, double-sided triangle per blade avoids the invalid duplicate-face
+    # index stream produced by the previous material-per-face implementation.
+    verts, faces = [], []
     for _ in range(count):
         x = random.uniform(-37, 37)
         z = random.uniform(-37, 37)
@@ -383,7 +386,7 @@ def scatter_grass(coll, materials, count=760):
             continue
         y = surface_height(x, z) + 0.025
         clump = random.uniform(0.22, 0.48)
-        for blade in range(random.randint(3, 5)):
+        for _blade in range(random.randint(3, 5)):
             angle = random.random() * math.tau
             dx, dz = math.cos(angle), math.sin(angle)
             width = random.uniform(0.035, 0.075) * clump
@@ -394,24 +397,23 @@ def scatter_grass(coll, materials, count=760):
             side = Vector((-dz, 0, dx)) * width
             start = len(verts)
             verts.extend([
-                tuple(base - side), tuple(base + side),
+                tuple(base - side),
+                tuple(base + side),
                 tuple(tip + Vector((0, length * 0.13, 0))),
             ])
             faces.append((start, start + 1, start + 2))
-            faces.append((start + 2, start + 1, start))
-            mat_id = random.randrange(len(materials))
-            mat_ids.extend((mat_id, mat_id))
     mesh = bpy.data.meshes.new("Meadow_Grass_Cluster_Mesh")
     mesh.from_pydata(verts, [], faces)
-    for mat in materials:
-        mesh.materials.append(mat)
-    for poly, mat_id in zip(mesh.polygons, mat_ids):
-        poly.material_index = mat_id
+    grass_material = materials[0]
+    grass_material.use_backface_culling = False
+    mesh.materials.append(grass_material)
+    mesh.validate(verbose=True, clean_customdata=True)
     mesh.update()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
     obj = bpy.data.objects.new("Meadow_Grass_Clusters", mesh)
     coll.objects.link(obj)
     return obj
-
 
 def create_environment(coll, mats):
     objects = []
@@ -824,32 +826,33 @@ def setup_lighting(scene, lighting_coll):
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.24, 0.38, 0.42, 1)
-    bg.inputs["Strength"].default_value = 0.42
+    bg.inputs["Color"].default_value = (0.36, 0.49, 0.53, 1)
+    bg.inputs["Strength"].default_value = 0.62
 
-    bpy.ops.object.light_add(type="SUN", location=(0, 20, 0))
+    # Aim every light at the playable slice instead of relying on guessed Euler angles.
+    bpy.ops.object.light_add(type="SUN", location=(-38, 58, -42))
     sun = bpy.context.object
     sun.name = "Wildhaven_Sun"
-    sun.rotation_euler = (math.radians(27), math.radians(-22), math.radians(-32))
-    sun.data.energy = 2.2
-    sun.data.angle = math.radians(18)
+    aim_camera(sun, (0, 0, 0))
+    sun.data.energy = 3.1
+    sun.data.angle = math.radians(22)
     move_to_collection(sun, lighting_coll)
 
-    bpy.ops.object.light_add(type="AREA", location=(-14, 18, -8))
+    bpy.ops.object.light_add(type="AREA", location=(-24, 34, -28))
     key = bpy.context.object
     key.name = "Meadow_Soft_Fill"
-    key.data.energy = 1850
+    key.data.energy = 2800
     key.data.shape = "DISK"
-    key.data.size = 24
-    key.rotation_euler = (math.radians(24), 0, math.radians(-35))
+    key.data.size = 30
+    aim_camera(key, (0, 0, 0))
     move_to_collection(key, lighting_coll)
 
-    bpy.ops.object.light_add(type="AREA", location=(18, 12, 26))
+    bpy.ops.object.light_add(type="AREA", location=(28, 29, 34))
     rim = bpy.context.object
     rim.name = "River_Rim_Light"
-    rim.data.energy = 1250
-    rim.data.size = 18
-    rim.rotation_euler = (math.radians(18), 0, math.radians(145))
+    rim.data.energy = 2100
+    rim.data.size = 22
+    aim_camera(rim, (0, 0, 0))
     move_to_collection(rim, lighting_coll)
 
 
@@ -869,6 +872,7 @@ def setup_render(scene, output_dir, render_scale):
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = 0.55
     scene.render.image_settings.color_depth = "8"
     scene.render.filepath = str(output_dir / "emerald_meadows_overview.png")
     scene.render.use_compositing = True
@@ -1028,16 +1032,18 @@ def main():
     overview_camera_data = bpy.data.cameras.new("Emerald_Meadows_Overview_Camera")
     overview_camera = bpy.data.objects.new("Emerald_Meadows_Overview_Camera", overview_camera_data)
     lighting_coll.objects.link(overview_camera)
-    overview_camera.location = (68, 68, -88)
+    # Oblique aerial view preserves depth and makes trunks, canopy and terrain relief readable.
+    overview_camera.location = (82, 64, -88)
     aim_camera(overview_camera, (-2, 0.5, 0))
-    overview_camera.data.lens = 48
+    overview_camera.data.lens = 42
 
     hero_camera_data = bpy.data.cameras.new("Zephyra_Hero_Camera")
     hero_camera = bpy.data.objects.new("Zephyra_Hero_Camera", hero_camera_data)
     lighting_coll.objects.link(hero_camera)
-    hero_camera.location = (4.8, 3.4, -7.8)
-    aim_camera(hero_camera, (0, 1.1, 0.0))
-    hero_camera.data.lens = 58
+    # Zephyra faces +Z; place the hero camera on that side to show her face and eyes.
+    hero_camera.location = (5.2, 3.5, 8.2)
+    aim_camera(hero_camera, (0, 1.05, -0.15))
+    hero_camera.data.lens = 48
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
@@ -1084,6 +1090,7 @@ def main():
         deliverables[filename] = {
             "size_bytes": path.stat().st_size,
             "nodes": len(gltf.get("nodes", [])),
+            "node_names": [n.get("name", "") for n in gltf.get("nodes", [])],
             "meshes": len(gltf.get("meshes", [])),
             "materials": len(gltf.get("materials", [])),
             "skins": len(gltf.get("skins", [])),
@@ -1112,17 +1119,33 @@ def main():
             "No browser or physical Android runtime test is implied by Blender export success.",
         ],
     }
-    # Flag missing rig export as a clear partial result rather than silently calling it complete.
+    # Fail closed: the environment contract is not satisfied if essential play-space meshes
+    # are silently omitted by the GLB exporter.
+    env_info = deliverables["emerald_meadows_environment_v1.glb"]
+    env_nodes = set(env_info["node_names"])
+    required_environment_nodes = {
+        "EmeraldMeadows_Terrain",
+        "Meadow_Main_Path",
+        "Whispering_River_Entry",
+        "Meadow_Grass_Clusters",
+    }
+    missing_environment_nodes = sorted(required_environment_nodes - env_nodes)
+
     zephyra_info = deliverables["zephyra_art_v1.glb"]
     required = set(manifest["character_contract"]["target_animations"])
     actual = set(zephyra_info["animations"])
+    validation_warnings = {}
+    if missing_environment_nodes:
+        validation_warnings["missing_environment_nodes"] = missing_environment_nodes
     if zephyra_info["skins"] < 1 or not required.issubset(actual):
-        manifest["status"] = "partial"
-        manifest["validation_warning"] = {
+        validation_warnings["character"] = {
             "skin_count": zephyra_info["skins"],
             "expected_animations": sorted(required),
             "actual_animations": sorted(actual),
         }
+    if validation_warnings:
+        manifest["status"] = "partial"
+        manifest["validation_warning"] = validation_warnings
     (out / "wildhaven_art_v1_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
