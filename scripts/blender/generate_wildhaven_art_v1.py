@@ -456,7 +456,13 @@ def create_environment(coll, mats):
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
         path_distance = min(math.hypot(x - px, z - pz) for px, pz in path_points)
         shrine_distance = math.hypot(x + 21, z - 22)
-        if path_distance < 5.8 or abs(x - river_x) < 6.2 or shrine_distance < 9:
+        spawn_distance = math.hypot(x, z + 2.0)
+        if (
+            path_distance < 5.8
+            or abs(x - river_x) < 6.2
+            or shrine_distance < 9
+            or spawn_distance < 9.0
+        ):
             continue
         if any(math.hypot(x - ox, z - oz) < 5.0 for ox, oz, _ in tree_spots):
             continue
@@ -482,7 +488,8 @@ def create_environment(coll, mats):
         x, z = random.uniform(-37, 37), random.uniform(-37, 37)
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
         path_distance = min(math.hypot(x - px, z - pz) for px, pz in path_points)
-        if abs(x - river_x) < 3.5 or path_distance < 2.6:
+        spawn_distance = math.hypot(x, z + 2.0)
+        if abs(x - river_x) < 3.5 or path_distance < 2.6 or spawn_distance < 6.5:
             continue
         obj = shrub_proto.copy()
         obj.data = shrub_proto.data
@@ -522,6 +529,8 @@ def create_environment(coll, mats):
     for i in range(84):
         x, z = random.uniform(-37, 37), random.uniform(-37, 37)
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
+        if math.hypot(x, z + 2.0) < 6.5:
+            continue
         if abs(x - river_x) > 5.3 and random.random() > 0.25:
             if min(math.hypot(x - px, z - pz) for px, pz in path_points) > 2.2:
                 continue
