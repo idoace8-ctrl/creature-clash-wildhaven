@@ -77,4 +77,4 @@ Bu aşamada projenin üretim yönü netleştirilmiştir. Canlı oyun veya mevcut
 
 ## Aşama 1 çıkış koşulu
 
-GDD yazılmıştır ve tasarım tabanı tanımlıdır. Kullanıcının ana yönü gözden geçirmesi/önemli değişiklik istemesi sonrasında Aşama 2'ye geçilir. Aşama 2'de nihai motor kararı ancak aynı test senaryosunun gerçek ölçümleriyle verilecektir.
+GDD yazılmıştır ve tasarım tabanı tanımlıdır; Aşama 2 sıradaki aşamadır. Kullanıcı ileride istediği tasarım değişikliğini talep edebilir. Aşama 2'de nihai motor kararı ancak aynı test senaryosunun gerçek ölçümleriyle verilecektir.
