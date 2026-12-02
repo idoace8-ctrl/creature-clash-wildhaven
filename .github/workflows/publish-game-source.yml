@@ -1,0 +1,56 @@
+name: Publish Wildhaven Game Source
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful Actions run containing wildhaven-foundation-0.4-patched-source"
+        required: true
+        default: "46969216280"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-game-source.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-source:
+    name: Publish the validated playable source archive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Download the validated game source from Actions
+        uses: actions/download-artifact@v7
+        with:
+          name: wildhaven-foundation-0.4-patched-source
+          run-id: ${{ github.event.inputs.source_run_id || '46969216280' }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: .ci/patched-source
+
+      - name: Verify and publish the game source archive
+        run: |
+          set -euo pipefail
+          SOURCE=".ci/patched-source/wildhaven-foundation-0.4-patched.zip"
+          TARGET="CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip"
+          test -s "$SOURCE"
+          unzip -t "$SOURCE"
+          if ! cmp -s "$SOURCE" "$TARGET"; then
+            cp "$SOURCE" "$TARGET"
+            sha256sum "$TARGET" | tee CREATURE_CLASH_WILDHAVEN_ArtV1_Source.sha256
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$TARGET" CREATURE_CLASH_WILDHAVEN_ArtV1_Source.sha256
+            git commit -m "Publish validated Wildhaven Art V1 game source"
+            git push origin HEAD:main
+          else
+            echo "The validated source archive is already published."
+          fi
