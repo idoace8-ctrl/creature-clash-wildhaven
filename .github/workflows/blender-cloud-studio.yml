@@ -4,20 +4,69 @@ on:
   workflow_dispatch:
     inputs:
       output_name:
-        description: "Name for the output package"
+        description: "Name for the Blender output package"
         required: true
         default: "wildhaven-cloud-build"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/blender-cloud-studio.yml"
+      - "scripts/**"
+      - "CREATURE_CLASH_WILDHAVEN_Foundation_*.zip"
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  validate-game:
+    name: Validate and build the web game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Extract Foundation project
+        run: |
+          mkdir -p .ci/game
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.4_GitHubPages.zip -d .ci/game
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.16.0"
+
+      - name: Install game dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Run offline validation
+        run: npm run validate:offline
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Create Vite production build
+        run: npm run build
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-web-build
+          path: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  package-creatures:
+    name: Import and package creature assets in Blender
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Test cloud asset discovery
+        run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
 
       - name: Install Blender
         run: |
@@ -25,16 +74,18 @@ jobs:
           sudo apt-get install -y blender
 
       - name: Run Blender pipeline
+        id: blender-pipeline
         env:
-          OUTPUT_NAME: ${{ inputs.output_name }}
+          OUTPUT_NAME: ${{ github.event.inputs.output_name || 'wildhaven-cloud-build' }}
         run: |
           mkdir -p cloud_output
-          blender --background --factory-startup --python scripts/cloud_blender_pipeline.py -- --project-root "$GITHUB_WORKSPACE" --output-dir "$GITHUB_WORKSPACE/cloud_output" --output-name "$OUTPUT_NAME"
+          blender --background --factory-startup --python scripts/cloud_blender_pipeline.py -- --project-root "$GITHUB_WORKSPACE" --output-dir "$GITHUB_WORKSPACE/cloud_output" --output-name "$OUTPUT_NAME" --require-assets
 
-      - name: Upload Blender outputs
-        uses: actions/upload-artifact@v4
+      - name: Upload Blender outputs and diagnostic manifest
+        if: always() && steps.blender-pipeline.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.output_name }}
+          name: ${{ github.event.inputs.output_name || 'wildhaven-cloud-build' }}
           path: cloud_output/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
