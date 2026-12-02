@@ -40,6 +40,25 @@ try {
     page.on('console', onWorldReady);
   });
 
+  const vfxReadyPromise = new Promise((resolve, reject) => {
+    const ready = new Set();
+    const timeout = setTimeout(() => {
+      page.off('console', onVfxReady);
+      reject(new Error('Both Zephyra ability VFX assets did not load.'));
+    }, 30_000);
+    const onVfxReady = (message) => {
+      const value = message.text();
+      if (value.includes('Zephyra wind VFX loaded.')) ready.add('wind');
+      if (value.includes('Zephyra bond VFX loaded.')) ready.add('bond');
+      if (ready.size === 2) {
+        clearTimeout(timeout);
+        page.off('console', onVfxReady);
+        resolve([...ready]);
+      }
+    };
+    page.on('console', onVfxReady);
+  });
+
   await page.addInitScript(() => {
     window.__wildhavenRafFrames = 0;
     const original = window.requestAnimationFrame.bind(window);
@@ -82,9 +101,11 @@ try {
       { timeout: 30_000 },
     ),
     worldReadyPromise,
+    vfxReadyPromise,
   ]);
 
   const worldReady = true;
+  const vfxReady = true;
 
   const canvas = page.locator('#renderCanvas');
   const canvasBox = await canvas.boundingBox();
@@ -103,8 +124,19 @@ try {
   );
   const fpsText = await page.locator('#fps-readout').textContent();
 
+  const bondActivation = page.waitForEvent('console', {
+    predicate: (message) => message.text().includes('Zephyra bond VFX activated.'),
+    timeout: 5_000,
+  });
   await page.locator('#zephyra-bond-button').click();
+  await bondActivation;
+
+  const windActivation = page.waitForEvent('console', {
+    predicate: (message) => message.text().includes('Zephyra wind VFX activated.'),
+    timeout: 5_000,
+  });
   await page.locator('#zephyra-glide-button').click();
+  await windActivation;
 
   const fatalVisible = await page.locator('#fatal-overlay').evaluate(
     (element) => !element.classList.contains('hidden'),
@@ -121,6 +153,8 @@ try {
     fps: fpsText,
     zephyra: 'loaded',
     worldReady: Boolean(worldReady),
+    vfxReady: Boolean(vfxReady),
+    effectsActivated: ['bond', 'wind'],
     consoleMessages: consoleMessages.filter((message) => message.includes('[WILDHAVEN]')),
     failures,
   }, null, 2));
