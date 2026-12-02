@@ -35,6 +35,7 @@ export class ZephyraCompanion {
   private readonly clips = new Map<string, AnimationGroup>();
   private readonly effects = new Map<VfxName, VfxEffect>();
   private activeEffect: VfxEffect | null = null;
+  private pendingEffect: VfxName | null = null;
   private currentClip: AnimationGroup | null = null;
   private overrideClip = false;
   private overrideRemaining = 0;
@@ -135,6 +136,7 @@ export class ZephyraCompanion {
     for (const group of this.clips.values()) group.stop();
     for (const effect of this.effects.values()) {
       effect.root.setEnabled(false);
+      for (const node of effect.container.rootNodes) node.parent = null;
       effect.root.dispose(false, false);
       effect.container.removeAllFromScene();
       effect.container.dispose();
@@ -172,8 +174,16 @@ export class ZephyraCompanion {
           durationSeconds: source.durationSeconds,
           elapsedSeconds: 0,
         });
+        console.info(`[WILDHAVEN] Zephyra ${source.name} VFX loaded.`);
+        if (this.pendingEffect === source.name) {
+          this.pendingEffect = null;
+          this.showEffect(source.name);
+        }
       } catch (error) {
-        if (effectRoot) effectRoot.dispose(false, false);
+        if (effectRoot) {
+          for (const node of container?.rootNodes ?? []) node.parent = null;
+          effectRoot.dispose(false, false);
+        }
         if (container) {
           container.removeAllFromScene();
           container.dispose();
@@ -186,7 +196,10 @@ export class ZephyraCompanion {
   private showEffect(name: VfxName): void {
     if (this.activeEffect) this.activeEffect.root.setEnabled(false);
     const effect = this.effects.get(name);
-    if (!effect) return;
+    if (!effect) {
+      this.pendingEffect = name;
+      return;
+    }
     effect.elapsedSeconds = 0;
     effect.root.rotation = new Vector3(0, 0, 0);
     effect.root.scaling = new Vector3(1, 1, 1);
