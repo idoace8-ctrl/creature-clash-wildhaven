@@ -38,6 +38,8 @@ jobs:
           PROJECT_DIR=".ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4"
           test -d "$PROJECT_DIR/src"
           cp ci/foundation-overlays/vite-env.d.ts "$PROJECT_DIR/src/vite-env.d.ts"
+          cp ci/foundation-overlays/ZephyraCompanion.ts "$PROJECT_DIR/src/creatures/ZephyraCompanion.ts"
+          cp ci/foundation-overlays/babylon-scene-loader.d.ts "$PROJECT_DIR/tests/stubs/babylon-scene-loader.d.ts"
 
       - name: Package patched Foundation source
         run: |

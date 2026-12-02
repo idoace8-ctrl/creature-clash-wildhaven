@@ -33,3 +33,7 @@ The workflow can be started manually from GitHub Actions. It also runs automatic
 The validate-game job extracts the Foundation project, applies the Vite CSS type declaration, installs npm dependencies, runs offline validation, and creates the Vite production build. The package-creatures job runs Python asset-discovery tests, installs Blender plus NumPy, imports creature assets, saves the .blend scene, and exports GLB files.
 
 Web, patched-source, and Blender artifacts are temporary and retained for 14 days. They are not permanent project storage. A successful CI build does not imply that the browser game was tested on a physical Android device.
+
+## Babylon.js loader API correction
+
+The Foundation archive used the legacy SceneLoader.LoadAssetContainerAsync class API. The real Babylon.js 9.38.1 type check rejects its old call signature. The CI source overlay replaces it with the module-level LoadAssetContainerAsync function and updates the offline API stub to match. This follows the current Babylon.js loading documentation and keeps the AssetContainer lifecycle unchanged.
