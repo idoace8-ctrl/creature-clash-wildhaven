@@ -278,7 +278,7 @@ def terrain(coll, ground_material):
             elif river_d < 4.0:
                 c = (0.28+shade, 0.42+shade, 0.28+shade*0.5, 1)
             else:
-                c = (0.22+alt*0.07+shade, 0.39+alt*0.09+shade, 0.18+shade*0.55, 1)
+                c = (0.29+alt*0.08+shade, 0.47+alt*0.10+shade, 0.22+shade*0.55, 1)
             colors.append(tuple(max(0.0, min(1.0, v)) for v in c))
     for iz in range(steps):
         for ix in range(steps):
@@ -561,18 +561,18 @@ def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
     sx,sz=-25.0,27.0
     sy=height(sx,sz)
     # Layered circular dais with carved concentric steps.
-    for radius,depth,material in [(7.8,0.56,stone_warm),(6.75,0.32,stone),(5.45,0.18,moss)]:
+    for radius,depth,material in [(5.8,0.56,stone_warm),(4.95,0.32,stone),(4.05,0.18,moss)]:
         bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=radius,depth=depth,location=(sx,sy+depth*0.5,sz))
         obj=bpy.context.object
         obj.name="Observatory_Dais_Ring"
         obj.rotation_euler[0]=math.pi/2
         obj.data.materials.append(material)
         link_obj(obj,coll)
-    torus("Observatory_Bronze_Orbit",(sx,sy+0.42,sz),5.9,0.07,bronze,coll)
+    torus("Observatory_Bronze_Orbit",(sx,sy+0.42,sz),4.35,0.07,bronze,coll)
     # Uneven columns imply a ruin rather than a complete symmetrical temple.
     for i in range(9):
         a=i*math.tau/9
-        px,pz=sx+math.cos(a)*5.8,sz+math.sin(a)*5.8
+        px,pz=sx+math.cos(a)*4.35,sz+math.sin(a)*4.35
         h=random.uniform(1.8,4.0)
         cylinder_between("Observatory_Ruin_Column",(px,sy+0.45,pz),(px,sy+0.45+h,pz),0.42,0.30,stone,coll,12)
         box("Observatory_Column_Cap",(px,sy+0.45+h,pz),(0.96,0.24,0.96),stone_warm,coll,0.12)
@@ -583,15 +583,15 @@ def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
         pts=[]
         for j in range(20):
             a=math.radians(start+(end-start)*j/19)
-            pts.append((sx+math.cos(a)*4.0,sy+3.7+math.sin(a)*0.32,sz+math.sin(a)*4.0))
+            pts.append((sx+math.cos(a)*3.25,sy+3.35+math.sin(a)*0.32,sz+math.sin(a)*3.25))
         curve_mesh("Observatory_Broken_Astral_Ring",pts,0.19,bronze,coll,16)
     # Central layered pedestal and levitating crystal cluster.
     box("Observatory_Core_Plinth",(sx,sy+0.65,sz),(2.2,1.3,2.2),stone_warm,coll,0.22)
-    torus("Observatory_Core_Rune",(sx,sy+1.33,sz),1.2,0.055,gold,coll)
+    torus("Observatory_Core_Rune",(sx,sy+1.33,sz),0.95,0.055,gold,coll)
     ico("Observatory_Heart_Crystal",(sx,sy+2.45,sz),(0.62,1.15,0.58),crystal,coll,2,0.03)
     for i in range(4):
         a=i*math.tau/4
-        ico("Observatory_Orbit_Shard",(sx+math.cos(a)*1.25,sy+2.0+0.3*(i%2),sz+math.sin(a)*1.25),(0.16,0.44,0.16),gold,coll,1)
+        ico("Observatory_Orbit_Shard",(sx+math.cos(a)*1.05,sy+2.0+0.3*(i%2),sz+math.sin(a)*1.05),(0.16,0.44,0.16),gold,coll,1)
     # Fallen stone lintel and broken pieces around the perimeter.
     for loc,scale,rot in [
         ((sx-8,sy+0.55,sz-1.2),(3.2,0.55,0.7),0.18),
@@ -649,16 +649,16 @@ def scene_lighting(scene, coll):
     world=bpy.data.worlds.new("Wildhaven_Soft_Sky")
     scene.world=world
     world.use_nodes=True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value=(0.28,0.42,0.52,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value=0.42
+    world.node_tree.nodes["Background"].inputs["Color"].default_value=(0.38,0.52,0.62,1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=0.58
     data=bpy.data.lights.new("Warm_Sun","SUN")
-    data.energy=2.1
+    data.energy=2.55
     data.angle=math.radians(16)
     sun=bpy.data.objects.new("Warm_Sun",data)
     coll.objects.link(sun)
     sun.rotation_euler=(math.radians(28),math.radians(-24),math.radians(-32))
     fill_data=bpy.data.lights.new("Sky_Fill","AREA")
-    fill_data.energy=1100
+    fill_data.energy=1550
     fill_data.shape="DISK"
     fill_data.size=16
     fill=bpy.data.objects.new("Sky_Fill",fill_data)
@@ -687,8 +687,8 @@ def configure_render(scene,out,scale):
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     if hasattr(scene,"eevee") and hasattr(scene.eevee,"taa_render_samples"):
         scene.eevee.taa_render_samples=48
-    scene.render.resolution_x=int(1600*scale)
-    scene.render.resolution_y=int(1000*scale)
+    scene.render.resolution_x=int(1920*scale)
+    scene.render.resolution_y=int(1080*scale)
     scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.image_settings.color_mode="RGBA"
@@ -698,7 +698,7 @@ def configure_render(scene,out,scale):
         scene.view_settings.look="AgX - Medium High Contrast"
     except Exception:
         pass
-    scene.view_settings.exposure=0.35
+    scene.view_settings.exposure=0.58
     scene.render.film_transparent=False
     scene.use_nodes=True
     nodes=scene.node_tree.nodes
@@ -779,13 +779,13 @@ def main():
     lights=collection("WILDHAVEN V2 | Preview Lighting")
 
     mats={
-        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.28,0.46,0.23)),
-        "path":mat("V2 Warm Sandstone Path",(0.48,0.33,0.21),0.96),
-        "path_edge":mat("V2 Path Pebble Edge",(0.58,0.48,0.34),0.88),
+        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.34,0.50,0.26)),
+        "path":mat("V2 Warm Sandstone Path",(0.62,0.44,0.28),0.94),
+        "path_edge":mat("V2 Path Pebble Edge",(0.72,0.61,0.43),0.86),
         "bark":mat("V2 Warm Tree Bark",(0.22,0.13,0.075),0.92),
-        "leaf_dark":mat("V2 Deep Canopy",(0.09,0.24,0.13),0.88),
-        "leaf_mid":mat("V2 Meadow Canopy",(0.16,0.38,0.18),0.85),
-        "leaf_light":mat("V2 Sunlit Canopy",(0.38,0.54,0.22),0.82),
+        "leaf_dark":mat("V2 Deep Canopy",(0.12,0.30,0.16),0.88),
+        "leaf_mid":mat("V2 Meadow Canopy",(0.20,0.44,0.22),0.84),
+        "leaf_light":mat("V2 Sunlit Canopy",(0.48,0.64,0.30),0.80),
         "grass_a":mat("V2 Grass Sage",(0.22,0.39,0.16),0.92),
         "grass_b":mat("V2 Grass Sunlit",(0.46,0.58,0.25),0.92),
         "grass_c":mat("V2 Grass Deep",(0.12,0.29,0.14),0.92),
@@ -798,7 +798,7 @@ def main():
         "stone_light":mat("V2 Sunbleached Stone",(0.66,0.60,0.47),0.88),
         "moss":mat("V2 Stone Moss",(0.18,0.34,0.19),0.94),
         "bronze":mat("V2 Aged Bronze",(0.31,0.23,0.12),0.42,0.58),
-        "water":mat("V2 Whispering River",(0.025,0.30,0.34),0.17,0.18,(0.015,0.08,0.10),0.22),
+        "water":mat("V2 Whispering River",(0.045,0.40,0.48),0.20,0.12,(0.02,0.12,0.16),0.18),
         "foam":mat("V2 River Foam",(0.48,0.84,0.78),0.22,0.02,(0.12,0.30,0.28),0.38),
         "lily":mat("V2 Lily Pad",(0.12,0.35,0.23),0.78),
         "crystal":mat("V2 River Crystal",(0.12,0.65,0.70),0.19,0.22,(0.04,0.38,0.45),1.1),
@@ -831,16 +831,16 @@ def main():
     tree_spots=[]
     collision_circles=[]
     attempts=0
-    while len(tree_spots)<30 and attempts<1400:
+    while len(tree_spots)<42 and attempts<2200:
         attempts+=1
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         path_d=polyline_distance(x,z,PATH_POINTS)
         river_d=abs(x-river_x(z))
         shrine_d=math.hypot(x+25,z-27)
         spawn_d=math.hypot(x,z+29)
-        if path_d<6.5 or river_d<7.0 or shrine_d<11.5 or spawn_d<10:
+        if path_d<5.8 or river_d<6.5 or shrine_d<9.8 or spawn_d<8.5:
             continue
-        if any(math.hypot(x-a,z-b)<5.0 for a,b,_ in tree_spots):
+        if any(math.hypot(x-a,z-b)<4.2 for a,b,_ in tree_spots):
             continue
         tree_spots.append((x,z,random.uniform(0.78,1.28)))
     tree_instances=[]
@@ -925,7 +925,7 @@ def main():
             h=random.uniform(0.42,0.96)
             cylinder_between("Meadow_Crystal",(cx,y,cz),(cx+0.08,y+h,cz),0.16,0.012,mats["crystal"],env,7)
     # Subtle ambient motes are static seed markers; runtime may animate/emit pooled particles.
-    for i in range(48):
+    for i in range(32):
         x,z=random.uniform(-34,34),random.uniform(-34,34)
         if polyline_distance(x,z,PATH_POINTS)<4.0:
             continue
@@ -967,8 +967,8 @@ def main():
     scene=bpy.context.scene
     scene_lighting(scene,lights)
     overview=make_camera(lights,"EMV2_Overview_Camera",(88,78,-104),(-2,1.5,0),42)
-    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(30,16,-42),(-4,2,5),48)
-    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(-9,13,43),(-25,3,27),52)
+    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(18,10,-28),(-4,1.5,7),42)
+    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(-3,11,55),(-25,3,27),40)
     configure_render(scene,out,scale)
 
     # Render three distinct useful views.
@@ -985,7 +985,7 @@ def main():
     bpy.ops.render.render(write_still=True)
 
     scene.camera=ruin
-    scene.render.resolution_x=int(1200*scale)
+    scene.render.resolution_x=int(1440*scale)
     scene.render.resolution_y=int(900*scale)
     scene.render.filepath=str(out/"forgotten_observatory_detail_v2.png")
     bpy.ops.render.render(write_still=True)
@@ -1038,7 +1038,7 @@ def main():
             "fern_clusters":24,
             "flower_patches":42,
             "rock_outcrops":86,
-            "ambient_motes":48,
+            "ambient_motes":32,
         },
         "materials":len([m for m in bpy.data.materials if m]),
         "environment_mesh_objects":len(env_meshes),
