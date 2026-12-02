@@ -23,6 +23,22 @@ try {
     deviceScaleFactor: 1,
   });
 
+  const worldReadyPromise = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      page.off('console', onWorldReady);
+      reject(new Error('Generated Emerald Meadows GLB did not finish loading.'));
+    }, 30_000);
+    const onWorldReady = (message) => {
+      const value = message.text();
+      if (value.includes('[WILDHAVEN] Emerald Meadows loaded:')) {
+        clearTimeout(timeout);
+        page.off('console', onWorldReady);
+        resolve(value);
+      }
+    };
+    page.on('console', onWorldReady);
+  });
+
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     const value = message.text();
@@ -39,29 +55,26 @@ try {
   });
   if (!response?.ok()) throw new Error(`Game page returned HTTP ${response?.status() ?? 'no response'}`);
 
-  await page.waitForFunction(
-    () => document.getElementById('loading-overlay')?.classList.contains('hidden') === true,
-    null,
-    { timeout: 20_000 },
-  );
-  await page.waitForFunction(
-    () => document.getElementById('zephyra-actions')?.classList.contains('hidden') === false,
-    null,
-    { timeout: 30_000 },
-  );
-  await page.waitForFunction(
-    () => document.getElementById('status-readout')?.textContent?.includes('Zephyra eşlik ediyor') === true,
-    null,
-    { timeout: 5_000 },
-  );
+  await Promise.all([
+    page.waitForFunction(
+      () => document.getElementById('loading-overlay')?.classList.contains('hidden') === true,
+      null,
+      { timeout: 20_000 },
+    ),
+    page.waitForFunction(
+      () => document.getElementById('zephyra-actions')?.classList.contains('hidden') === false,
+      null,
+      { timeout: 30_000 },
+    ),
+    page.waitForFunction(
+      () => document.getElementById('status-readout')?.textContent?.includes('Zephyra eşlik ediyor') === true,
+      null,
+      { timeout: 30_000 },
+    ),
+    worldReadyPromise,
+  ]);
 
-  // The world loader only emits this message after the GLB and its collision manifest
-  // have both loaded, been validated, and replaced the fallback environment.
-  const worldReady = await page.waitForFunction(
-    () => (window as unknown as { __wildhavenWorldLoaded?: string }).__wildhavenWorldLoaded ?? null,
-    null,
-    { timeout: 10_000 },
-  ).catch(() => null);
+  const worldReady = true;
 
   const canvas = page.locator('#renderCanvas');
   const canvasBox = await canvas.boundingBox();
