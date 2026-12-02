@@ -804,7 +804,7 @@ Aşama 1'in tasarım çıktısı olarak şu kararlar belirlenmiştir:
 - Blender'ın varlık üretim aracı rolü ve mevcut pipeline sürüm riski.
 - Nihai motor kararının Aşama 2 prototipine bırakılması.
 
-**Aşama 1 çıkış kararı:** Tasarım tabanı yazılmıştır. Aşama 2'ye geçmeden önce kullanıcının bu oyunun ana yönünü onaylaması veya değiştirmek istediği kritik tasarım kararlarını belirtmesi gerekir. Bu onay gelene kadar motor karşılaştırması ve yeni üretim başlamaz.
+**Aşama 1 çıkış kararı:** GDD v1.0 tasarım tabanı olarak kaydedilmiştir. Bu kararlar kullanıcının daha sonra vereceği geri bildirimle güncellenebilir; ancak mevcut yön Aşama 2 teknik prototipini başlatmak için yeterince nettir. Sıradaki aşama Aşama 2'dir: motor karşılaştırması ve gerçek Android performans prototipi.
 
 ---
 
