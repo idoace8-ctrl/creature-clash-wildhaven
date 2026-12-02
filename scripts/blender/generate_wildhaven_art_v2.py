@@ -721,7 +721,7 @@ def create_trailhead_arch_and_camp(coll, mats, scene):
         # A brass collar and carved wood rings make the posts look crafted.
         for ring_y in (1.0, 3.8):
             torus(f"Trailhead_Brass_Collar_{label}_{ring_y}",
-                  (x, y + ring_y, center_z), 0.24, 0.035, mats["bronze"], coll, ground=False)
+                  (x, y + ring_y, center_z), 0.24, 0.035, mats["bronze"], coll, ground=True)
     top_y = max(height(left_x, center_z), height(right_x, center_z)) + 4.55
     box("Trailhead_Arch_Header", (center_x, top_y, center_z),
         (7.2, 0.48, 0.62), mats["bark"], coll, 0.18)
