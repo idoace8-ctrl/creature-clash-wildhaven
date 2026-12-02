@@ -1079,9 +1079,16 @@ def main():
     locator.empty_display_size = 1.0
     locator.hide_render = True
 
-    # Wind and bond VFX are a separate reusable GLB.
-    vfx_export = join_meshes([obj for obj in list(vfx_coll.objects) if obj.type == "MESH"], "Wind_And_Bond_VFX_Kit")
-    vfx_objects = [vfx_export] if vfx_export else []
+    # Export wind and bond effects independently so gameplay can show only the active ability.
+    wind_vfx_export = join_meshes(
+        [obj for obj in list(vfx_coll.objects) if obj.type == "MESH" and obj.name.startswith("VFX_Wind_")],
+        "Wind_Glide_VFX_Kit",
+    )
+    bond_vfx_export = join_meshes(
+        [obj for obj in list(vfx_coll.objects) if obj.type == "MESH" and obj.name.startswith("VFX_Bond_")],
+        "Bond_VFX_Kit",
+    )
+    vfx_objects = [obj for obj in (wind_vfx_export, bond_vfx_export) if obj]
 
     # Set up lighting and two preview cameras.
     scene = bpy.context.scene
@@ -1135,13 +1142,15 @@ def main():
     env_export_objects = [obj for obj in env_coll.objects if obj.type == "MESH"]
     export_selection(out / "emerald_meadows_environment_v1.glb", env_export_objects, animations=False)
     export_selection(out / "zephyra_art_v1.glb", [arm, *zephyra_meshes], animations=True)
-    export_selection(out / "wind_and_bond_vfx_kit_v1.glb", vfx_objects, animations=False)
+    export_selection(out / "wind_glide_vfx_v1.glb", [wind_vfx_export], animations=False)
+    export_selection(out / "bond_vfx_v1.glb", [bond_vfx_export], animations=False)
 
     deliverables = {}
     for filename in [
         "emerald_meadows_environment_v1.glb",
         "zephyra_art_v1.glb",
-        "wind_and_bond_vfx_kit_v1.glb",
+        "wind_glide_vfx_v1.glb",
+        "bond_vfx_v1.glb",
     ]:
         path = out / filename
         gltf = read_glb_json(path)
