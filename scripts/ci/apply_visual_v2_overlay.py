@@ -126,7 +126,7 @@ def main() -> None:
         app,
         "    this.player.root.position = new Vector3(saved?.player.x ?? 0, 0, saved?.player.z ?? -2);",
         """    const initialX = saved?.player.x ?? 0;
-    const initialZ = saved?.player.z ?? -2;
+    const initialZ = saved?.player.z ?? -16;
     this.player.root.position = new Vector3(initialX, this.world.getGroundHeight(initialX, initialZ), initialZ);""",
     )
     replace_once(
