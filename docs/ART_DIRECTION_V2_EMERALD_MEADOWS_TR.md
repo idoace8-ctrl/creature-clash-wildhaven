@@ -27,12 +27,15 @@ V2, Emerald Meadows için görsel standart adayıdır. Bu tek bölgeyi cilalamad
 Üretim sahnesi 96 × 96 metre ölçüsünde tek bir art test alanıdır. Bu, Emerald Meadows'ın tüm bölgesi değildir; final harita daha sonra chunk/alanlara ayrılabilir.
 
 ### Ana görsel yönlendirme
-1. **Ana patika:** Güney girişinden başlar, orta alanda kıvrılır ve kuzeybatıdaki Forgotten Observatory'ye yönelir.
-2. **Whispering River:** Doğu tarafında kuzey-güney yönünde kıvrılır. Su yalnız düz mavi şerit değildir; alçak kıyı, taş, saz, nilüfer, köpük ve küçük çağlayanla okunur.
+1. **Ana patika:** Güney girişinden başlar, orta alanda kıvrılır ve nehri geçen taş köprüden sonra doğu/kuzeydoğu yakasındaki Forgotten Observatory'ye yönelir.
+2. **Whispering River:** Haritanın doğu koridorunda kuzey-güney yönünde kıvrılır. Su yalnız düz mavi şerit değildir; alçak kıyı, taş, saz, nilüfer, köpük ve küçük çağlayanla okunur.
 3. **Taş geçiş köprüsü:** Nehir boyunca belirgin bir geçiş noktası; yol ve nehir arasında görsel bağ kurar.
 4. **Forgotten Observatory:** Kuzeybatıdaki ana landmark. Katmanlı dairesel kaide, kırık sütunlar, eksik astronomi halkası, bronz ayrıntılar ve merkez kristali içerir.
 5. **Geniş çayır cepleri:** Oyuncunun savaş, yaratıkla etkileşim ve serbest hareket yapabileceği açık alanlar.
-6. **Ağaç çerçevesi:** Ağaç kümeleri sahnenin kenarlarını ve görüş çizgilerini belirler; ana patika, köprü, başlangıç ve landmark çevresini kapatmaz.
+6. **Trailhead Gate ve kamp:** Güney girişinde ahşap taş ayaklı kapı, iki kumaş bayrak ve sıcak fener; başlangıç rotasının batı kenarında küçük bir kamp ateşi, sandık ve oturma kütükleri.
+7. **Wayfinding tabelası:** İlk görev ve köprüye yön veren çevresel işaret; arayüz oku olmadan rotayı okumayı kolaylaştırır.
+8. **Doğal sınır sırtları:** 96 m test alanının keskin kare kenarını gizleyen uzak kaya siluetleri.
+9. **Ağaç çerçevesi:** Ağaç kümeleri sahnenin kenarlarını ve görüş çizgilerini belirler; ana patika, köprü, başlangıç ve landmark çevresini kapatmaz.
 
 ### Arazi
 - Sert düzlem yerine yumuşak, okunabilir tepeler ve su koridoruna inen alçak kot.
@@ -129,7 +132,7 @@ VFX GLB'leri **statik mesh kaynaklarıdır**. Zamanlama, ömür, alpha, renk ge�
 ## 7. Blender üretim ve teslim standardı
 
 Her Art Pass V2 üretimi şu dosyaları üretir:
-- Düzenlenebilir .blend kaynak sahnesi.
+- Düzenlenebilir .blend kaynak sahnesi ve packed seamless PBR albedo texture PNG'leri.
 - emerald_meadows_environment_v2.glb.
 - wind_vfx_kit_v2.glb.
 - bond_vfx_kit_v2.glb.
@@ -176,4 +179,4 @@ Babylon.js tarafında statik geometri için instance/merge, dondurulabilir mater
 
 Bu belge ve V2 Blender üreticisi oluşturulmuştur. CI çalışması ve render/GLB doğrulaması tamamlandıktan sonra görsel kabul yapılır. V2 asset üretildi diye canlı oyuna entegre edilmiş sayılmaz. Entegrasyon ayrı PR ve test kanıtıyla yapılacaktır.
 
-**V2'nin amacı:** Emerald Meadows'ı önce sanat standardı bakımından ikna edici hâle getirmek; sonra aynı standartla Whispering River, Forgotten Observatory ve yaratık habitatlarına yaymak.
+**V2'nin amacı:** Emerald Meadows'ı önce sanat standardı bakımından ikna edici hâle getirmek; sonra aynı standartla Whispering River, Forgotten Observatory ve yaratık habitatlarına yaymak. Ana patika artık güney giriş kapısından batı kıyısına, taş köprüden doğu kıyısına ve oradan gözlemevine kesintisiz bağlanır; ilk oyuncu spawn noktası batı yaklaşımına yerleştirilir.
