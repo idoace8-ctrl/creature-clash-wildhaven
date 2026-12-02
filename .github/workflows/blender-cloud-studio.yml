@@ -240,7 +240,7 @@ jobs:
       - name: Install Blender renderer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
 
       - name: Check Blender generator syntax
         run: python3 -m py_compile scripts/blender/generate_wildhaven_art_v2.py
@@ -249,6 +249,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p cloud_output/art-v2
+          PYTHONPATH=/usr/lib/python3/dist-packages \
           LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
             blender --background --factory-startup --python-exit-code 1 \
             --python scripts/blender/generate_wildhaven_art_v2.py -- \
