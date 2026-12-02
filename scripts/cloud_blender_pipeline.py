@@ -57,7 +57,7 @@ def import_asset(path: Path, collection):
         for old in list(obj.users_collection):
             old.objects.unlink(obj)
         collection.objects.link(obj)
-    return len(created)
+    return sorted(obj.name for obj in created)
 
 
 def main():
@@ -77,8 +77,8 @@ def main():
     errors = []
     for asset in sorted(set(found)):
         try:
-            count = import_asset(asset, studio_collection)
-            imported.append({"file": str(asset.relative_to(project_root)), "objects_imported": count})
+            object_names = import_asset(asset, studio_collection)
+            imported.append({"file": str(asset.relative_to(project_root)), "objects": object_names, "objects_imported": len(object_names)})
         except Exception as exc:
             errors.append({"file": str(asset), "error": str(exc)})
 
@@ -88,12 +88,16 @@ def main():
     exported = []
     for item in imported:
         source = Path(item["file"])
-        # Re-export each imported creature as one scene package for review.
         export_path = output_dir / (source.stem + "_cloud.glb")
         bpy.ops.object.select_all(action="DESELECT")
-        bpy.ops.object.select_all(action="SELECT")
-        bpy.ops.export_scene.gltf(filepath=str(export_path), export_format="GLB", use_selection=False)
-        exported.append(export_path.name)
+        for object_name in item["objects"]:
+            obj = bpy.data.objects.get(object_name)
+            if obj:
+                obj.select_set(True)
+        if bpy.context.selected_objects:
+            bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+            bpy.ops.export_scene.gltf(filepath=str(export_path), export_format="GLB", use_selection=True)
+            exported.append(export_path.name)
 
     manifest = {
         "project": "CREATURE CLASH: WILDHAVEN",
