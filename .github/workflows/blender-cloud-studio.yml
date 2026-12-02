@@ -32,6 +32,7 @@ permissions:
 jobs:
   validate-game:
     name: Validate and build the web game
+    needs: package-creatures
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -43,17 +44,33 @@ jobs:
           mkdir -p .ci/game
           unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.4_GitHubPages.zip -d .ci/game
 
-      - name: Apply Vite and mobile input patches
+      - name: Download generated Wildhaven art
+        uses: actions/download-artifact@v7
+        with:
+          name: wildhaven-art-v1
+          path: .ci/art-v1
+
+      - name: Apply Vite, mobile, and generated art integration
         run: |
           PROJECT_DIR=".ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4"
           test -d "$PROJECT_DIR/src"
+          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/public/assets/creatures/zephyra"
+          cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/assets/creatures/zephyra/zephyra_blockout.glb"
+          cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/public/assets/creatures/zephyra/zephyra_blockout.glb"
+          cp .ci/art-v1/emerald_meadows_environment_v1.glb "$PROJECT_DIR/public/assets/world/emerald_meadows_environment_v1.glb"
+          cp .ci/art-v1/wind_and_bond_vfx_kit_v1.glb "$PROJECT_DIR/public/assets/world/wind_and_bond_vfx_kit_v1.glb"
+          cp .ci/art-v1/wildhaven_art_v1_manifest.json "$PROJECT_DIR/public/assets/world/wildhaven_art_v1_manifest.json"
           cp ci/foundation-overlays/vite-env.d.ts "$PROJECT_DIR/src/vite-env.d.ts"
           cp ci/foundation-overlays/ZephyraCompanion.ts "$PROJECT_DIR/src/creatures/ZephyraCompanion.ts"
+          cp ci/foundation-overlays/WildhavenWorld.ts "$PROJECT_DIR/src/world/WildhavenWorld.ts"
           cp ci/foundation-overlays/InputManager.ts "$PROJECT_DIR/src/input/InputManager.ts"
           cp ci/foundation-overlays/PointerHoldState.ts "$PROJECT_DIR/src/input/PointerHoldState.ts"
+          cp ci/foundation-overlays/babylon-core.d.ts "$PROJECT_DIR/tests/stubs/babylon-core.d.ts"
           cp ci/foundation-overlays/babylon-scene-loader.d.ts "$PROJECT_DIR/tests/stubs/babylon-scene-loader.d.ts"
           cp ci/foundation-overlays/project-contract.test.mjs "$PROJECT_DIR/tests/project-contract.test.mjs"
           cp ci/foundation-overlays/pointer-hold.test.mjs "$PROJECT_DIR/tests/pointer-hold.test.mjs"
+          cp ci/foundation-overlays/zephyra-glb.test.mjs "$PROJECT_DIR/tests/zephyra-glb.test.mjs"
+          cp ci/foundation-overlays/world-art.test.mjs "$PROJECT_DIR/tests/world-art.test.mjs"
 
       - name: Package patched Foundation source
         run: |
