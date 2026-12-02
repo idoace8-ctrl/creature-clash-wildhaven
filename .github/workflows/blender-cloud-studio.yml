@@ -27,7 +27,7 @@ on:
       - "docs/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate-game:
@@ -86,6 +86,25 @@ jobs:
           path: wildhaven-foundation-0.4-patched.zip
           if-no-files-found: error
           retention-days: 14
+
+      # On main pushes only, publish the complete patched game project as a versioned
+      # source archive in the repository. Pull-request runs remain read-only in practice.
+      - name: Publish updated game source ZIP to the repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          TARGET="$GITHUB_WORKSPACE/CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip"
+          SOURCE="$GITHUB_WORKSPACE/wildhaven-foundation-0.4-patched.zip"
+          if ! cmp -s "$SOURCE" "$TARGET"; then
+            cp "$SOURCE" "$TARGET"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip
+            git commit -m "Publish updated Wildhaven Art V1 game source"
+            git push origin HEAD:main
+          else
+            echo "The published game source archive is already up to date."
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
