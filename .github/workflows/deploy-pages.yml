@@ -78,7 +78,7 @@ jobs:
                   raise SystemExit(f"Expected Babylon loader call not found: {path}")
               path.write_text(source.replace(old, new))
 
-          Path("src/vite-env.d.ts").write_text('/// <reference types="vite/client" />\\n')
+          Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
           PY
 
       - name: Install dependencies
