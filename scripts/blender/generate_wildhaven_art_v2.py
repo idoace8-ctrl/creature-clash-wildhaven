@@ -707,6 +707,121 @@ def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
         obj.rotation_euler[1]=rot
 
 
+def create_trailhead_arch_and_camp(coll, mats, scene):
+    """A readable entrance, wayfinding sign, small camp and warm lantern props."""
+    center_x, center_z = -4.0, -40.5
+    left_x, right_x = center_x - 3.2, center_x + 3.2
+    for x, label in [(left_x, "Left"), (right_x, "Right")]:
+        y = height(x, center_z)
+        box(f"Trailhead_Stone_Foot_{label}", (x, y + 0.42, center_z),
+            (0.92, 0.84, 0.92), mats["stone_warm"], coll, 0.16)
+        cylinder_between(f"Trailhead_Timber_Post_{label}",
+            (x, y + 0.75, center_z), (x, y + 4.7, center_z),
+            0.28, 0.20, mats["bark"], coll, 10)
+        # A brass collar and carved wood rings make the posts look crafted.
+        for ring_y in (1.0, 3.8):
+            torus(f"Trailhead_Brass_Collar_{label}_{ring_y}",
+                  (x, y + ring_y, center_z), 0.24, 0.035, mats["bronze"], coll, ground=False)
+    top_y = max(height(left_x, center_z), height(right_x, center_z)) + 4.55
+    box("Trailhead_Arch_Header", (center_x, top_y, center_z),
+        (7.2, 0.48, 0.62), mats["bark"], coll, 0.18)
+    box("Trailhead_Arch_Crest", (center_x, top_y + 0.38, center_z),
+        (2.6, 0.42, 0.72), mats["stone_warm"], coll, 0.16)
+    # Cloth-like banner panels use a shallow folded silhouette, not a flat UI plane.
+    for side, cloth in [(-1, mats["leaf_light"]), (1, mats["wind"])]:
+        x = center_x + side * 2.15
+        y = top_y - 0.32
+        verts = [
+            (x - 0.62, y, center_z + 0.34),
+            (x + 0.62, y, center_z + 0.34),
+            (x + 0.54, y - 1.55, center_z + 0.32),
+            (x, y - 1.88, center_z + 0.42),
+            (x - 0.54, y - 1.55, center_z + 0.32),
+            (x - 0.62, y, center_z - 0.34),
+            (x + 0.62, y, center_z - 0.34),
+            (x + 0.54, y - 1.55, center_z - 0.32),
+            (x, y - 1.88, center_z - 0.42),
+            (x - 0.54, y - 1.55, center_z - 0.32),
+        ]
+        faces = [
+            (0, 1, 2, 3, 4),
+            (5, 9, 8, 7, 6),
+            (0, 5, 6, 1),
+        ]
+        mesh_object(f"Trailhead_Banner_{'West' if side < 0 else 'East'}",
+                    verts, faces, [cloth], coll, smooth=True)
+    # The small wayfinding board sits beside the path, outside the movement lane.
+    sx, sz = 4.4, -23.5
+    sy = height(sx, sz)
+    cylinder_between("Trailhead_Signpost", (sx, sy, sz), (sx, sy + 2.2, sz),
+                     0.10, 0.075, mats["bark"], coll, 8)
+    box("Trailhead_Sign_Board", (sx + 0.70, sy + 1.72, sz),
+        (1.55, 0.58, 0.18), mats["bark"], coll, 0.09)
+    box("Trailhead_Sign_Inlay", (sx + 0.70, sy + 1.72, sz + 0.105),
+        (1.28, 0.36, 0.035), mats["gold"], coll, 0.045)
+    for side in (-1, 1):
+        ico("Trailhead_Sign_Rivet",
+            (sx + 0.70 + side * 0.53, sy + 1.72, sz + 0.14),
+            (0.045, 0.045, 0.025), mats["bronze"], coll, 1)
+    # Two lanterns at the entry, with emissive glass and a warm preview-only point light.
+    for x in (left_x - 0.75, right_x + 0.75):
+        y = height(x, center_z)
+        cylinder_between("Lantern_Post", (x, y, center_z), (x, y + 2.1, center_z),
+                         0.075, 0.06, mats["bark"], coll, 8)
+        box("Lantern_Cap", (x, y + 2.15, center_z), (0.48, 0.14, 0.42),
+            mats["bronze"], coll, 0.06)
+        ico("Lantern_Glow", (x, y + 1.75, center_z),
+            (0.16, 0.23, 0.16), mats["gold"], coll, 2, 0.04)
+        light_data = bpy.data.lights.new("Trailhead_Warm_Lantern", "POINT")
+        light_data.energy = 32
+        light_data.color = (1.0, 0.62, 0.28)
+        light_data.shadow_soft_size = 1.1
+        light_obj = bpy.data.objects.new("Trailhead_Lantern_Light", light_data)
+        coll.objects.link(light_obj)
+        light_obj.location = (x, y + 1.8, center_z)
+    # Small rest spot: a stone fire ring, three seats and stacked travel supplies.
+    camp_x, camp_z = -13.5, -20.5
+    camp_y = height(camp_x, camp_z)
+    for i in range(9):
+        a = i * math.tau / 9
+        x, z = camp_x + math.cos(a) * 1.05, camp_z + math.sin(a) * 1.05
+        ico("Camp_Fire_Ring_Stone", (x, height(x,z) + 0.18, z),
+            (0.32, 0.20, 0.28), mats["stone_warm"], coll, 1, 0.07)
+    ico("Camp_Ember_Core", (camp_x, camp_y + 0.22, camp_z),
+        (0.34, 0.13, 0.34), mats["gold"], coll, 2, 0.05)
+    for i in range(3):
+        a = i * math.tau / 3
+        x, z = camp_x + math.cos(a) * 2.2, camp_z + math.sin(a) * 2.2
+        cylinder_between("Camp_Log_Seat", (x, camp_y + 0.30, z),
+                         (x + 0.9 * math.cos(a + 1.2), camp_y + 0.34,
+                          z + 0.9 * math.sin(a + 1.2)),
+                         0.17, 0.15, mats["bark"], coll, 9)
+    box("Camp_Supply_Crate", (camp_x + 1.75, camp_y + 0.52, camp_z - 0.7),
+        (0.9, 0.85, 0.82), mats["path_edge"], coll, 0.10)
+    box("Camp_Crate_Band", (camp_x + 1.75, camp_y + 0.55, camp_z - 0.7),
+        (0.94, 0.12, 0.86), mats["bronze"], coll, 0.035)
+    ico("Camp_Rucksack", (camp_x - 1.4, camp_y + 0.52, camp_z + 1.25),
+        (0.42, 0.52, 0.30), mats["leaf_dark"], coll, 2, 0.07)
+
+
+def create_boundary_ridges(coll, mats):
+    """Low distant rock silhouettes hide the square test tile without blocking play."""
+    ridge_points = [
+        (-43, -39), (-44, -22), (-45, -4), (-44, 15), (-41, 36),
+        (-28, 44), (-9, 45), (11, 45), (31, 44), (43, 34),
+        (44, 16), (44, -4), (43, -23), (39, -42),
+    ]
+    for index, (x, z) in enumerate(ridge_points):
+        y = height(x, z)
+        base = random.uniform(1.3, 2.3)
+        scale = (random.uniform(2.0, 4.0), base, random.uniform(1.8, 3.6))
+        create_rock(coll, (x, y + scale[1] * 0.45, z), scale,
+                    mats["stone"] if index % 2 else mats["stone_warm"], mats["moss"])
+        if index % 3 == 0:
+            ico("Ridge_Shrub_Crown", (x + 0.8, y + scale[1] * 1.2, z - 0.4),
+                (1.1, 0.8, 1.0), mats["leaf_dark"], coll, 2, 0.06)
+
+
 def create_wind_vfx(coll,wind,ice,gold):
     objs=[]
     for idx,points in enumerate([
@@ -952,6 +1067,8 @@ def main():
     water_and_bank(env,mats["water"],mats["foam"],[mats["stone"],mats["stone_light"]],mats["bark"],mats["lily"],mats["flower_gold"])
     create_bridge(env,mats["stone"],mats["stone_light"],mats["bronze"])
     create_observatory(env,mats["stone"],mats["stone_warm"],mats["moss"],mats["bronze"],mats["crystal"],mats["gold"])
+    create_trailhead_arch_and_camp(env,mats,bpy.context.scene)
+    create_boundary_ridges(env,mats)
 
     # Varied tree clusters frame the play space; every prototype is linked as shared geometry.
     tree_proto=create_tree_proto(env,mats["bark"],mats["leaf_dark"],mats["leaf_mid"],mats["leaf_light"])
@@ -1078,6 +1195,10 @@ def main():
         ("Marker_Rune","EMV2_Marker_Runes"),
         ("Meadow_Crystal","EMV2_Crystal_Groves"),
         ("Ambient_Light_Mote","EMV2_Ambient_Motes"),
+        ("Trailhead_","EMV2_Trailhead_Details"),
+        ("Camp_","EMV2_Camp_Details"),
+        ("Lantern_","EMV2_Trailhead_Lanterns"),
+        ("Ridge_","EMV2_Boundary_Ridges"),
         ("Observatory_","EMV2_Observatory_Ruins"),
         ("Bridge_","EMV2_Stone_Bridge"),
         ("River_","EMV2_River_Details"),
@@ -1171,6 +1292,10 @@ def main():
             "flower_patches":42,
             "rock_outcrops":86,
             "ambient_motes":32,
+            "trailhead_arch":1,
+            "signposts":1,
+            "campfire":1,
+            "boundary_ridge_points":14,
         },
         "materials":len([m for m in bpy.data.materials if m]),
         "textures":texture_manifest,
