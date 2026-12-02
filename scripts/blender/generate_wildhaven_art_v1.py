@@ -19,6 +19,7 @@ import bpy
 from mathutils import Vector
 
 random.seed(240612)
+WORLD_COLLISION_CIRCLES = []
 
 
 def parse_args():
@@ -417,6 +418,7 @@ def scatter_grass(coll, materials, count=820):
 
 def create_environment(coll, mats):
     objects = []
+    WORLD_COLLISION_CIRCLES.clear()
     objects.append(add_grid_terrain(coll, mats["grass_ground"]))
 
     path_points = [(-2.5, -40), (-2.8, -30), (-0.5, -21), (-4.0, -13),
@@ -459,6 +461,10 @@ def create_environment(coll, mats):
             continue
         tree_spots.append((x, z, random.uniform(0.78, 1.22)))
     for i, (x, z, scale) in enumerate(tree_spots):
+        WORLD_COLLISION_CIRCLES.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.72 * scale, 3), "kind": "tree",
+        })
         y = surface_height(x, z)
         obj = tree_proto.copy()
         obj.data = tree_proto.data
@@ -519,9 +525,16 @@ def create_environment(coll, mats):
             if min(math.hypot(x - px, z - pz) for px, pz in path_points) > 2.2:
                 continue
         y = surface_height(x, z)
+        rock_sx = random.uniform(0.22, 0.8)
+        rock_sy = random.uniform(0.18, 0.52)
+        rock_sz = random.uniform(0.24, 0.7)
         obj = add_ico("Meadow_River_Stone_%03d" % i, (x, y + 0.18, z),
-                      (random.uniform(0.22, 0.8), random.uniform(0.18, 0.52), random.uniform(0.24, 0.7)),
+                      (rock_sx, rock_sy, rock_sz),
                       random.choice([mats["stone"], mats["stone_warm"], mats["stone_moss"]]), coll, 1)
+        WORLD_COLLISION_CIRCLES.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.78 * max(rock_sx, rock_sz), 3), "kind": "rock",
+        })
         obj.rotation_euler = (random.uniform(-0.3, 0.3), random.random()*math.tau, random.uniform(-0.25, 0.25))
         apply_transform(obj)
         rock_objects.append(obj)
@@ -1141,6 +1154,7 @@ def main():
         "design_reference": "docs/ART_DIRECTION_V1.md",
         "editable_source": blend_path.name,
         "deliverables": deliverables,
+        "collision_circles": WORLD_COLLISION_CIRCLES,
         "character_contract": {
             "root": "Zephyra_Rig",
             "forward_axis": "+Z",
