@@ -1,0 +1,915 @@
+#!/usr/bin/env python3
+"""Wildhaven Emerald Meadows Art Pass V2.
+
+Creates an editable Blender scene, a mobile-conscious environment GLB, three
+separate effect kits, cinematic previews and a machine-readable QA manifest.
+Run with Blender 4.x:
+  blender -b --factory-startup --python generate_wildhaven_art_v2.py -- --output-dir cloud_output/art-v2
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import struct
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+SEED = 20261203
+random.seed(SEED)
+COLL = {}
+
+
+def args_from_cli():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--render-scale", type=float, default=0.82)
+    return parser.parse_args(argv)
+
+
+def collection(name):
+    result = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(result)
+    COLL[name] = result
+    return result
+
+
+def link_obj(obj, coll):
+    for old in list(obj.users_collection):
+        old.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def mat(name, color, rough=0.8, metallic=0.0, emission=None, strength=0.0):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*color, 1.0)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metallic
+    if emission:
+        socket = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+        if socket:
+            socket.default_value = (*emission, 1.0)
+        power = bsdf.inputs.get("Emission Strength")
+        if power:
+            power.default_value = strength
+    return m
+
+
+def vertex_colour_material(name, fallback):
+    m = mat(name, fallback, 0.92)
+    nodes = m.node_tree.nodes
+    links = m.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    attr = nodes.new("ShaderNodeVertexColor")
+    attr.layer_name = "MeadowTint"
+    links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def mesh_object(name, verts, faces, materials, coll, smooth=False):
+    data = bpy.data.meshes.new(name + "_Mesh")
+    data.from_pydata(verts, [], faces)
+    for material in materials:
+        data.materials.append(material)
+    data.update()
+    obj = bpy.data.objects.new(name, data)
+    coll.objects.link(obj)
+    if smooth:
+        for poly in data.polygons:
+            poly.use_smooth = True
+    return obj
+
+
+def apply_transform(obj):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    obj.select_set(False)
+
+
+def ico(name, loc, scale, material, coll, subdivisions=2, noise=0.0):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=1, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    if noise:
+        for v in obj.data.vertices:
+            p = v.co.normalized()
+            n = math.sin(p.x * 7.1 + p.y * 2.3) * math.cos(p.z * 6.4 - p.x * 3.7)
+            v.co *= 1.0 + noise * n
+    for f in obj.data.polygons:
+        f.use_smooth = subdivisions >= 2
+    obj.data.materials.append(material)
+    link_obj(obj, coll)
+    return obj
+
+
+def box(name, loc, scale, material, coll, bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    apply_transform(obj)
+    if bevel:
+        mod = obj.modifiers.new("Soft worn edges", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    obj.data.materials.append(material)
+    link_obj(obj, coll)
+    return obj
+
+
+def cylinder_between(name, start, end, r0, r1, material, coll, vertices=12):
+    a, b = Vector(start), Vector(end)
+    direction = b - a
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=vertices, radius1=r0, radius2=r1,
+        depth=direction.length, location=(a + b) * 0.5
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = direction.to_track_quat("Z", "Y")
+    obj.data.materials.append(material)
+    link_obj(obj, coll)
+    return obj
+
+
+def curve_mesh(name, points, radius, material, coll, resolution=12):
+    curve = bpy.data.curves.new(name + "_Curve", "CURVE")
+    curve.dimensions = "3D"
+    curve.resolution_u = resolution
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 3
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(len(points) - 1)
+    for bp, point in zip(spline.bezier_points, points):
+        bp.co = point
+        bp.handle_left_type = "AUTO"
+        bp.handle_right_type = "AUTO"
+    obj = bpy.data.objects.new(name, curve)
+    coll.objects.link(obj)
+    obj.data.materials.append(material)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    obj = bpy.context.object
+    obj.name = name
+    obj.select_set(False)
+    return obj
+
+
+def torus(name, loc, major, minor, material, coll, ground=True):
+    bpy.ops.mesh.primitive_torus_add(
+        major_segments=48, minor_segments=10,
+        major_radius=major, minor_radius=minor, location=loc
+    )
+    obj = bpy.context.object
+    obj.name = name
+    if ground:
+        obj.rotation_euler[0] = math.pi / 2
+    obj.data.materials.append(material)
+    link_obj(obj, coll)
+    return obj
+
+
+def catmull(points, steps=10):
+    pts = [Vector((p[0], p[1])) for p in points]
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1 = pts[max(0, i - 1)], pts[i]
+        p2, p3 = pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for j in range(steps):
+            t = j / steps
+            t2, t3 = t * t, t * t * t
+            p = 0.5 * (
+                2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t2
+                + (-p0+3*p1-3*p2+p3)*t3
+            )
+            out.append(p)
+    out.append(pts[-1])
+    return out
+
+
+PATH_POINTS = [(-3, -46), (-4, -34), (-1, -24), (-5, -14),
+               (-8, -4), (-7, 7), (-13, 17), (-23, 29)]
+PATH_SAMPLES = catmull(PATH_POINTS, 12)
+
+
+def river_x(z):
+    return 25.0 + 2.1 * math.sin(z * 0.057) + 0.55 * math.sin(z * 0.19)
+
+
+def polyline_distance(x, z, points):
+    best = 9999.0
+    for a, b in zip(points[:-1], points[1:]):
+        ax, az = a
+        bx, bz = b
+        dx, dz = bx-ax, bz-az
+        denom = dx*dx + dz*dz
+        t = 0.0 if denom == 0 else max(0.0, min(1.0, ((x-ax)*dx+(z-az)*dz)/denom))
+        px, pz = ax+t*dx, az+t*dz
+        best = min(best, math.hypot(x-px, z-pz))
+    return best
+
+
+def height(x, z):
+    h = 0.34*math.sin(x*0.105)*math.cos(z*0.093)
+    h += 0.22*math.sin((x+z)*0.16)
+    h += 0.13*math.cos(z*0.23-x*0.07)
+    h += 2.5*math.exp(-(((x+31)**2)/260 + ((z-27)**2)/180))
+    h += 1.65*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
+    h += 1.05*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
+    # Lower, soften the river corridor and keep the main trail gently graded.
+    h -= 0.82*math.exp(-((x-river_x(z))**2)/18.0)
+    d = polyline_distance(x, z, PATH_POINTS)
+    h -= 0.18*math.exp(-(d*d)/5.0)
+    return h
+
+
+def ribbon(name, samples, width, y_fn, material, coll, width_var=0.0, offset=0.05):
+    verts, faces = [], []
+    for i, p in enumerate(samples):
+        if i == 0:
+            tangent = samples[1] - samples[0]
+        elif i == len(samples)-1:
+            tangent = samples[-1] - samples[-2]
+        else:
+            tangent = samples[i+1] - samples[i-1]
+        tangent.normalize()
+        side = Vector((-tangent.y, tangent.x))
+        w = width * (1.0 + width_var * math.sin(i * 0.18))
+        for sign in (-1, 1):
+            q = p + side * (0.5*w*sign)
+            verts.append((q.x, y_fn(q.x, q.y) + offset, q.y))
+    for i in range(len(samples)-1):
+        a = i*2
+        faces.append((a, a+2, a+3, a+1))
+    return mesh_object(name, verts, faces, [material], coll, smooth=True)
+
+
+def terrain(coll, ground_material):
+    size, steps = 96.0, 112
+    verts, faces = [], []
+    colors = []
+    for iz in range(steps+1):
+        z = -size/2 + size*iz/steps
+        for ix in range(steps+1):
+            x = -size/2 + size*ix/steps
+            y = height(x, z)
+            verts.append((x, y, z))
+            path_d = polyline_distance(x, z, PATH_POINTS)
+            river_d = abs(x-river_x(z))
+            alt = max(0.0, min(1.0, (y+0.45)/4.0))
+            shade = 0.035*math.sin(x*0.8+z*0.6)*math.cos(z*0.7)
+            if path_d < 2.05:
+                c = (0.43+shade, 0.30+shade*0.7, 0.18+shade*0.45, 1)
+            elif river_d < 4.0:
+                c = (0.28+shade, 0.42+shade, 0.28+shade*0.5, 1)
+            else:
+                c = (0.22+alt*0.07+shade, 0.39+alt*0.09+shade, 0.18+shade*0.55, 1)
+            colors.append(tuple(max(0.0, min(1.0, v)) for v in c))
+    for iz in range(steps):
+        for ix in range(steps):
+            a = iz*(steps+1)+ix
+            b, d = a+1, a+steps+1
+            c = d+1
+            faces.append((a, d, c, b))
+    obj = mesh_object("EMV2_Terrain_96m", verts, faces, [ground_material], coll, smooth=True)
+    attr = obj.data.color_attributes.new(name="MeadowTint", type="FLOAT_COLOR", domain="POINT")
+    for i, color in enumerate(colors):
+        attr.data[i].color = color
+    return obj
+
+
+def create_tree_proto(coll, bark, leaf_dark, leaf_mid, leaf_light):
+    parts = []
+    parts.append(cylinder_between("Tree_Trunk", (0,0,0), (0.08,5.0,0), 0.42,0.20,bark,coll,12))
+    branches = [
+        ((0,1.9,0),(-1.15,3.55,0.15)), ((0.05,2.6,0),(1.22,4.1,-0.12)),
+        ((0,3.0,0),(-0.3,4.85,-0.2)), ((0,2.1,0.05),(0.45,3.7,1.0)),
+    ]
+    for a,b in branches:
+        parts.append(cylinder_between("Tree_Branch",a,b,0.16,0.06,bark,coll,8))
+    canopy = [
+        ((0,4.5,0),(1.55,1.1,1.25),leaf_mid),
+        ((-1.1,3.9,0.05),(1.15,0.95,1.08),leaf_dark),
+        ((1.05,4.0,-0.1),(1.18,0.98,1.04),leaf_light),
+        ((0.1,5.35,-0.12),(1.10,0.98,1.05),leaf_mid),
+        ((-0.45,4.6,0.8),(0.88,0.75,0.9),leaf_light),
+        ((0.55,4.35,-0.82),(0.95,0.76,0.9),leaf_dark),
+        ((-0.85,4.65,-0.52),(0.78,0.78,0.84),leaf_mid),
+    ]
+    for loc,scale,material in canopy:
+        parts.append(ico("Tree_Canopy_Cluster",loc,scale,material,coll,2,0.055))
+    return join_group(parts, "Tree_Prototype")
+
+
+def join_group(objects, name):
+    items = [o for o in objects if o and o.name in bpy.data.objects and o.type == "MESH"]
+    if not items:
+        return None
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in items:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = items[0]
+    bpy.ops.object.join()
+    result = bpy.context.object
+    result.name = name
+    result.data.name = name + "_Mesh"
+    result.select_set(False)
+    return result
+
+
+def grass_field(coll, materials, count=720):
+    verts, faces, indices = [], [], []
+    for _ in range(count):
+        x, z = random.uniform(-43,43), random.uniform(-43,43)
+        if polyline_distance(x,z,PATH_POINTS) < 2.4 or abs(x-river_x(z)) < 4.0:
+            continue
+        base_y = height(x,z)+0.025
+        for _b in range(random.randint(3,5)):
+            angle = random.random()*math.tau
+            length = random.uniform(0.30,0.78)
+            width = random.uniform(0.035,0.075)
+            dx,dz = math.cos(angle),math.sin(angle)
+            lean = random.uniform(0.08,0.28)
+            start = len(verts)
+            verts.extend([
+                (x-dz*width,base_y,z+dx*width),
+                (x+dz*width,base_y,z-dx*width),
+                (x+dx*lean,base_y+length,z+dz*lean),
+            ])
+            faces.append((start,start+1,start+2))
+            indices.append(random.randrange(len(materials)))
+    obj = mesh_object("EMV2_Grass_Clusters",verts,faces,materials,coll,smooth=False)
+    for i,poly in enumerate(obj.data.polygons):
+        poly.material_index = indices[i]
+    return obj
+
+
+def make_fern(coll, x, z, green_a, green_b, scale=1.0):
+    parts = []
+    y = height(x,z)
+    for i in range(9):
+        a = i*math.tau/9
+        dx,dz = math.cos(a),math.sin(a)
+        end = (x+dx*0.65*scale,y+0.75*scale,z+dz*0.65*scale)
+        parts.append(curve_mesh("Fern_Rachis",[(x,y+0.06,z),(x+dx*0.28*scale,y+0.36*scale,z+dz*0.28*scale),end],0.018*scale,green_b,coll,8))
+        for k in range(1,5):
+            t=k/5
+            cx=x+dx*0.65*scale*t
+            cz=z+dz*0.65*scale*t
+            cy=y+0.08+0.64*scale*t
+            for side in (-1,1):
+                px,pz=-dz*side,dx*side
+                tip=(cx+px*0.22*scale,cy+0.08*scale,cz+pz*0.22*scale)
+                # Small leaf mesh approximated by a smooth ellipsoid.
+                leaf=ico("Fern_Pin",((cx+tip[0])*0.5,cy,(cz+tip[2])*0.5),(0.12*scale,0.035*scale,0.075*scale),green_a,coll,1)
+                leaf.rotation_euler[1]=a+side*0.28
+                parts.append(leaf)
+    return join_group(parts,"Fern_Cluster")
+
+
+def flower_patch(coll,x,z,petal_mat,core_mat,stem_mat,scale=1.0):
+    parts=[]
+    y=height(x,z)
+    for i in range(3):
+        fx=x+random.uniform(-0.45,0.45)*scale
+        fz=z+random.uniform(-0.45,0.45)*scale
+        fy=height(fx,fz)
+        h=random.uniform(0.25,0.48)*scale
+        parts.append(cylinder_between("Flower_Stem",(fx,fy,fz),(fx,fy+h,fz),0.018*scale,0.012*scale,stem_mat,coll,6))
+        for p in range(5):
+            a=p*math.tau/5
+            petal=ico("Flower_Petal",(fx+math.cos(a)*0.11*scale,fy+h,fz+math.sin(a)*0.11*scale),(0.115*scale,0.045*scale,0.075*scale),petal_mat,coll,1)
+            petal.rotation_euler[1]=-a
+            parts.append(petal)
+        parts.append(ico("Flower_Core",(fx,fy+h+0.025*scale,fz),(0.055*scale,0.05*scale,0.055*scale),core_mat,coll,1))
+    return join_group(parts,"Flower_Patch")
+
+
+def create_rock(coll,loc,scale,material,moss):
+    x,y,z=loc
+    rock=ico("Meadow_Rock",loc,scale,material,coll,2,0.13)
+    rock.rotation_euler=(random.uniform(-0.2,0.2),random.random()*math.tau,random.uniform(-0.16,0.16))
+    # Small moss pad on the upper plane breaks the single-material stone look.
+    ico("Rock_Moss",(x,y+scale[1]*0.55,z),(scale[0]*0.58,scale[1]*0.18,scale[2]*0.52),moss,coll,1,0.08)
+    return rock
+
+
+def water_and_bank(coll, water, foam, stones, reeds, lily, sparkle):
+    samples=[Vector((river_x(-46+i*92/180),-46+i*92/180)) for i in range(181)]
+    ribbon("EMV2_Whispering_River",samples,5.6,lambda x,z:height(x,z)-0.02,water,coll,0.12,0.09)
+    foam_points=[]
+    for i in range(18,162,4):
+        p=samples[i]
+        foam_points.append((p.x-2.45,height(p.x-2.45,p.y)+0.15,p.y))
+    curve_mesh("River_Whitewater_Thread",foam_points,0.055,foam,coll,10)
+    for i in range(28):
+        idx=random.randint(8,172)
+        p=samples[idx]
+        side=random.choice([-1,1])
+        x=p.x+side*random.uniform(2.8,4.8)
+        z=p.y+random.uniform(-1.5,1.5)
+        y=height(x,z)+0.18
+        size=random.uniform(0.22,0.72)
+        ico("Riverbank_Stone",(x,y,z),(size,size*0.55,size*0.75),random.choice(stones),coll,2,0.08)
+        if i%4==0:
+            cylinder_between("Reed_Stem",(x+0.45,y,z),(x+0.48,y+random.uniform(0.7,1.2),z),0.025,0.008,reeds,coll,6)
+    # Lily pads and their subtle warm flower centres.
+    for i in range(13):
+        idx=random.randint(24,156)
+        p=samples[idx]
+        x=p.x+random.uniform(-1.7,1.7)
+        z=p.y+random.uniform(-1.6,1.6)
+        pad=ico("Water_Lily_Pad",(x,height(x,z)+0.14,z),(0.45,0.045,0.34),lily,coll,2)
+        pad.rotation_euler[1]=random.random()*math.tau
+        ico("Water_Lily_Bloom",(x,height(x,z)+0.22,z),(0.12,0.055,0.12),sparkle,coll,1)
+    # A small stepped spill and stylized waterfall at the northern bend.
+    fx,fz=river_x(18),18
+    base=height(fx,fz)
+    box("River_Spill_Ledge",(fx,base+0.65,fz),(7.6,0.8,1.0),random.choice(stones),coll,0.22)
+    verts=[(fx-2.2,base+0.75,fz),(fx+2.2,base+0.75,fz),(fx+2.0,base-0.7,fz+0.38),(fx-2.0,base-0.7,fz+0.38)]
+    mesh_object("Waterfall_Sheet",verts,[(0,1,2,3)],[water],coll,smooth=True)
+    curve_mesh("Waterfall_Foam",[(fx-1.7,base+0.12,fz+0.4),(fx-0.4,base-0.45,fz+0.42),(fx+1.2,base-0.62,fz+0.4)],0.11,foam,coll,12)
+    for i in range(22):
+        x=fx+random.uniform(-2.2,2.2)
+        z=fz+random.uniform(-0.25,1.2)
+        ico("Waterfall_Spray",(x,base+random.uniform(-0.1,0.85),z),(0.055,0.11,0.055),sparkle,coll,1)
+
+
+def create_bridge(coll,stone,stone_light,bronze):
+    z=-5.5
+    x0,x1=17.4,32.4
+    y=height(24.8,z)+0.55
+    box("River_Bridge_Deck",(24.9,y,z),(15.0,0.7,4.2),stone,coll,0.28)
+    # Raised parapets, broken into fitted blocks for a hand-built silhouette.
+    for side in (-1,1):
+        for i in range(8):
+            x=x0+i*(x1-x0)/7
+            box("Bridge_Rail_Block",(x,y+0.78,z+side*1.72),(1.42,0.68,0.36),stone_light,coll,0.12)
+        curve_mesh("Bridge_Bronze_Inlay",[(x0,y+0.37,z+side*1.95),(24.8,y+0.42,z+side*1.95),(x1,y+0.37,z+side*1.95)],0.035,bronze,coll,8)
+    # Three shallow arches visible below the bridge edge.
+    for x in (20.0,24.8,29.6):
+        curve_mesh("Bridge_Arch_Rib",[(x-1.4,y-0.05,z-1.9),(x-0.8,y-0.78,z),(x,y-0.95,z+0.1),(x+0.8,y-0.78,z),(x+1.4,y-0.05,z+1.9)],0.22,stone_light,coll,8)
+    for i in range(5):
+        box("Bridge_Approach_Paver",(x0-1.2-i*0.8,y-0.2,z),(1.0,0.28,4.0),stone,coll,0.12)
+
+
+def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
+    sx,sz=-25.0,27.0
+    sy=height(sx,sz)
+    # Layered circular dais with carved concentric steps.
+    for radius,depth,material in [(7.8,0.56,stone_warm),(6.75,0.32,stone),(5.45,0.18,moss)]:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=radius,depth=depth,location=(sx,sy+depth*0.5,sz))
+        obj=bpy.context.object
+        obj.name="Observatory_Dais_Ring"
+        obj.rotation_euler[0]=math.pi/2
+        obj.data.materials.append(material)
+        link_obj(obj,coll)
+    torus("Observatory_Bronze_Orbit",(sx,sy+0.42,sz),5.9,0.07,bronze,coll)
+    # Uneven columns imply a ruin rather than a complete symmetrical temple.
+    for i in range(9):
+        a=i*math.tau/9
+        px,pz=sx+math.cos(a)*5.8,sz+math.sin(a)*5.8
+        h=random.uniform(1.8,4.0)
+        cylinder_between("Observatory_Ruin_Column",(px,sy+0.45,pz),(px,sy+0.45+h,pz),0.42,0.30,stone,coll,12)
+        box("Observatory_Column_Cap",(px,sy+0.45+h,pz),(0.96,0.24,0.96),stone_warm,coll,0.12)
+        if i in (1,4,7):
+            ico("Column_Moss",(px,sy+0.45+h+0.12,pz),(0.5,0.16,0.46),moss,coll,1)
+    # Broken upper ring as two separate curved ribs.
+    for start,end in [(22,142),(202,322)]:
+        pts=[]
+        for j in range(20):
+            a=math.radians(start+(end-start)*j/19)
+            pts.append((sx+math.cos(a)*4.0,sy+3.7+math.sin(a)*0.32,sz+math.sin(a)*4.0))
+        curve_mesh("Observatory_Broken_Astral_Ring",pts,0.19,bronze,coll,16)
+    # Central layered pedestal and levitating crystal cluster.
+    box("Observatory_Core_Plinth",(sx,sy+0.65,sz),(2.2,1.3,2.2),stone_warm,coll,0.22)
+    torus("Observatory_Core_Rune",(sx,sy+1.33,sz),1.2,0.055,gold,coll)
+    ico("Observatory_Heart_Crystal",(sx,sy+2.45,sz),(0.62,1.15,0.58),crystal,coll,2,0.03)
+    for i in range(4):
+        a=i*math.tau/4
+        ico("Observatory_Orbit_Shard",(sx+math.cos(a)*1.25,sy+2.0+0.3*(i%2),sz+math.sin(a)*1.25),(0.16,0.44,0.16),gold,coll,1)
+    # Fallen stone lintel and broken pieces around the perimeter.
+    for loc,scale,rot in [
+        ((sx-8,sy+0.55,sz-1.2),(3.2,0.55,0.7),0.18),
+        ((sx+7,sy+0.48,sz+2.6),(2.4,0.45,0.72),-0.32),
+        ((sx-1.8,sy+0.32,sz-8),(1.5,0.42,0.8),0.55),
+    ]:
+        obj=box("Observatory_Fallen_Lintel",loc,scale,stone,coll,0.16)
+        obj.rotation_euler[1]=rot
+
+
+def create_wind_vfx(coll,wind,ice,gold):
+    objs=[]
+    for idx,points in enumerate([
+        [(-2.2,0.4,-0.8),(-1.0,1.1,0.1),(0.3,1.45,0.65),(1.8,0.85,0.2),(2.25,0.35,-0.35)],
+        [(-1.8,1.05,0.7),(-0.7,1.8,0.9),(0.8,1.65,0.15),(1.75,1.1,-0.5)],
+        [(-1.25,0.15,0.1),(-0.2,0.65,-0.7),(0.95,0.9,-0.8),(1.7,0.35,-0.2)],
+    ]):
+        objs.append(curve_mesh("VFX_Wind_Ribbon_%02d"%idx,points,0.045-idx*0.008,wind if idx!=1 else ice,coll,16))
+    for i in range(9):
+        a=i*math.tau/9
+        x,z=math.cos(a)*1.2,math.sin(a)*0.7
+        objs.append(ico("VFX_Wind_Leaf",(x,0.35+0.3*math.sin(a*2),z),(0.12,0.035,0.22),gold if i%3==0 else wind,coll,1))
+    return objs
+
+
+def create_bond_vfx(coll,gold,ice):
+    objs=[]
+    objs.append(torus("VFX_Bond_Outer_Sigil",(0,0.08,0),1.55,0.045,gold,coll))
+    objs.append(torus("VFX_Bond_Inner_Sigil",(0,0.10,0),1.08,0.026,ice,coll))
+    for i in range(8):
+        a=i*math.tau/8
+        x,z=math.cos(a)*1.32,math.sin(a)*1.32
+        shard=ico("VFX_Bond_Rune",(x,0.16,z),(0.10,0.22,0.08),gold if i%2==0 else ice,coll,1)
+        shard.rotation_euler[1]=-a
+        objs.append(shard)
+    for i in range(6):
+        a=i*math.tau/6
+        objs.append(ico("VFX_Bond_Mote",(math.cos(a)*0.7,0.45+0.22*(i%2),math.sin(a)*0.7),(0.055,0.055,0.055),ice,coll,1))
+    return objs
+
+
+def create_water_vfx(coll,water,foam,ice):
+    objs=[]
+    for i in range(4):
+        radius=0.42+i*0.23
+        objs.append(torus("VFX_Water_Ripple",(0,0.12+i*0.035,0),radius,0.022,water if i%2==0 else ice,coll))
+    for i in range(16):
+        a=i*math.tau/16
+        x,z=math.cos(a)*1.15,math.sin(a)*1.15
+        objs.append(ico("VFX_Water_Droplet",(x,0.35+0.28*(i%3),z),(0.045,0.10,0.045),foam,coll,1))
+    return objs
+
+
+def scene_lighting(scene, coll):
+    world=bpy.data.worlds.new("Wildhaven_Soft_Sky")
+    scene.world=world
+    world.use_nodes=True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value=(0.28,0.42,0.52,1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=0.42
+    data=bpy.data.lights.new("Warm_Sun","SUN")
+    data.energy=2.1
+    data.angle=math.radians(16)
+    sun=bpy.data.objects.new("Warm_Sun",data)
+    coll.objects.link(sun)
+    sun.rotation_euler=(math.radians(28),math.radians(-24),math.radians(-32))
+    fill_data=bpy.data.lights.new("Sky_Fill","AREA")
+    fill_data.energy=1100
+    fill_data.shape="DISK"
+    fill_data.size=16
+    fill=bpy.data.objects.new("Sky_Fill",fill_data)
+    coll.objects.link(fill)
+    fill.location=(4,30,-16)
+    fill.rotation_euler=(math.radians(18),0,math.radians(18))
+    return sun,fill
+
+
+def aim(obj, target):
+    obj.rotation_euler=(Vector(target)-obj.location).to_track_quat("-Z","Y").to_euler()
+
+
+def make_camera(coll,name,loc,target,lens=48):
+    data=bpy.data.cameras.new(name)
+    cam=bpy.data.objects.new(name,data)
+    coll.objects.link(cam)
+    cam.location=loc
+    aim(cam,target)
+    data.lens=lens
+    return cam
+
+
+def configure_render(scene,out,scale):
+    engines={item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    if hasattr(scene,"eevee") and hasattr(scene.eevee,"taa_render_samples"):
+        scene.eevee.taa_render_samples=48
+    scene.render.resolution_x=int(1600*scale)
+    scene.render.resolution_y=int(1000*scale)
+    scene.render.resolution_percentage=100
+    scene.render.image_settings.file_format="PNG"
+    scene.render.image_settings.color_mode="RGBA"
+    scene.render.image_settings.color_depth="8"
+    scene.view_settings.view_transform="AgX"
+    try:
+        scene.view_settings.look="AgX - Medium High Contrast"
+    except Exception:
+        pass
+    scene.view_settings.exposure=0.35
+    scene.render.film_transparent=False
+    scene.use_nodes=True
+    nodes=scene.node_tree.nodes
+    nodes.clear()
+    layer=nodes.new("CompositorNodeRLayers")
+    glare=nodes.new("CompositorNodeGlare")
+    glare.glare_type="FOG_GLOW"
+    glare.threshold=1.8
+    glare.quality="MEDIUM"
+    comp=nodes.new("CompositorNodeComposite")
+    scene.node_tree.links.new(layer.outputs["Image"],glare.inputs["Image"])
+    scene.node_tree.links.new(glare.outputs["Image"],comp.inputs["Image"])
+    scene.render.filepath=str(out/"emerald_meadows_overview_v2.png")
+
+
+def export_glb(path,objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    selected=[o for o in objects if o and o.name in bpy.data.objects and o.type=="MESH"]
+    if not selected:
+        raise RuntimeError("No mesh objects selected for "+str(path))
+    for obj in selected:
+        obj.hide_set(False)
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active=selected[0]
+    bpy.ops.export_scene.gltf(
+        filepath=str(path),export_format="GLB",use_selection=True,
+        export_apply=True,export_animations=False,export_yup=False,
+        export_materials="EXPORT",export_vertex_color="ACTIVE",
+        export_cameras=False,export_lights=False,
+    )
+    bpy.ops.object.select_all(action="DESELECT")
+
+
+def glb_summary(path):
+    data=Path(path).read_bytes()
+    if len(data)<20:
+        raise RuntimeError("GLB too small: "+str(path))
+    magic,version,total=struct.unpack_from("<4sII",data,0)
+    if magic!=b"glTF" or version!=2 or total!=len(data):
+        raise RuntimeError("Invalid GLB header: "+str(path))
+    jlen,jtype=struct.unpack_from("<I4s",data,12)
+    if jtype!=b"JSON":
+        raise RuntimeError("GLB JSON chunk is missing: "+str(path))
+    gltf=json.loads(data[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+    return {
+        "file":Path(path).name,
+        "size_bytes":Path(path).stat().st_size,
+        "nodes":len(gltf.get("nodes",[])),
+        "meshes":len(gltf.get("meshes",[])),
+        "materials":len(gltf.get("materials",[])),
+        "textures":len(gltf.get("textures",[])),
+        "vertex_color_attributes":sum(1 for mesh in gltf.get("meshes",[]) for primitive in mesh.get("primitives",[]) if "COLOR_0" in primitive.get("attributes",{})),
+        "node_names":[node.get("name","") for node in gltf.get("nodes",[])[:40]],
+    }
+
+
+def reset():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+
+
+def main():
+    args=args_from_cli()
+    out=Path(args.output_dir).resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    scale=max(0.55,min(1.0,args.render_scale))
+    reset()
+    env=collection("WILDHAVEN V2 | Emerald Meadows Environment")
+    vfx_wind=collection("WILDHAVEN V2 | Wind VFX Kit")
+    vfx_bond=collection("WILDHAVEN V2 | Bond VFX Kit")
+    vfx_water=collection("WILDHAVEN V2 | Water VFX Kit")
+    lights=collection("WILDHAVEN V2 | Preview Lighting")
+
+    mats={
+        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.28,0.46,0.23)),
+        "path":mat("V2 Warm Sandstone Path",(0.48,0.33,0.21),0.96),
+        "path_edge":mat("V2 Path Pebble Edge",(0.58,0.48,0.34),0.88),
+        "bark":mat("V2 Warm Tree Bark",(0.22,0.13,0.075),0.92),
+        "leaf_dark":mat("V2 Deep Canopy",(0.09,0.24,0.13),0.88),
+        "leaf_mid":mat("V2 Meadow Canopy",(0.16,0.38,0.18),0.85),
+        "leaf_light":mat("V2 Sunlit Canopy",(0.38,0.54,0.22),0.82),
+        "grass_a":mat("V2 Grass Sage",(0.22,0.39,0.16),0.92),
+        "grass_b":mat("V2 Grass Sunlit",(0.46,0.58,0.25),0.92),
+        "grass_c":mat("V2 Grass Deep",(0.12,0.29,0.14),0.92),
+        "flower_gold":mat("V2 Buttercup Gold",(0.96,0.68,0.23),0.62),
+        "flower_lilac":mat("V2 Meadow Lilac",(0.72,0.54,0.81),0.62),
+        "flower_cream":mat("V2 Meadow Cream",(0.95,0.87,0.68),0.65),
+        "flower_core":mat("V2 Flower Core",(0.30,0.19,0.08),0.76),
+        "stone":mat("V2 Weathered Stone",(0.39,0.42,0.38),0.94),
+        "stone_warm":mat("V2 Warm Ruin Stone",(0.52,0.43,0.32),0.90),
+        "stone_light":mat("V2 Sunbleached Stone",(0.66,0.60,0.47),0.88),
+        "moss":mat("V2 Stone Moss",(0.18,0.34,0.19),0.94),
+        "bronze":mat("V2 Aged Bronze",(0.31,0.23,0.12),0.42,0.58),
+        "water":mat("V2 Whispering River",(0.025,0.30,0.34),0.17,0.18,(0.015,0.08,0.10),0.22),
+        "foam":mat("V2 River Foam",(0.48,0.84,0.78),0.22,0.02,(0.12,0.30,0.28),0.38),
+        "lily":mat("V2 Lily Pad",(0.12,0.35,0.23),0.78),
+        "crystal":mat("V2 River Crystal",(0.12,0.65,0.70),0.19,0.22,(0.04,0.38,0.45),1.1),
+        "gold":mat("V2 Warm Rune Gold",(0.92,0.58,0.20),0.25,0.12,(0.52,0.23,0.035),1.4),
+        "wind":mat("V2 Wind Teal",(0.08,0.75,0.72),0.22,0.0,(0.03,0.55,0.53),1.8),
+        "ice":mat("V2 Ice Cyan",(0.45,0.94,0.90),0.18,0.0,(0.20,0.70,0.66),1.6),
+    }
+
+    # Sculpted rolling meadow with vertex-tinted trail and river banks.
+    terrain(env,mats["ground"])
+    path=ribbon("EMV2_Main_Winding_Trail",PATH_SAMPLES,4.25,height,mats["path"],env,0.06,0.10)
+    # Path edging stones follow the path but leave a comfortable readable corridor.
+    for side in (-1,1):
+        for i in range(9, len(PATH_SAMPLES)-6, 7):
+            p=PATH_SAMPLES[i]
+            if i==0: tangent=PATH_SAMPLES[1]-PATH_SAMPLES[0]
+            else: tangent=PATH_SAMPLES[i+1]-PATH_SAMPLES[i-1]
+            tangent.normalize()
+            nx,nz=-tangent.y*side,tangent.x*side
+            x,z=p.x+nx*2.2,p.y+nz*2.2
+            y=height(x,z)+0.22
+            ico("Trail_Edge_Paver",(x,y,z),(0.25,0.16,0.36),mats["path_edge"],env,1,0.06)
+
+    water_and_bank(env,mats["water"],mats["foam"],[mats["stone"],mats["stone_light"]],mats["bark"],mats["lily"],mats["flower_gold"])
+    create_bridge(env,mats["stone"],mats["stone_light"],mats["bronze"])
+    create_observatory(env,mats["stone"],mats["stone_warm"],mats["moss"],mats["bronze"],mats["crystal"],mats["gold"])
+
+    # Varied tree clusters frame the play space; every prototype is linked as shared geometry.
+    tree_proto=create_tree_proto(env,mats["bark"],mats["leaf_dark"],mats["leaf_mid"],mats["leaf_light"])
+    tree_spots=[]
+    attempts=0
+    while len(tree_spots)<30 and attempts<1400:
+        attempts+=1
+        x,z=random.uniform(-42,42),random.uniform(-42,42)
+        path_d=polyline_distance(x,z,PATH_POINTS)
+        river_d=abs(x-river_x(z))
+        shrine_d=math.hypot(x+25,z-27)
+        spawn_d=math.hypot(x,z+29)
+        if path_d<6.5 or river_d<7.0 or shrine_d<11.5 or spawn_d<10:
+            continue
+        if any(math.hypot(x-a,z-b)<5.0 for a,b,_ in tree_spots):
+            continue
+        tree_spots.append((x,z,random.uniform(0.78,1.28)))
+    tree_instances=[]
+    for i,(x,z,s) in enumerate(tree_spots):
+        obj=tree_proto.copy()
+        obj.data=tree_proto.data
+        obj.name="EMV2_Tree_%02d"%i
+        env.objects.link(obj)
+        obj.location=(x,height(x,z),z)
+        obj.scale=(s,s*random.uniform(0.92,1.18),s)
+        obj.rotation_euler[1]=random.uniform(-math.pi,math.pi)
+        tree_instances.append(obj)
+    bpy.data.objects.remove(tree_proto,do_unlink=True)
+    join_group(tree_instances,"EMV2_Tree_Clusters")
+
+    # Bushes, ferns, grass, flowers and fallen timber create readable foreground detail.
+    for i in range(70):
+        x,z=random.uniform(-42,42),random.uniform(-42,42)
+        if polyline_distance(x,z,PATH_POINTS)<3.2 or abs(x-river_x(z))<5.8:
+            continue
+        y=height(x,z)
+        group=[]
+        for j in range(4):
+            a=j*math.tau/4
+            group.append(ico("Shrub_Leaf",(x+math.cos(a)*0.32,y+0.32,z+math.sin(a)*0.32),(0.48,0.42,0.46),mats["leaf_light"] if j%3==0 else mats["leaf_mid"],env,1,0.04))
+        if i%5==0:
+            group.append(ico("Shrub_Bloom",(x,y+0.74,z),(0.12,0.12,0.12),mats["flower_gold"],env,1))
+        join_group(group,"EMV2_Shrub_Cluster")
+    for i in range(24):
+        x,z=random.uniform(-40,40),random.uniform(-40,40)
+        if polyline_distance(x,z,PATH_POINTS)>4.0 and abs(x-river_x(z))>5.5:
+            make_fern(env,x,z,mats["leaf_light"],mats["leaf_dark"],random.uniform(0.65,1.15))
+    grass_field(env,[mats["grass_a"],mats["grass_b"],mats["grass_c"]],1000)
+    for i in range(42):
+        x,z=random.uniform(-39,39),random.uniform(-39,39)
+        if polyline_distance(x,z,PATH_POINTS)<3.0 or abs(x-river_x(z))<4.5:
+            continue
+        flower_patch(env,x,z,random.choice([mats["flower_gold"],mats["flower_lilac"],mats["flower_cream"]]),mats["flower_core"],mats["bark"],random.uniform(0.65,1.2))
+
+    # Layered and irregular rock outcrops, not repeated cubes.
+    for i in range(86):
+        x,z=random.uniform(-42,42),random.uniform(-42,42)
+        river_d=abs(x-river_x(z))
+        path_d=polyline_distance(x,z,PATH_POINTS)
+        if i<34 and river_d>6.5:
+            continue
+        if i>=34 and (path_d<3.0 or river_d<4.5):
+            continue
+        sx,sy,sz=random.uniform(0.22,0.85),random.uniform(0.18,0.68),random.uniform(0.25,0.88)
+        create_rock(env,(x,height(x,z)+sy*0.48,z),(sx,sy,sz),random.choice([mats["stone"],mats["stone_warm"],mats["stone_light"]]),mats["moss"] if i%3==0 else mats["stone"])
+    # Fallen logs and small path markers add narrative scale.
+    for x,z,angle in [(-13,-19,0.5),(9,11,-0.3),(-30,-5,1.0),(12,30,-0.8)]:
+        y=height(x,z)
+        obj=cylinder_between("Meadow_Fallen_Log",(x,y+0.28,z),(x+math.cos(angle)*3.0,y+0.36,z+math.sin(angle)*3.0),0.22,0.18,mats["bark"],env,10)
+        for side in (-1,1):
+            ico("Log_Cut_End",(x+math.cos(angle)*3.0+side*0.04,y+0.36,z+math.sin(angle)*3.0),(0.19,0.18,0.18),mats["path_edge"],env,1)
+    for x,z in [(-14,22),(-18,34),(8,27),(12,-31)]:
+        y=height(x,z)
+        box("Old_Path_Marker",(x,y+0.65,z),(0.58,1.3,0.42),mats["stone"],env,0.11)
+        ico("Marker_Rune",(x,y+1.24,z),(0.11,0.15,0.11),mats["gold"],env,1)
+
+    # Glowing crystal groves and ambient motes frame the approach without hiding play space.
+    for x,z in [(17,-18),(31,3),(18,24),(-7,13),(-29,22)]:
+        y=height(x,z)
+        for i in range(3):
+            a=i*math.tau/3
+            cx=x+math.cos(a)*0.34
+            cz=z+math.sin(a)*0.34
+            h=random.uniform(0.42,0.96)
+            cylinder_between("Meadow_Crystal",(cx,y,cz),(cx+0.08,y+h,cz),0.16,0.012,mats["crystal"],env,7)
+    # Subtle ambient motes are static seed markers; runtime may animate/emit pooled particles.
+    for i in range(48):
+        x,z=random.uniform(-34,34),random.uniform(-34,34)
+        if polyline_distance(x,z,PATH_POINTS)<4.0:
+            continue
+        y=height(x,z)+random.uniform(0.65,2.2)
+        ico("Ambient_Light_Mote",(x,y,z),(0.028,0.028,0.028),mats["ice"] if i%4==0 else mats["gold"],env,1)
+
+    # Effect kits are isolated from world geometry to let gameplay activate them selectively.
+    wind_objs=create_wind_vfx(vfx_wind,mats["wind"],mats["ice"],mats["gold"])
+    bond_objs=create_bond_vfx(vfx_bond,mats["gold"],mats["ice"])
+    water_objs=create_water_vfx(vfx_water,mats["water"],mats["foam"],mats["ice"])
+
+    scene=bpy.context.scene
+    scene_lighting(scene,lights)
+    overview=make_camera(lights,"EMV2_Overview_Camera",(88,78,-104),(-2,1.5,0),42)
+    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(30,16,-42),(-4,2,5),48)
+    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(-9,13,43),(-25,3,27),52)
+    configure_render(scene,out,scale)
+
+    # Render three distinct useful views.
+    scene.camera=overview
+    scene.render.resolution_x=int(1600*scale)
+    scene.render.resolution_y=int(1000*scale)
+    scene.render.filepath=str(out/"emerald_meadows_overview_v2.png")
+    bpy.ops.render.render(write_still=True)
+
+    scene.camera=gameplay
+    scene.render.resolution_x=int(1600*scale)
+    scene.render.resolution_y=int(900*scale)
+    scene.render.filepath=str(out/"emerald_meadows_gameplay_v2.png")
+    bpy.ops.render.render(write_still=True)
+
+    scene.camera=ruin
+    scene.render.resolution_x=int(1200*scale)
+    scene.render.resolution_y=int(900*scale)
+    scene.render.filepath=str(out/"forgotten_observatory_detail_v2.png")
+    bpy.ops.render.render(write_still=True)
+
+    scene.camera=overview
+    scene.render.resolution_x=int(1600*scale)
+    scene.render.resolution_y=int(1000*scale)
+    scene.render.filepath=str(out/"emerald_meadows_overview_v2.png")
+    blend=out/"WILDHAVEN_Emerald_Meadows_Visual_V2.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
+
+    env_meshes=[o for o in env.objects if o.type=="MESH"]
+    export_glb(out/"emerald_meadows_environment_v2.glb",env_meshes)
+    export_glb(out/"wind_vfx_kit_v2.glb",wind_objs)
+    export_glb(out/"bond_vfx_kit_v2.glb",bond_objs)
+    export_glb(out/"water_vfx_kit_v2.glb",water_objs)
+
+    files={}
+    for name in ["emerald_meadows_environment_v2.glb","wind_vfx_kit_v2.glb","bond_vfx_kit_v2.glb","water_vfx_kit_v2.glb"]:
+        files[name]=glb_summary(out/name)
+    render_names=["emerald_meadows_overview_v2.png","emerald_meadows_gameplay_v2.png","forgotten_observatory_detail_v2.png"]
+    for name in render_names:
+        p=out/name
+        if not p.exists() or p.stat().st_size<10000:
+            raise RuntimeError("Preview render missing/too small: "+name)
+    manifest={
+        "project":"CREATURE CLASH: WILDHAVEN",
+        "art_pass":"Emerald Meadows Visual V2",
+        "status":"created",
+        "seed":SEED,
+        "blender_version":bpy.app.version_string,
+        "world_dimensions_m":[96,96],
+        "design_reference":"docs/ART_DIRECTION_V1.md",
+        "counts":{
+            "tree_clusters":len(tree_spots),
+            "grass_cluster_candidates":1000,
+            "shrub_clusters":70,
+            "fern_clusters":24,
+            "flower_patches":42,
+            "rock_outcrops":86,
+            "ambient_motes":48,
+        },
+        "materials":len([m for m in bpy.data.materials if m]),
+        "environment_mesh_objects":len(env_meshes),
+        "files":files,
+        "previews":{name:{"size_bytes":(out/name).stat().st_size} for name in render_names},
+        "quality_notes":[
+            "This is an art-direction and environment-detail V2, not a final full game region.",
+            "The map includes rolling terrain, vertex-tinted trail, a curved river, waterfall, stone crossing, ruins, vegetation layers and isolated VFX kits.",
+            "VFX GLBs contain mesh source geometry; runtime timing, pooling and gameplay activation must be implemented in Babylon.js.",
+            "The environment GLB must be integrated and measured in the actual Android browser before gameplay acceptance.",
+        ],
+    }
+    (out/"wildhaven_art_v2_manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False),encoding="utf-8")
+    print(json.dumps(manifest,indent=2,ensure_ascii=False))
+    if not files["emerald_meadows_environment_v2.glb"]["meshes"] or len(files)<4:
+        raise RuntimeError("Art V2 acceptance manifest incomplete")
+
+
+if __name__=="__main__":
+    main()
