@@ -19,7 +19,7 @@ function readGlb(filePath) {
   const jsonEnd = 20 + jsonLength;
   const document = JSON.parse(bytes.toString('utf8', 20, jsonEnd).trim());
   const binLength = bytes.readUInt32LE(jsonEnd);
-  assert.equal(bytes.toString('ascii', jsonEnd + 4, jsonEnd + 8), 'BIN\\0', 'second chunk is BIN');
+  assert.equal(bytes.toString('ascii', jsonEnd + 4, jsonEnd + 8), 'BIN\0', 'second chunk is BIN');
   assert.equal(jsonEnd + 8 + binLength, bytes.length, 'binary chunk ends at file boundary');
   return { bytes, document, binLength };
 }
