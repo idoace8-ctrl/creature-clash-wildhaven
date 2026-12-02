@@ -82,10 +82,16 @@ try {
     throw new Error('Babylon canvas did not acquire a valid visible size.');
   }
 
+  // Wait for at least one full HUD sampling interval after the WebGL scene has started.
+  await page.waitForFunction(
+    () => {
+      const value = document.getElementById('fps-readout')?.textContent ?? '';
+      return /^FPS: [1-9][0-9]*$/.test(value);
+    },
+    null,
+    { timeout: 10_000 },
+  );
   const fpsText = await page.locator('#fps-readout').textContent();
-  if (!fpsText || !/^FPS: [1-9]/.test(fpsText)) {
-    throw new Error(`Babylon render loop did not report a positive FPS: ${fpsText}`);
-  }
 
   await page.locator('#zephyra-bond-button').click();
   await page.locator('#zephyra-glide-button').click();
