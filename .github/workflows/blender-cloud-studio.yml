@@ -392,7 +392,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4173/ > /dev/null
-          cat > "$GITHUB_WORKSPACE/.ci/visual-v2-smoke.mjs" <<'JS'
+          cat > visual-v2-smoke.mjs <<'JS'
           import { chromium } from 'playwright';
           const browser = await chromium.launch({
             headless: true,
@@ -418,7 +418,7 @@ jobs:
           if (failures.length) throw new Error('Browser console errors: ' + failures.join(' | '));
           console.log('Visual V2 runtime smoke test passed: generated world GLB loaded in Chromium.');
           JS
-          node "$GITHUB_WORKSPACE/.ci/visual-v2-smoke.mjs"
+          node visual-v2-smoke.mjs
 
       - name: Upload Foundation 0.8 Visual V2 runtime preview
         if: always()
