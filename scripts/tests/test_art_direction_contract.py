@@ -25,7 +25,7 @@ class WildhavenArtDirectionTests(unittest.TestCase):
         for required in (
             "create_environment", "create_zephyra", "create_vfx",
             "emerald_meadows_environment_v1.glb", "zephyra_art_v1.glb",
-            "wind_and_bond_vfx_kit_v1.glb", "wildhaven_art_v1_manifest.json",
+            "wind_glide_vfx_v1.glb", "bond_vfx_v1.glb", "wildhaven_art_v1_manifest.json",
         ):
             self.assertIn(required, source)
 
