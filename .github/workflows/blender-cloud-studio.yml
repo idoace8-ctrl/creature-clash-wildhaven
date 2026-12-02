@@ -345,7 +345,7 @@ jobs:
           cp .ci/art-v2/wind_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/wind_glide_vfx_v1.glb"
           cp .ci/art-v2/bond_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/bond_vfx_v1.glb"
           cp .ci/art-v2/water_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/water_vfx_kit_v2.glb"
-          cp ci/visual-v2/WildhavenWorld.ts "$PROJECT_DIR/src/world/WildhavenWorld.ts"
+          python3 scripts/ci/apply_visual_v2_overlay.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Apply Babylon.js and Vite TypeScript compatibility fixes
