@@ -124,3 +124,17 @@ jobs:
           path: cloud_output/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Generate original Wildhaven Art V1 in Blender
+        run: |
+          mkdir -p cloud_output/art-v1
+          blender --background --factory-startup --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
+
+      - name: Upload original Wildhaven Art V1
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-art-v1
+          path: cloud_output/art-v1/
+          if-no-files-found: warn
+          retention-days: 14
