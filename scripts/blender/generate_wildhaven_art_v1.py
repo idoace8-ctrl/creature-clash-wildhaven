@@ -431,7 +431,8 @@ def create_environment(coll, mats):
         z = -40 + i * (80 / 120)
         x = 23.0 + 2.1 * math.sin(z * 0.075) + 0.55 * math.sin(z * 0.21)
         river_samples.append(Vector((x, z)))
-    objects.append(make_ribbon("Whispering_River_Entry", river_samples, 4.15, surface_height, mats["water"], coll, -0.17))
+    # Keep the water surface above the rolling terrain so it is visible from the game camera.
+    objects.append(make_ribbon("Whispering_River_Entry", river_samples, 4.15, surface_height, mats["water"], coll, 0.075))
 
     # River glints are narrow, shallow strips rather than expensive animated refraction.
     glint_samples = []
@@ -439,8 +440,8 @@ def create_environment(coll, mats):
         z = -32 + i * 2.7
         x = 23.0 + 2.1 * math.sin(z * 0.075)
         glint_samples.extend([
-            (x - 0.65, surface_height(x - 0.65, z) - 0.11, z),
-            (x + 0.65, surface_height(x + 0.65, z) - 0.11, z + 0.35),
+            (x - 0.65, surface_height(x - 0.65, z) + 0.105, z),
+            (x + 0.65, surface_height(x + 0.65, z) + 0.105, z + 0.35),
         ])
     glint_obj = add_curve("River_Light_Ripples", glint_samples[::2], 0.025, mats["water_glint"], coll)
     objects.append(glint_obj)
@@ -1080,18 +1081,18 @@ def main():
     overview_camera = bpy.data.objects.new("Emerald_Meadows_Overview_Camera", overview_camera_data)
     lighting_coll.objects.link(overview_camera)
     # Oblique aerial view preserves depth and makes trunks, canopy and terrain relief readable.
-    overview_camera.location = (82, 64, -88)
+    overview_camera.location = (78, 70, -92)
     aim_camera(overview_camera, (-2, 0.5, 0))
-    overview_camera.data.lens = 42
+    overview_camera.data.lens = 46
 
     hero_camera_data = bpy.data.cameras.new("Zephyra_Hero_Camera")
     hero_camera = bpy.data.objects.new("Zephyra_Hero_Camera", hero_camera_data)
     lighting_coll.objects.link(hero_camera)
     # Zephyra faces +Z; place the hero camera on that side to show her face and eyes.
-    # Three-quarter front/side view shows the fox profile and separates its three tails.
-    hero_camera.location = (8.2, 3.8, 5.2)
-    aim_camera(hero_camera, (0, 1.05, -0.25))
-    hero_camera.data.lens = 46
+    # Side-biased three-quarter view exposes the quadruped silhouette, leg placement and three tails.
+    hero_camera.location = (9.5, 3.2, 1.1)
+    aim_camera(hero_camera, (0, 1.05, -0.2))
+    hero_camera.data.lens = 48
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
