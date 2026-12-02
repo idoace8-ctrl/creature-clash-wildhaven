@@ -67,7 +67,6 @@ export class PlayerRig {
       new Vector3(0.43, 0.53, 0.30), 20);
     const coatHem = this.cylinder(scene, shadows, 'explorer-coat-hem', this.bodyPivot, cloth,
       new Vector3(0, -0.24, 0), 0.60, 0.82, 0.43, 18);
-    coatHem.rotation.z = Math.PI;
     this.sphere(scene, shadows, 'explorer-chest-panel', this.bodyPivot, clothLight,
       new Vector3(0, 0.12, 0.275), new Vector3(0.22, 0.36, 0.045), 16);
     this.sphere(scene, shadows, 'explorer-shoulder-left', this.bodyPivot, clothLight,
@@ -191,7 +190,7 @@ export class PlayerRig {
   }
 
   dispose(): void {
-    this.root.dispose(false, false);
+    this.root.dispose(false, true);
     for (const material of this.materials) material.dispose();
   }
 
@@ -204,9 +203,12 @@ export class PlayerRig {
   ): StandardMaterial {
     const result = new StandardMaterial(name, scene);
     result.diffuseColor = color;
-    result.specularColor = new Color3(0.13, 0.13, 0.13);
-    result.roughness = roughness;
-    result.metallic = metallic;
+    result.specularPower = Math.round(128 * (1 - Math.min(1, Math.max(0, roughness))) + 8);
+    result.specularColor = new Color3(
+      0.09 + color.r * metallic * 0.28,
+      0.09 + color.g * metallic * 0.28,
+      0.09 + color.b * metallic * 0.28,
+    );
     this.materials.push(result);
     return result;
   }
