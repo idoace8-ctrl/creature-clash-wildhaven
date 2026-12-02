@@ -442,7 +442,7 @@ def create_environment(coll, mats):
     objects.append(glint_obj)
 
     # Trees: deterministic clusters frame the path and keep the centre playable.
-    tree_proto = make_tree_prototype(coll, mats["leaf_mid"], mats["leaf_light"], mats["leaf_dark"])
+    tree_proto = make_tree_prototype(coll, mats["bark"], mats["leaf_mid"], mats["leaf_light"], mats["leaf_dark"])
     tree_spots = []
     attempts = 0
     while len(tree_spots) < 26 and attempts < 600:
