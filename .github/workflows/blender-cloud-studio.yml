@@ -287,6 +287,10 @@ jobs:
           env = manifest["files"]["emerald_meadows_environment_v2.glb"]
           if env["meshes"] < 8 or env["materials"] < 8:
               raise SystemExit("Environment GLB is unexpectedly sparse: " + json.dumps(env))
+          if env.get("textures", 0) < 5:
+              raise SystemExit("Environment GLB is missing its packed surface textures: " + json.dumps(env))
+          if len(manifest.get("textures", {})) < 5:
+              raise SystemExit("Blender texture manifest is incomplete.")
           print("Art V2 validated:", json.dumps({
               "blender": manifest["blender_version"],
               "environment": env,
