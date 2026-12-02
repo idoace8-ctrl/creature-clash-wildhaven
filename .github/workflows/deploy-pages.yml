@@ -1,6 +1,9 @@
 name: Build and deploy Wildhaven 0.8
 
 on:
+  push:
+    branches:
+      - main
   release:
     types:
       - published
@@ -9,7 +12,7 @@ on:
       release_tag:
         description: "GitHub Release tag containing the Foundation 0.8 ZIP"
         required: true
-        default: "foundation-0.8"
+        default: "v080"
 
 permissions:
   contents: read
@@ -40,8 +43,10 @@ jobs:
           set -euo pipefail
           if [ "${{ github.event_name }}" = "release" ]; then
             TAG="${{ github.event.release.tag_name }}"
-          else
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.release_tag }}"
+          else
+            TAG="v080"
           fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
           test -s CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
@@ -52,6 +57,29 @@ jobs:
           unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .publish-source
           test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
           test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/index.html
+
+      - name: Apply Babylon.js and Vite TypeScript compatibility fixes
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("src/creatures/AquorisAsset.ts"),
+              Path("src/creatures/PyroclawAsset.ts"),
+              Path("src/creatures/ZephyraCompanion.ts"),
+          ]
+          old = "SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)"
+          new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
+          for path in files:
+              source = path.read_text()
+              if old not in source:
+                  raise SystemExit(f"Expected Babylon loader call not found: {path}")
+              path.write_text(source.replace(old, new))
+
+          Path("src/vite-env.d.ts").write_text('/// <reference types="vite/client" />\\n')
+          PY
 
       - name: Install dependencies
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
