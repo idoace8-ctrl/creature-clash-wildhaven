@@ -33,8 +33,11 @@ declare module '@babylonjs/core' {
     name: string;
     position: Vector3;
     rotation: Vector3;
+    scaling: Vector3;
+    parent: TransformNode | null;
     rotationQuaternion: unknown | null;
     constructor(name: string, scene: Scene);
+    setEnabled(enabled: boolean): void;
     dispose(doNotRecurse?: boolean, disposeMaterialAndTextures?: boolean): void;
   }
   export class AnimationGroup {
