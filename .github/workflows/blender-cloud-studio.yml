@@ -277,6 +277,12 @@ jobs:
               raise SystemExit("Missing V2 outputs: " + ", ".join(missing))
           if manifest.get("status") != "created":
               raise SystemExit("Art V2 manifest did not pass: " + json.dumps(manifest, ensure_ascii=False))
+          collisions = manifest.get("collision_circles", [])
+          if len(collisions) < 20:
+              raise SystemExit(f"Art V2 collision manifest is incomplete: {len(collisions)}")
+          for index, item in enumerate(collisions):
+              if not all(isinstance(item.get(key), (int, float)) for key in ("x", "z", "radius")) or item["radius"] <= 0:
+                  raise SystemExit(f"Invalid collision entry at {index}: " + json.dumps(item))
           env = manifest["files"]["emerald_meadows_environment_v2.glb"]
           if env["meshes"] < 8 or env["materials"] < 8:
               raise SystemExit("Environment GLB is unexpectedly sparse: " + json.dumps(env))
