@@ -951,6 +951,11 @@ def main():
         ("Marker_Rune","EMV2_Marker_Runes"),
         ("Meadow_Crystal","EMV2_Crystal_Groves"),
         ("Ambient_Light_Mote","EMV2_Ambient_Motes"),
+        ("Observatory_","EMV2_Observatory_Ruins"),
+        ("Bridge_","EMV2_Stone_Bridge"),
+        ("River_","EMV2_River_Details"),
+        ("Waterfall_","EMV2_Waterfall_Details"),
+        ("Flower_Patch","EMV2_Flower_Patches"),
     ]:
         join_by_prefix(env,prefix,name)
 
@@ -1015,6 +1020,17 @@ def main():
         "world_dimensions_m":[96,96],
         "design_reference":"docs/ART_DIRECTION_V1.md",
         "collision_circles":collision_circles,
+        "height_map":{
+            "width":49,
+            "depth":49,
+            "min_x":-48.0,
+            "min_z":-48.0,
+            "step":2.0,
+            "values":[
+                [round(height(-48.0 + ix*2.0, -48.0 + iz*2.0), 4) for ix in range(49)]
+                for iz in range(49)
+            ],
+        },
         "counts":{
             "tree_clusters":len(tree_spots),
             "grass_cluster_candidates":1000,
