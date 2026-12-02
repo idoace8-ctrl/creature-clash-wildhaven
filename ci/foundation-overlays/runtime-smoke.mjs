@@ -17,8 +17,9 @@ const browser = await chromium.launch({
   ],
 });
 
+let page;
 try {
-  const page = await browser.newPage({
+  page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
   });
@@ -127,7 +128,7 @@ try {
   if (failures.length > 0) process.exitCode = 1;
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
-  const diagnostics = await page.evaluate(() => {
+  const diagnostics = page ? await page.evaluate(() => {
     const canvas = document.getElementById('renderCanvas');
     const gl = canvas?.getContext('webgl2');
     return {
@@ -142,7 +143,7 @@ try {
         renderer: gl.getParameter(gl.RENDERER),
       } : null,
     };
-  }).catch((diagnosticError) => String(diagnosticError));
+  }).catch((diagnosticError) => String(diagnosticError)) : null;
   console.error('Runtime diagnostics:', diagnostics);
   console.error('Browser console:', consoleMessages.slice(-30));
   console.error('Console errors:', consoleErrors);
