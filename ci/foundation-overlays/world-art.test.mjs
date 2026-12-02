@@ -46,6 +46,12 @@ test('world manifest includes deterministic, valid collision circles', () => {
     assert.ok(Number.isFinite(item.z), `collision ${index} z`);
     assert.ok(Number.isFinite(item.radius) && item.radius > 0, `collision ${index} radius`);
     assert.ok(['tree', 'rock'].includes(item.kind), `collision ${index} kind`);
+    const spawnDistance = Math.hypot(item.x, item.z + 2.0);
+    if (item.kind === 'tree') {
+      assert.ok(spawnDistance >= 9.0, `tree collision ${index} intrudes into the spawn clearing`);
+    } else {
+      assert.ok(spawnDistance >= 6.5, `rock collision ${index} intrudes into the spawn clearing`);
+    }
   }
 });
 
