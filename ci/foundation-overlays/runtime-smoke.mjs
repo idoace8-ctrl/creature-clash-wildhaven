@@ -40,11 +40,10 @@ try {
   });
 
   await page.addInitScript(() => {
-    const target = window as unknown as { __wildhavenRafFrames?: number };
-    target.__wildhavenRafFrames = 0;
+    window.__wildhavenRafFrames = 0;
     const original = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => original((timestamp) => {
-      target.__wildhavenRafFrames = (target.__wildhavenRafFrames ?? 0) + 1;
+      window.__wildhavenRafFrames = (window.__wildhavenRafFrames ?? 0) + 1;
       callback(timestamp);
     });
   });
@@ -129,15 +128,15 @@ try {
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
   const diagnostics = await page.evaluate(() => {
-    const canvas = document.getElementById('renderCanvas') as HTMLCanvasElement | null;
-    const gl = canvas?.getContext('webgl2') as WebGL2RenderingContext | null;
+    const canvas = document.getElementById('renderCanvas');
+    const gl = canvas?.getContext('webgl2');
     return {
       visibility: document.visibilityState,
       hidden: document.hidden,
       fps: document.getElementById('fps-readout')?.textContent ?? null,
       status: document.getElementById('status-readout')?.textContent ?? null,
       canvas: canvas ? { width: canvas.width, height: canvas.height, clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight } : null,
-      rafFrames: (window as unknown as { __wildhavenRafFrames?: number }).__wildhavenRafFrames ?? null,
+      rafFrames: window.__wildhavenRafFrames ?? null,
       gl: gl ? {
         version: gl.getParameter(gl.VERSION),
         renderer: gl.getParameter(gl.RENDERER),
