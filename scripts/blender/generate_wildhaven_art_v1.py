@@ -547,6 +547,7 @@ def create_environment(coll, mats):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=6.4, depth=0.46, location=(sx, sy + 0.23, sz))
     dais = bpy.context.object
     dais.name = "Observatory_Dais"
+    dais.rotation_euler[0] = math.pi / 2
     assign_material(dais, mats["stone_warm"])
     move_to_collection(dais, coll)
     bevel = dais.modifiers.new("Worn Dais Edge", "BEVEL")
