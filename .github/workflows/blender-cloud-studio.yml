@@ -15,6 +15,7 @@ on:
       - "scripts/**"
       - "ci/**"
       - "CREATURE_CLASH_WILDHAVEN_Foundation_*.zip"
+      - "docs/**"
   pull_request:
     branches:
       - main
@@ -23,15 +24,17 @@ on:
       - "scripts/**"
       - "ci/**"
       - "CREATURE_CLASH_WILDHAVEN_Foundation_*.zip"
+      - "docs/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate-game:
     name: Validate and build the web game
+    needs: package-creatures
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -41,17 +44,35 @@ jobs:
           mkdir -p .ci/game
           unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.4_GitHubPages.zip -d .ci/game
 
-      - name: Apply Vite and mobile input patches
+      - name: Download generated Wildhaven art
+        uses: actions/download-artifact@v7
+        with:
+          name: wildhaven-art-v1
+          path: .ci/art-v1
+
+      - name: Apply Vite, mobile, and generated art integration
         run: |
           PROJECT_DIR=".ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4"
           test -d "$PROJECT_DIR/src"
+          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/public/assets/creatures/zephyra"
+          cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/assets/creatures/zephyra/zephyra_blockout.glb"
+          cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/public/assets/creatures/zephyra/zephyra_blockout.glb"
+          cp .ci/art-v1/emerald_meadows_environment_v1.glb "$PROJECT_DIR/public/assets/world/emerald_meadows_environment_v1.glb"
+          cp .ci/art-v1/wind_glide_vfx_v1.glb "$PROJECT_DIR/public/assets/world/wind_glide_vfx_v1.glb"
+          cp .ci/art-v1/bond_vfx_v1.glb "$PROJECT_DIR/public/assets/world/bond_vfx_v1.glb"
+          cp .ci/art-v1/wildhaven_art_v1_manifest.json "$PROJECT_DIR/public/assets/world/wildhaven_art_v1_manifest.json"
           cp ci/foundation-overlays/vite-env.d.ts "$PROJECT_DIR/src/vite-env.d.ts"
           cp ci/foundation-overlays/ZephyraCompanion.ts "$PROJECT_DIR/src/creatures/ZephyraCompanion.ts"
+          cp ci/foundation-overlays/WildhavenWorld.ts "$PROJECT_DIR/src/world/WildhavenWorld.ts"
           cp ci/foundation-overlays/InputManager.ts "$PROJECT_DIR/src/input/InputManager.ts"
           cp ci/foundation-overlays/PointerHoldState.ts "$PROJECT_DIR/src/input/PointerHoldState.ts"
+          cp ci/foundation-overlays/babylon-core.d.ts "$PROJECT_DIR/tests/stubs/babylon-core.d.ts"
           cp ci/foundation-overlays/babylon-scene-loader.d.ts "$PROJECT_DIR/tests/stubs/babylon-scene-loader.d.ts"
           cp ci/foundation-overlays/project-contract.test.mjs "$PROJECT_DIR/tests/project-contract.test.mjs"
           cp ci/foundation-overlays/pointer-hold.test.mjs "$PROJECT_DIR/tests/pointer-hold.test.mjs"
+          cp ci/foundation-overlays/zephyra-glb.test.mjs "$PROJECT_DIR/tests/zephyra-glb.test.mjs"
+          cp ci/foundation-overlays/world-art.test.mjs "$PROJECT_DIR/tests/world-art.test.mjs"
+          cp ci/foundation-overlays/runtime-smoke.mjs "$PROJECT_DIR/ci-runtime-smoke.mjs"
 
       - name: Package patched Foundation source
         run: |
@@ -65,6 +86,25 @@ jobs:
           path: wildhaven-foundation-0.4-patched.zip
           if-no-files-found: error
           retention-days: 14
+
+      # On main pushes only, publish the complete patched game project as a versioned
+      # source archive in the repository. Pull-request runs remain read-only in practice.
+      - name: Publish updated game source ZIP to the repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          TARGET="$GITHUB_WORKSPACE/CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip"
+          SOURCE="$GITHUB_WORKSPACE/wildhaven-foundation-0.4-patched.zip"
+          if ! cmp -s "$SOURCE" "$TARGET"; then
+            cp "$SOURCE" "$TARGET"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add CREATURE_CLASH_WILDHAVEN_ArtV1_Source.zip
+            git commit -m "Publish updated Wildhaven Art V1 game source"
+            git push origin HEAD:main
+          else
+            echo "The published game source archive is already up to date."
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -82,6 +122,39 @@ jobs:
       - name: Create Vite production build
         run: npm run build
         working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Install Chromium runtime test runner
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Run real Chromium game smoke test
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/.ci/wildhaven-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          node ci-runtime-smoke.mjs
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Upload browser runtime smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-browser-runtime-smoke
+          path: |
+            .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4/runtime-smoke.png
+            .ci/wildhaven-preview.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload web build
         uses: actions/upload-artifact@v7
@@ -105,7 +178,7 @@ jobs:
       - name: Install Blender and GLB importer dependency
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
 
       - name: Run Blender pipeline
         id: blender-pipeline
@@ -122,5 +195,36 @@ jobs:
         with:
           name: ${{ github.event.inputs.output_name || 'wildhaven-cloud-build' }}
           path: cloud_output/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Generate original Wildhaven Art V1 in Blender
+        id: art-pass
+        run: |
+          mkdir -p cloud_output/art-v1
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_wildhaven_art_v1.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v1" --render-scale 0.8
+          test -s cloud_output/art-v1/WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend
+          test -s cloud_output/art-v1/emerald_meadows_environment_v1.glb
+          test -s cloud_output/art-v1/zephyra_art_v1.glb
+          test -s cloud_output/art-v1/wind_glide_vfx_v1.glb
+          test -s cloud_output/art-v1/bond_vfx_v1.glb
+          test -s cloud_output/art-v1/emerald_meadows_overview.png
+          test -s cloud_output/art-v1/zephyra_art_v1_preview.png
+          test -s cloud_output/art-v1/wildhaven_art_v1_manifest.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("cloud_output/art-v1/wildhaven_art_v1_manifest.json").read_text(encoding="utf-8"))
+          if manifest.get("status") != "created":
+              raise SystemExit("Art pass contract is incomplete: " + json.dumps(manifest.get("validation_warning", {})))
+          print("Art pass manifest validation: created")
+          PY
+
+      - name: Upload original Wildhaven Art V1
+        if: always() && steps.art-pass.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-art-v1
+          path: cloud_output/art-v1/
           if-no-files-found: warn
           retention-days: 14

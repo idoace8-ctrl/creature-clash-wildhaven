@@ -19,6 +19,7 @@ import bpy
 from mathutils import Vector
 
 random.seed(240612)
+WORLD_COLLISION_CIRCLES = []
 
 
 def parse_args():
@@ -212,7 +213,7 @@ def add_leaf(name, base, tip, width, mat, coll, bone=None, thickness=0.13):
             b = row * sides + (col + 1) % sides
             c = (row + 1) * sides + (col + 1) % sides
             d = (row + 1) * sides + col
-            faces.append((a, b, c, d))
+            faces.append((a, d, c, b))
     mesh = bpy.data.meshes.new(name + "_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(mat)
@@ -278,7 +279,8 @@ def add_grid_terrain(coll, mat):
             b = a + 1
             d = a + steps + 1
             c = d + 1
-            faces.append((a, b, c, d))
+            # X/Z terrain grid with Y as up: wind faces upward (+Y).
+            faces.append((a, d, c, b))
     mesh = bpy.data.meshes.new("EmeraldMeadows_Terrain_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(mat)
@@ -373,8 +375,10 @@ def make_shrub_prototype(coll, leaf_a, leaf_b, bark):
     return join_meshes(pieces, "Shrub_Prototype")
 
 
-def scatter_grass(coll, materials, count=760):
-    verts, faces, mat_ids = [], [], []
+def scatter_grass(coll, materials, count=820):
+    # One simple, double-sided triangle per blade avoids the invalid duplicate-face
+    # index stream produced by the previous material-per-face implementation.
+    verts, faces = [], []
     for _ in range(count):
         x = random.uniform(-37, 37)
         z = random.uniform(-37, 37)
@@ -383,7 +387,7 @@ def scatter_grass(coll, materials, count=760):
             continue
         y = surface_height(x, z) + 0.025
         clump = random.uniform(0.22, 0.48)
-        for blade in range(random.randint(3, 5)):
+        for _blade in range(random.randint(3, 5)):
             angle = random.random() * math.tau
             dx, dz = math.cos(angle), math.sin(angle)
             width = random.uniform(0.035, 0.075) * clump
@@ -394,25 +398,27 @@ def scatter_grass(coll, materials, count=760):
             side = Vector((-dz, 0, dx)) * width
             start = len(verts)
             verts.extend([
-                tuple(base - side), tuple(base + side),
+                tuple(base - side),
+                tuple(base + side),
                 tuple(tip + Vector((0, length * 0.13, 0))),
             ])
             faces.append((start, start + 1, start + 2))
-            mat_ids.append(random.randrange(len(materials)))
     mesh = bpy.data.meshes.new("Meadow_Grass_Cluster_Mesh")
     mesh.from_pydata(verts, [], faces)
-    for mat in materials:
-        mesh.materials.append(mat)
-    for poly, mat_id in zip(mesh.polygons, mat_ids):
-        poly.material_index = mat_id
+    grass_material = materials[0]
+    grass_material.use_backface_culling = False
+    mesh.materials.append(grass_material)
+    mesh.validate(verbose=True, clean_customdata=True)
     mesh.update()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
     obj = bpy.data.objects.new("Meadow_Grass_Clusters", mesh)
     coll.objects.link(obj)
     return obj
 
-
 def create_environment(coll, mats):
     objects = []
+    WORLD_COLLISION_CIRCLES.clear()
     objects.append(add_grid_terrain(coll, mats["grass_ground"]))
 
     path_points = [(-2.5, -40), (-2.8, -30), (-0.5, -21), (-4.0, -13),
@@ -425,7 +431,8 @@ def create_environment(coll, mats):
         z = -40 + i * (80 / 120)
         x = 23.0 + 2.1 * math.sin(z * 0.075) + 0.55 * math.sin(z * 0.21)
         river_samples.append(Vector((x, z)))
-    objects.append(make_ribbon("Whispering_River_Entry", river_samples, 4.15, surface_height, mats["water"], coll, -0.17))
+    # Keep the water surface above the rolling terrain so it is visible from the game camera.
+    objects.append(make_ribbon("Whispering_River_Entry", river_samples, 4.15, surface_height, mats["water"], coll, 0.075))
 
     # River glints are narrow, shallow strips rather than expensive animated refraction.
     glint_samples = []
@@ -433,14 +440,14 @@ def create_environment(coll, mats):
         z = -32 + i * 2.7
         x = 23.0 + 2.1 * math.sin(z * 0.075)
         glint_samples.extend([
-            (x - 0.65, surface_height(x - 0.65, z) - 0.11, z),
-            (x + 0.65, surface_height(x + 0.65, z) - 0.11, z + 0.35),
+            (x - 0.65, surface_height(x - 0.65, z) + 0.105, z),
+            (x + 0.65, surface_height(x + 0.65, z) + 0.105, z + 0.35),
         ])
     glint_obj = add_curve("River_Light_Ripples", glint_samples[::2], 0.025, mats["water_glint"], coll)
     objects.append(glint_obj)
 
     # Trees: deterministic clusters frame the path and keep the centre playable.
-    tree_proto = make_tree_prototype(coll, mats["leaf_mid"], mats["leaf_light"], mats["leaf_dark"])
+    tree_proto = make_tree_prototype(coll, mats["bark"], mats["leaf_mid"], mats["leaf_light"], mats["leaf_dark"])
     tree_spots = []
     attempts = 0
     while len(tree_spots) < 26 and attempts < 600:
@@ -449,12 +456,22 @@ def create_environment(coll, mats):
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
         path_distance = min(math.hypot(x - px, z - pz) for px, pz in path_points)
         shrine_distance = math.hypot(x + 21, z - 22)
-        if path_distance < 5.8 or abs(x - river_x) < 6.2 or shrine_distance < 9:
+        spawn_distance = math.hypot(x, z + 2.0)
+        if (
+            path_distance < 5.8
+            or abs(x - river_x) < 6.2
+            or shrine_distance < 9
+            or spawn_distance < 9.0
+        ):
             continue
         if any(math.hypot(x - ox, z - oz) < 5.0 for ox, oz, _ in tree_spots):
             continue
         tree_spots.append((x, z, random.uniform(0.78, 1.22)))
     for i, (x, z, scale) in enumerate(tree_spots):
+        WORLD_COLLISION_CIRCLES.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.72 * scale, 3), "kind": "tree",
+        })
         y = surface_height(x, z)
         obj = tree_proto.copy()
         obj.data = tree_proto.data
@@ -462,7 +479,7 @@ def create_environment(coll, mats):
         coll.objects.link(obj)
         obj.location = (x, y, z)
         obj.scale = (scale, scale * random.uniform(0.92, 1.13), scale)
-        obj.rotation_euler[2] = random.uniform(-math.pi, math.pi)
+        obj.rotation_euler[1] = random.uniform(-math.pi, math.pi)
         objects.append(obj)
     bpy.data.objects.remove(tree_proto, do_unlink=True)
 
@@ -471,7 +488,8 @@ def create_environment(coll, mats):
         x, z = random.uniform(-37, 37), random.uniform(-37, 37)
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
         path_distance = min(math.hypot(x - px, z - pz) for px, pz in path_points)
-        if abs(x - river_x) < 3.5 or path_distance < 2.6:
+        spawn_distance = math.hypot(x, z + 2.0)
+        if abs(x - river_x) < 3.5 or path_distance < 2.6 or spawn_distance < 6.5:
             continue
         obj = shrub_proto.copy()
         obj.data = shrub_proto.data
@@ -480,7 +498,7 @@ def create_environment(coll, mats):
         obj.location = (x, surface_height(x, z), z)
         s = random.uniform(0.65, 1.35)
         obj.scale = (s, s * random.uniform(0.8, 1.1), s)
-        obj.rotation_euler[2] = random.uniform(-math.pi, math.pi)
+        obj.rotation_euler[1] = random.uniform(-math.pi, math.pi)
         objects.append(obj)
     bpy.data.objects.remove(shrub_proto, do_unlink=True)
 
@@ -511,13 +529,22 @@ def create_environment(coll, mats):
     for i in range(84):
         x, z = random.uniform(-37, 37), random.uniform(-37, 37)
         river_x = 23.0 + 2.1 * math.sin(z * 0.075)
+        if math.hypot(x, z + 2.0) < 6.5:
+            continue
         if abs(x - river_x) > 5.3 and random.random() > 0.25:
             if min(math.hypot(x - px, z - pz) for px, pz in path_points) > 2.2:
                 continue
         y = surface_height(x, z)
+        rock_sx = random.uniform(0.22, 0.8)
+        rock_sy = random.uniform(0.18, 0.52)
+        rock_sz = random.uniform(0.24, 0.7)
         obj = add_ico("Meadow_River_Stone_%03d" % i, (x, y + 0.18, z),
-                      (random.uniform(0.22, 0.8), random.uniform(0.18, 0.52), random.uniform(0.24, 0.7)),
+                      (rock_sx, rock_sy, rock_sz),
                       random.choice([mats["stone"], mats["stone_warm"], mats["stone_moss"]]), coll, 1)
+        WORLD_COLLISION_CIRCLES.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.78 * max(rock_sx, rock_sz), 3), "kind": "rock",
+        })
         obj.rotation_euler = (random.uniform(-0.3, 0.3), random.random()*math.tau, random.uniform(-0.25, 0.25))
         apply_transform(obj)
         rock_objects.append(obj)
@@ -547,6 +574,7 @@ def create_environment(coll, mats):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=6.4, depth=0.46, location=(sx, sy + 0.23, sz))
     dais = bpy.context.object
     dais.name = "Observatory_Dais"
+    dais.rotation_euler[0] = math.pi / 2
     assign_material(dais, mats["stone_warm"])
     move_to_collection(dais, coll)
     bevel = dais.modifiers.new("Worn Dais Edge", "BEVEL")
@@ -659,7 +687,7 @@ def create_zephyra(coll, mats):
                               0.105, mats["ear_inner"], coll, "ear_left" if side < 0 else "ear_right", 0.15))
 
     # Forehead wind crystal and eyebrow tufts.
-    parts.append(add_ico("Zephyra_Forehead_Crystal", (0, 1.71, 1.30), (0.15, 0.23, 0.12), mats["crystal"], coll, 2, "head"))
+    parts.append(add_ico("Zephyra_Forehead_Crystal", (0, 1.71, 1.30), (0.15, 0.23, 0.12), mats["crystal_char"], coll, 2, "head"))
     parts.append(add_leaf("Zephyra_Brow_Tuft", (-0.12, 1.63, 1.35), (-0.27, 1.78, 1.42), 0.10, mats["fur_warm"], coll, "head"))
     parts.append(add_leaf("Zephyra_Brow_Tuft", (0.12, 1.63, 1.35), (0.27, 1.78, 1.42), 0.10, mats["fur_warm"], coll, "head"))
 
@@ -711,15 +739,48 @@ def create_zephyra(coll, mats):
         parts.append(add_leaf("Zephyra_Neck_Tuft", (side*0.30, 1.13, 0.35), (side*0.54, 1.22, 0.12), 0.13, mats["fur_warm"], coll, "neck"))
         parts.append(add_leaf("Zephyra_Haunch_Tuft", (side*0.43, 1.0, -0.82), (side*0.64, 1.12, -1.08), 0.12, mats["fur_warm"], coll, "spine"))
 
-    # Bake every mesh component into one skinned mesh while retaining named vertex groups.
-    char_mesh = join_meshes(parts, "Zephyra_Art_V1_Skinned_Mesh")
-    if char_mesh is None:
-        raise RuntimeError("Zephyra mesh creation produced no mesh")
-    char_mesh.parent = arm
-    arm_mod = char_mesh.modifiers.new("Zephyra_Deform_Rig", "ARMATURE")
-    arm_mod.object = arm
-    arm_mod.use_vertex_groups = True
+    # Join components by their intended deform bone. One explicit weight group per
+    # resulting mesh gives the glTF exporter an unambiguous mesh->skin binding and
+    # avoids the empty/inconsistent group mapping seen after one giant object join.
+    parts_by_bone = {}
+    for part in parts:
+        bone_name = part.get("wildhaven_bone")
+        if not bone_name or arm.data.bones.get(bone_name) is None:
+            raise RuntimeError("Zephyra component has no valid deform bone: " + part.name)
+        parts_by_bone.setdefault(bone_name, []).append(part)
+
+    char_meshes = []
+    for bone_name, components in sorted(parts_by_bone.items()):
+        skinned_piece = join_meshes(components, "Zephyra_" + bone_name + "_Mesh")
+        if skinned_piece is None:
+            continue
+        for group in list(skinned_piece.vertex_groups):
+            skinned_piece.vertex_groups.remove(group)
+        weight_group = skinned_piece.vertex_groups.new(name=bone_name)
+        weight_group.add(list(range(len(skinned_piece.data.vertices))), 1.0, "REPLACE")
+        skinned_piece.parent = arm
+        arm_mod = skinned_piece.modifiers.new("Zephyra_" + bone_name + "_Deform_Rig", "ARMATURE")
+        arm_mod.object = arm
+        arm_mod.use_vertex_groups = True
+        arm_mod.use_bone_envelopes = False
+        char_meshes.append(skinned_piece)
+
+    if not char_meshes:
+        raise RuntimeError("Zephyra mesh creation produced no skinned mesh pieces")
     arm.show_in_front = True
+
+    # Validate that every component is weighted to one of the rig's deform bones.
+    # This is checked before export rather than trusting a skin object count.
+    for skinned_piece in char_meshes:
+        assigned = {
+            group.name
+            for group in skinned_piece.vertex_groups
+            if group.name in arm.data.bones
+        }
+        if len(assigned) != 1:
+            raise RuntimeError(
+                "Expected one explicit bone weight group on " + skinned_piece.name
+            )
 
     # Build five short, named test clips. These are first-pass performance poses, not final locomotion.
     arm.animation_data_create()
@@ -778,7 +839,7 @@ def create_zephyra(coll, mats):
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 120
     bpy.context.scene.frame_set(1)
-    return arm, char_mesh, parts
+    return arm, char_meshes, parts
 
 
 def create_vfx(coll, mats):
@@ -793,8 +854,8 @@ def create_vfx(coll, mats):
     objects.append(add_curve("VFX_Wind_Glide_Ribbon_C", [
         (-0.8, 0.1, 0.2), (-0.2, 0.48, -0.55), (0.7, 0.75, -0.85), (1.35, 0.25, -0.45)
     ], 0.022, mats["gold_emissive"], coll))
-    objects.append(add_torus("VFX_Bond_Sigil_Ring", (0, 0.08, 0), 0.88, 0.035, mats["gold_emissive"], coll, (0, 0, 0)))
-    objects.append(add_torus("VFX_Bond_Inner_Ring", (0, 0.10, 0), 0.58, 0.018, mats["ice_emissive"], coll, (math.radians(12), 0, 0)))
+    objects.append(add_torus("VFX_Bond_Sigil_Ring", (0, 0.08, 0), 0.88, 0.035, mats["gold_emissive"], coll, (math.pi / 2, 0, 0)))
+    objects.append(add_torus("VFX_Bond_Inner_Ring", (0, 0.10, 0), 0.58, 0.018, mats["ice_emissive"], coll, (math.pi / 2, math.radians(12), 0)))
     for i in range(12):
         angle = i * math.tau / 12
         x, z = math.cos(angle)*0.9, math.sin(angle)*0.9
@@ -821,32 +882,33 @@ def setup_lighting(scene, lighting_coll):
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.24, 0.38, 0.42, 1)
-    bg.inputs["Strength"].default_value = 0.42
+    bg.inputs["Color"].default_value = (0.36, 0.49, 0.53, 1)
+    bg.inputs["Strength"].default_value = 0.44
 
-    bpy.ops.object.light_add(type="SUN", location=(0, 20, 0))
+    # Aim every light at the playable slice instead of relying on guessed Euler angles.
+    bpy.ops.object.light_add(type="SUN", location=(-38, 58, -42))
     sun = bpy.context.object
     sun.name = "Wildhaven_Sun"
-    sun.rotation_euler = (math.radians(27), math.radians(-22), math.radians(-32))
+    aim_camera(sun, (0, 0, 0))
     sun.data.energy = 2.2
-    sun.data.angle = math.radians(18)
+    sun.data.angle = math.radians(22)
     move_to_collection(sun, lighting_coll)
 
-    bpy.ops.object.light_add(type="AREA", location=(-14, 18, -8))
+    bpy.ops.object.light_add(type="AREA", location=(-24, 34, -28))
     key = bpy.context.object
     key.name = "Meadow_Soft_Fill"
-    key.data.energy = 1850
+    key.data.energy = 1450
     key.data.shape = "DISK"
-    key.data.size = 24
-    key.rotation_euler = (math.radians(24), 0, math.radians(-35))
+    key.data.size = 30
+    aim_camera(key, (0, 0, 0))
     move_to_collection(key, lighting_coll)
 
-    bpy.ops.object.light_add(type="AREA", location=(18, 12, 26))
+    bpy.ops.object.light_add(type="AREA", location=(28, 29, 34))
     rim = bpy.context.object
     rim.name = "River_Rim_Light"
-    rim.data.energy = 1250
-    rim.data.size = 18
-    rim.rotation_euler = (math.radians(18), 0, math.radians(145))
+    rim.data.energy = 850
+    rim.data.size = 22
+    aim_camera(rim, (0, 0, 0))
     move_to_collection(rim, lighting_coll)
 
 
@@ -866,9 +928,9 @@ def setup_render(scene, output_dir, render_scale):
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = 0.10
     scene.render.image_settings.color_depth = "8"
     scene.render.filepath = str(output_dir / "emerald_meadows_overview.png")
-    scene.camera.data.lens = 48
     scene.render.use_compositing = True
     scene.use_nodes = True
     nodes = scene.node_tree.nodes
@@ -898,11 +960,12 @@ def export_selection(filepath, objects, animations=False):
         filepath=str(filepath),
         export_format="GLB",
         use_selection=True,
-        export_apply=True,
+        # Applying the Armature modifier bakes the pose and removes the glTF mesh->skin link.
+        export_apply=not animations,
         export_animations=animations,
         export_skins=animations,
         export_nla_strips=animations,
-        export_yup=True,
+        export_yup=False,
     )
     try:
         bpy.ops.export_scene.gltf(**kwargs)
@@ -991,7 +1054,7 @@ def main():
     }
 
     env_objects = create_environment(env_coll, mats)
-    arm, zephyra_mesh, zephyra_parts = create_zephyra(char_coll, mats)
+    arm, zephyra_meshes, zephyra_parts = create_zephyra(char_coll, mats)
     vfx_objects = create_vfx(vfx_coll, mats)
 
     # Join static environment groups by material-friendly layer; keep the terrain and water separate.
@@ -1016,9 +1079,16 @@ def main():
     locator.empty_display_size = 1.0
     locator.hide_render = True
 
-    # Wind and bond VFX are a separate reusable GLB.
-    vfx_export = join_meshes([obj for obj in list(vfx_coll.objects) if obj.type == "MESH"], "Wind_And_Bond_VFX_Kit")
-    vfx_objects = [vfx_export] if vfx_export else []
+    # Export wind and bond effects independently so gameplay can show only the active ability.
+    wind_vfx_export = join_meshes(
+        [obj for obj in list(vfx_coll.objects) if obj.type == "MESH" and obj.name.startswith("VFX_Wind_")],
+        "Wind_Glide_VFX_Kit",
+    )
+    bond_vfx_export = join_meshes(
+        [obj for obj in list(vfx_coll.objects) if obj.type == "MESH" and obj.name.startswith("VFX_Bond_")],
+        "Bond_VFX_Kit",
+    )
+    vfx_objects = [obj for obj in (wind_vfx_export, bond_vfx_export) if obj]
 
     # Set up lighting and two preview cameras.
     scene = bpy.context.scene
@@ -1026,16 +1096,19 @@ def main():
     overview_camera_data = bpy.data.cameras.new("Emerald_Meadows_Overview_Camera")
     overview_camera = bpy.data.objects.new("Emerald_Meadows_Overview_Camera", overview_camera_data)
     lighting_coll.objects.link(overview_camera)
-    overview_camera.location = (68, -88, 68)
+    # Oblique aerial view preserves depth and makes trunks, canopy and terrain relief readable.
+    overview_camera.location = (78, 70, -92)
     aim_camera(overview_camera, (-2, 0.5, 0))
-    overview_camera.data.lens = 48
+    overview_camera.data.lens = 46
 
     hero_camera_data = bpy.data.cameras.new("Zephyra_Hero_Camera")
     hero_camera = bpy.data.objects.new("Zephyra_Hero_Camera", hero_camera_data)
     lighting_coll.objects.link(hero_camera)
-    hero_camera.location = (4.8, -7.8, 3.4)
-    aim_camera(hero_camera, (0, 1.1, 0.0))
-    hero_camera.data.lens = 58
+    # Zephyra faces +Z; place the hero camera on that side to show her face and eyes.
+    # Side-biased three-quarter view exposes the quadruped silhouette, leg placement and three tails.
+    hero_camera.location = (9.5, 3.2, 1.1)
+    aim_camera(hero_camera, (0, 1.05, -0.2))
+    hero_camera.data.lens = 48
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
@@ -1059,6 +1132,8 @@ def main():
 
     # Save the native scene before exporting; the .blend remains the editable source.
     scene.camera = overview_camera
+    scene.render.resolution_x = int(1440 * max(0.45, min(1.0, args.render_scale)))
+    scene.render.resolution_y = int(900 * max(0.45, min(1.0, args.render_scale)))
     scene.render.filepath = str(out / "emerald_meadows_overview.png")
     blend_path = out / "WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
@@ -1066,23 +1141,27 @@ def main():
     # Export only mesh geometry from the environment; the scale locator/lights/cameras are excluded.
     env_export_objects = [obj for obj in env_coll.objects if obj.type == "MESH"]
     export_selection(out / "emerald_meadows_environment_v1.glb", env_export_objects, animations=False)
-    export_selection(out / "zephyra_art_v1.glb", [arm, zephyra_mesh], animations=True)
-    export_selection(out / "wind_and_bond_vfx_kit_v1.glb", vfx_objects, animations=False)
+    export_selection(out / "zephyra_art_v1.glb", [arm, *zephyra_meshes], animations=True)
+    export_selection(out / "wind_glide_vfx_v1.glb", [wind_vfx_export], animations=False)
+    export_selection(out / "bond_vfx_v1.glb", [bond_vfx_export], animations=False)
 
     deliverables = {}
     for filename in [
         "emerald_meadows_environment_v1.glb",
         "zephyra_art_v1.glb",
-        "wind_and_bond_vfx_kit_v1.glb",
+        "wind_glide_vfx_v1.glb",
+        "bond_vfx_v1.glb",
     ]:
         path = out / filename
         gltf = read_glb_json(path)
         deliverables[filename] = {
             "size_bytes": path.stat().st_size,
             "nodes": len(gltf.get("nodes", [])),
+            "node_names": [n.get("name", "") for n in gltf.get("nodes", [])],
             "meshes": len(gltf.get("meshes", [])),
             "materials": len(gltf.get("materials", [])),
             "skins": len(gltf.get("skins", [])),
+            "skinned_mesh_nodes": sum(1 for node in gltf.get("nodes", []) if node.get("skin") is not None),
             "animations": [a.get("name") for a in gltf.get("animations", [])],
         }
 
@@ -1094,6 +1173,7 @@ def main():
         "design_reference": "docs/ART_DIRECTION_V1.md",
         "editable_source": blend_path.name,
         "deliverables": deliverables,
+        "collision_circles": WORLD_COLLISION_CIRCLES,
         "character_contract": {
             "root": "Zephyra_Rig",
             "forward_axis": "+Z",
@@ -1108,17 +1188,38 @@ def main():
             "No browser or physical Android runtime test is implied by Blender export success.",
         ],
     }
-    # Flag missing rig export as a clear partial result rather than silently calling it complete.
+    # Fail closed: the environment contract is not satisfied if essential play-space meshes
+    # are silently omitted by the GLB exporter.
+    env_info = deliverables["emerald_meadows_environment_v1.glb"]
+    env_nodes = set(env_info["node_names"])
+    required_environment_nodes = {
+        "EmeraldMeadows_Terrain",
+        "Meadow_Main_Path",
+        "Whispering_River_Entry",
+        "Meadow_Grass_Clusters",
+    }
+    missing_environment_nodes = sorted(required_environment_nodes - env_nodes)
+
     zephyra_info = deliverables["zephyra_art_v1.glb"]
     required = set(manifest["character_contract"]["target_animations"])
     actual = set(zephyra_info["animations"])
-    if zephyra_info["skins"] < 1 or not required.issubset(actual):
-        manifest["status"] = "partial"
-        manifest["validation_warning"] = {
+    validation_warnings = {}
+    if missing_environment_nodes:
+        validation_warnings["missing_environment_nodes"] = missing_environment_nodes
+    if (
+        zephyra_info["skins"] < 1
+        or zephyra_info["skinned_mesh_nodes"] < 1
+        or not required.issubset(actual)
+    ):
+        validation_warnings["character"] = {
             "skin_count": zephyra_info["skins"],
+            "skinned_mesh_nodes": zephyra_info["skinned_mesh_nodes"],
             "expected_animations": sorted(required),
             "actual_animations": sorted(actual),
         }
+    if validation_warnings:
+        manifest["status"] = "partial"
+        manifest["validation_warning"] = validation_warnings
     (out / "wildhaven_art_v1_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )

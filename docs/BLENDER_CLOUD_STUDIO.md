@@ -39,3 +39,16 @@ Web, patched-source, and Blender artifacts are temporary and retained for 14 day
 The Foundation archive used the legacy SceneLoader.LoadAssetContainerAsync class API. The real Babylon.js 9.38.1 type check rejects its old call signature. The CI source overlay replaces it with the module-level LoadAssetContainerAsync function and updates the offline API stub to match. This follows the current Babylon.js loading documentation and keeps the AssetContainer lifecycle unchanged.
 
 The Foundation project's source-contract test also now asserts the modern module-level loader call, rather than requiring the legacy SceneLoader class API. This keeps the test aligned with the corrected Babylon.js implementation.
+
+## Original Art Pass V1
+
+The Blender job also runs scripts/blender/generate_wildhaven_art_v1.py. It creates an original first-pass Emerald Meadows environment slice, a new Zephyra model/rig/animation test asset, and a reusable wind/bond VFX mesh kit. Outputs are uploaded as a separate 14-day wildhaven-art-v1 artifact:
+
+- WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend — editable Blender source scene.
+- emerald_meadows_environment_v1.glb — first 80 × 80 m environment art slice.
+- zephyra_art_v1.glb — new Zephyra mesh with rig/animation contract checks.
+- wind_and_bond_vfx_kit_v1.glb — static mesh sources for wind/bond VFX.
+- emerald_meadows_overview.png and zephyra_art_v1_preview.png — Blender render previews.
+- wildhaven_art_v1_manifest.json — Blender version, output sizes, GLB node/mesh/material/skin/animation counts, and validation warnings.
+
+This is an original procedural art pass and a foundation for iterative sculpting, UV/texture painting, rig polish, LODs and runtime integration. It is not labelled final art. The game runtime and physical Android device still require separate validation.

@@ -27,6 +27,18 @@ test('Zephyra runtime uses the current Babylon asset loader and packaged GLB', (
   assert.ok(fs.existsSync(path.join(root, 'public/assets/creatures/zephyra/zephyra_blockout.glb')));
 });
 
+test('Zephyra ability buttons load and toggle distinct wind and bond VFX assets', () => {
+  const source = fs.readFileSync(path.join(root, 'src/creatures/ZephyraCompanion.ts'), 'utf8');
+  assert.ok(source.includes("assets/world/wind_glide_vfx_v1.glb"));
+  assert.ok(source.includes("assets/world/bond_vfx_v1.glb"));
+  assert.ok(source.includes("this.showEffect('wind')"));
+  assert.ok(source.includes("this.showEffect('bond')"));
+  assert.ok(source.includes('effect.root.setEnabled(true)'));
+  assert.ok(source.includes('effect.root.setEnabled(false)'));
+  assert.ok(fs.existsSync(path.join(root, 'public/assets/world/wind_glide_vfx_v1.glb')));
+  assert.ok(fs.existsSync(path.join(root, 'public/assets/world/bond_vfx_v1.glb')));
+});
+
 test('package scripts expose build, validation and reproducible Zephyra asset generation', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.version, '0.4.0');
