@@ -55,9 +55,14 @@ test('world manifest includes deterministic, valid collision circles', () => {
   }
 });
 
-test('wind and bond VFX kit is included in the world asset package', () => {
-  const gltf = readGlb(path.join(worldDir, 'wind_and_bond_vfx_kit_v1.glb'));
+test('wind-glide VFX asset is a separate, loadable mesh kit', () => {
+  const gltf = readGlb(path.join(worldDir, 'wind_glide_vfx_v1.glb'));
   assert.ok(gltf.meshes.length >= 1);
-  assert.ok(gltf.materials.length >= 3);
-  assert.ok(gltf.nodes.some((node) => node.name === 'Wind_And_Bond_VFX_Kit'));
+  assert.ok(gltf.nodes.some((node) => node.name === 'Wind_Glide_VFX_Kit'));
+});
+
+test('bond VFX asset is a separate, loadable mesh kit', () => {
+  const gltf = readGlb(path.join(worldDir, 'bond_vfx_v1.glb'));
+  assert.ok(gltf.meshes.length >= 1);
+  assert.ok(gltf.nodes.some((node) => node.name === 'Bond_VFX_Kit'));
 });
