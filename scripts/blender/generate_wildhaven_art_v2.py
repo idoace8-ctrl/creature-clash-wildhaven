@@ -367,44 +367,126 @@ def grass_field(coll, materials, count=720):
 
 
 def make_fern(coll, x, z, green_a, green_b, scale=1.0):
-    parts = []
-    y = height(x,z)
+    # Build one batched mesh per fern instead of hundreds of separate leaf objects.
+    verts, faces, material_ids = [], [], []
+    y = height(x, z)
     for i in range(9):
-        a = i*math.tau/9
-        dx,dz = math.cos(a),math.sin(a)
-        end = (x+dx*0.65*scale,y+0.75*scale,z+dz*0.65*scale)
-        parts.append(curve_mesh("Fern_Rachis",[(x,y+0.06,z),(x+dx*0.28*scale,y+0.36*scale,z+dz*0.28*scale),end],0.018*scale,green_b,coll,8))
-        for k in range(1,5):
-            t=k/5
-            cx=x+dx*0.65*scale*t
-            cz=z+dz*0.65*scale*t
-            cy=y+0.08+0.64*scale*t
-            for side in (-1,1):
-                px,pz=-dz*side,dx*side
-                tip=(cx+px*0.22*scale,cy+0.08*scale,cz+pz*0.22*scale)
-                # Small leaf mesh approximated by a smooth ellipsoid.
-                leaf=ico("Fern_Pin",((cx+tip[0])*0.5,cy,(cz+tip[2])*0.5),(0.12*scale,0.035*scale,0.075*scale),green_a,coll,1)
-                leaf.rotation_euler[1]=a+side*0.28
-                parts.append(leaf)
-    return join_group(parts,"Fern_Cluster")
+        a = i * math.tau / 9
+        dx, dz = math.cos(a), math.sin(a)
+        length = 0.68 * scale
+        base = Vector((x, y + 0.06 * scale, z))
+        tip = Vector((x + dx * length, y + 0.78 * scale, z + dz * length))
+        axis = (tip - base).normalized()
+        side = Vector((-dz, 0.0, dx)).normalized()
+        # Thin central rachis, with a slight upward curve.
+        for j in range(5):
+            t0, t1 = j / 5, (j + 1) / 5
+            c0 = base.lerp(tip, t0)
+            c1 = base.lerp(tip, t1)
+            w0, w1 = 0.018 * scale * (1 - t0 * 0.55), 0.018 * scale * (1 - t1 * 0.55)
+            start = len(verts)
+            verts.extend([
+                tuple(c0 - side * w0), tuple(c0 + side * w0),
+                tuple(c1 + side * w1), tuple(c1 - side * w1),
+            ])
+            faces.extend([(start, start + 1, start + 2), (start, start + 2, start + 3)])
+            material_ids.extend([1, 1])
+        # Four pairs of pointed leaflets along each frond.
+        for k in range(1, 5):
+            t = k / 5
+            center = base.lerp(tip, t)
+            leaflet_len = (0.23 * (1 - t * 0.32)) * scale
+            for sign in (-1, 1):
+                direction = (side * sign * 0.82 + axis * 0.30).normalized()
+                leaf_tip = center + direction * leaflet_len
+                leaf_mid = center.lerp(leaf_tip, 0.55) + Vector((0, 0.045 * scale, 0))
+                width = 0.065 * scale * (1 - t * 0.30)
+                across = Vector((-direction.z, 0.0, direction.x)).normalized() * width
+                start = len(verts)
+                verts.extend([
+                    tuple(center),
+                    tuple(leaf_mid - across),
+                    tuple(leaf_tip),
+                    tuple(leaf_mid + across),
+                ])
+                faces.extend([
+                    (start, start + 1, start + 2),
+                    (start, start + 2, start + 3),
+                    (start + 2, start + 1, start),
+                    (start + 3, start + 2, start),
+                ])
+                material_ids.extend([0, 0, 0, 0])
+    obj = mesh_object("Fern_Cluster", verts, faces, [green_a, green_b], coll, smooth=True)
+    for index, poly in enumerate(obj.data.polygons):
+        poly.material_index = material_ids[index]
+    return obj
 
 
-def flower_patch(coll,x,z,petal_mat,core_mat,stem_mat,scale=1.0):
-    parts=[]
-    y=height(x,z)
-    for i in range(3):
-        fx=x+random.uniform(-0.45,0.45)*scale
-        fz=z+random.uniform(-0.45,0.45)*scale
-        fy=height(fx,fz)
-        h=random.uniform(0.25,0.48)*scale
-        parts.append(cylinder_between("Flower_Stem",(fx,fy,fz),(fx,fy+h,fz),0.018*scale,0.012*scale,stem_mat,coll,6))
-        for p in range(5):
-            a=p*math.tau/5
-            petal=ico("Flower_Petal",(fx+math.cos(a)*0.11*scale,fy+h,fz+math.sin(a)*0.11*scale),(0.115*scale,0.045*scale,0.075*scale),petal_mat,coll,1)
-            petal.rotation_euler[1]=-a
-            parts.append(petal)
-        parts.append(ico("Flower_Core",(fx,fy+h+0.025*scale,fz),(0.055*scale,0.05*scale,0.055*scale),core_mat,coll,1))
-    return join_group(parts,"Flower_Patch")
+def flower_patch(coll, x, z, petal_mat, core_mat, stem_mat, scale=1.0):
+    # One combined mesh per patch: low-poly petals remain dimensional but cheap.
+    verts, faces, material_ids = [], [], []
+    y0 = height(x, z)
+    for flower_index in range(3):
+        fx = x + random.uniform(-0.45, 0.45) * scale
+        fz = z + random.uniform(-0.45, 0.45) * scale
+        fy = height(fx, fz)
+        h = random.uniform(0.25, 0.48) * scale
+        # Stem as a tapered six-sided prism.
+        sides = 6
+        for ring_y, radius in [(fy, 0.018 * scale), (fy + h, 0.011 * scale)]:
+            for side_index in range(sides):
+                angle = side_index * math.tau / sides
+                verts.append((fx + math.cos(angle) * radius, ring_y, fz + math.sin(angle) * radius))
+        stem_start = len(verts) - sides * 2
+        for side_index in range(sides):
+            nxt = (side_index + 1) % sides
+            faces.append((stem_start + side_index, stem_start + nxt,
+                          stem_start + sides + nxt, stem_start + sides + side_index))
+            material_ids.append(2)
+        # Five rounded, pointed petals around a raised centre.
+        for petal_index in range(5):
+            a = petal_index * math.tau / 5
+            direction = Vector((math.cos(a), 0.0, math.sin(a)))
+            across = Vector((-math.sin(a), 0.0, math.cos(a)))
+            center = Vector((fx, fy + h, fz))
+            length = 0.16 * scale
+            width = 0.072 * scale
+            p0 = center + direction * 0.02
+            p1 = center + direction * (length * 0.55) + across * width
+            p2 = center + direction * length + Vector((0, 0.018 * scale, 0))
+            p3 = center + direction * (length * 0.55) - across * width
+            p4 = center + direction * (length * 0.52) + Vector((0, 0.035 * scale, 0))
+            start = len(verts)
+            verts.extend([tuple(p0), tuple(p1), tuple(p2), tuple(p3), tuple(p4)])
+            faces.extend([
+                (start, start + 1, start + 4),
+                (start + 1, start + 2, start + 4),
+                (start + 2, start + 3, start + 4),
+                (start + 3, start, start + 4),
+            ])
+            material_ids.extend([0, 0, 0, 0])
+        # Dark/golden flower heart.
+        heart = (fx, fy + h + 0.045 * scale, fz)
+        r = 0.052 * scale
+        start = len(verts)
+        verts.extend([
+            (heart[0] - r, heart[1], heart[2]),
+            (heart[0], heart[1] + r * 0.65, heart[2] - r),
+            (heart[0] + r, heart[1], heart[2]),
+            (heart[0], heart[1] + r * 0.65, heart[2] + r),
+            (heart[0], heart[1] - r * 0.35, heart[2]),
+        ])
+        faces.extend([
+            (start, start + 1, start + 4),
+            (start + 1, start + 2, start + 4),
+            (start + 2, start + 3, start + 4),
+            (start + 3, start, start + 4),
+        ])
+        material_ids.extend([1, 1, 1, 1])
+    obj = mesh_object("Flower_Patch", verts, faces, [petal_mat, core_mat, stem_mat], coll, smooth=False)
+    for index, poly in enumerate(obj.data.polygons):
+        poly.material_index = material_ids[index]
+    return obj
 
 
 def create_rock(coll,loc,scale,material,moss):
@@ -747,6 +829,7 @@ def main():
     # Varied tree clusters frame the play space; every prototype is linked as shared geometry.
     tree_proto=create_tree_proto(env,mats["bark"],mats["leaf_dark"],mats["leaf_mid"],mats["leaf_light"])
     tree_spots=[]
+    collision_circles=[]
     attempts=0
     while len(tree_spots)<30 and attempts<1400:
         attempts+=1
@@ -770,6 +853,10 @@ def main():
         obj.scale=(s,s*random.uniform(0.92,1.18),s)
         obj.rotation_euler[1]=random.uniform(-math.pi,math.pi)
         tree_instances.append(obj)
+        collision_circles.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.95 * s, 3), "kind": "tree",
+        })
     bpy.data.objects.remove(tree_proto,do_unlink=True)
     join_group(tree_instances,"EMV2_Tree_Clusters")
 
@@ -798,16 +885,25 @@ def main():
         flower_patch(env,x,z,random.choice([mats["flower_gold"],mats["flower_lilac"],mats["flower_cream"]]),mats["flower_core"],mats["bark"],random.uniform(0.65,1.2))
 
     # Layered and irregular rock outcrops, not repeated cubes.
+    rock_collision=[]
     for i in range(86):
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         river_d=abs(x-river_x(z))
         path_d=polyline_distance(x,z,PATH_POINTS)
+        spawn_d=math.hypot(x,z+29)
+        if spawn_d<8.0:
+            continue
         if i<34 and river_d>6.5:
             continue
         if i>=34 and (path_d<3.0 or river_d<4.5):
             continue
         sx,sy,sz=random.uniform(0.22,0.85),random.uniform(0.18,0.68),random.uniform(0.25,0.88)
         create_rock(env,(x,height(x,z)+sy*0.48,z),(sx,sy,sz),random.choice([mats["stone"],mats["stone_warm"],mats["stone_light"]]),mats["moss"] if i%3==0 else mats["stone"])
+        rock_collision.append({
+            "x": round(x, 3), "z": round(z, 3),
+            "radius": round(0.9 * max(sx, sz), 3), "kind": "rock",
+        })
+    collision_circles.extend(rock_collision)
     # Fallen logs and small path markers add narrative scale.
     for x,z,angle in [(-13,-19,0.5),(9,11,-0.3),(-30,-5,1.0),(12,30,-0.8)]:
         y=height(x,z)
@@ -918,6 +1014,7 @@ def main():
         "blender_version":bpy.app.version_string,
         "world_dimensions_m":[96,96],
         "design_reference":"docs/ART_DIRECTION_V1.md",
+        "collision_circles":collision_circles,
         "counts":{
             "tree_clusters":len(tree_spots),
             "grass_cluster_candidates":1000,
