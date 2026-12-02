@@ -1,4 +1,4 @@
-import { AnimationGroup, Scene, TransformNode } from '@babylonjs/core';
+import { AnimationGroup, Scene, TransformNode, Vector3 } from '@babylonjs/core';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import {
   calculateEscortTarget,
@@ -14,26 +14,43 @@ const CLIP_SECONDS: Record<string, number> = {
   Bond: 1.9,
 };
 
+type LoadedContainer = Awaited<ReturnType<typeof LoadAssetContainerAsync>>;
+type VfxName = 'wind' | 'bond';
+
+interface VfxEffect {
+  name: VfxName;
+  root: TransformNode;
+  container: LoadedContainer;
+  durationSeconds: number;
+  elapsedSeconds: number;
+}
+
 /**
  * Loads the first Zephyra GLB and runs a deliberately simple escort behaviour.
  * This is an asset/animation integration test, not the final companion AI.
  */
-type LoadedContainer = Awaited<ReturnType<typeof LoadAssetContainerAsync>>;
-
 export class ZephyraCompanion {
   private readonly container: LoadedContainer;
   private readonly root: TransformNode;
   private readonly clips = new Map<string, AnimationGroup>();
+  private readonly effects = new Map<VfxName, VfxEffect>();
+  private activeEffect: VfxEffect | null = null;
   private currentClip: AnimationGroup | null = null;
   private overrideClip = false;
   private overrideRemaining = 0;
   private disposed = false;
 
-  private constructor(container: LoadedContainer, root: TransformNode, animationGroups: AnimationGroup[]) {
+  private constructor(
+    scene: Scene,
+    container: LoadedContainer,
+    root: TransformNode,
+    animationGroups: AnimationGroup[],
+  ) {
     this.container = container;
     this.root = root;
     for (const group of animationGroups) this.clips.set(group.name, group);
     this.playLoop('Idle', 1);
+    void this.loadVfx(scene);
   }
 
   static async load(scene: Scene): Promise<ZephyraCompanion> {
@@ -52,7 +69,7 @@ export class ZephyraCompanion {
     // The authored root has no base rotation; use Euler yaw for follow-facing.
     // GLTF loaders may materialize an identity quaternion, which would otherwise override rotation.y.
     rootNode.rotationQuaternion = null;
-    const companion = new ZephyraCompanion(container, rootNode, container.animationGroups ?? []);
+    const companion = new ZephyraCompanion(scene, container, rootNode, container.animationGroups ?? []);
     // Babylon's default LH conversion reflects the imported asset's local X axis.
     // Convert intended world X/yaw into the authored GLB node's local coordinates.
     const initialLocal = worldPointToImportedLocal({ x: -1.8, z: -2.7 });
@@ -64,6 +81,7 @@ export class ZephyraCompanion {
 
   update(deltaSeconds: number, playerX: number, playerZ: number, playerYaw: number): void {
     if (this.disposed) return;
+    this.updateEffect(deltaSeconds);
 
     if (this.overrideClip) {
       this.overrideRemaining -= deltaSeconds;
@@ -103,18 +121,94 @@ export class ZephyraCompanion {
 
   playGlide(): void {
     this.playOnce('Glide');
+    this.showEffect('wind');
   }
 
   playBond(): void {
     this.playOnce('Bond');
+    this.showEffect('bond');
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     for (const group of this.clips.values()) group.stop();
+    for (const effect of this.effects.values()) {
+      effect.root.setEnabled(false);
+      effect.root.dispose(false, false);
+      effect.container.removeAllFromScene();
+      effect.container.dispose();
+    }
+    this.effects.clear();
+    this.activeEffect = null;
     this.container.removeAllFromScene();
     this.container.dispose();
+  }
+
+  private async loadVfx(scene: Scene): Promise<void> {
+    const sources: Array<{ name: VfxName; url: string; durationSeconds: number }> = [
+      { name: 'wind', url: 'assets/world/wind_glide_vfx_v1.glb', durationSeconds: 1.2 },
+      { name: 'bond', url: 'assets/world/bond_vfx_v1.glb', durationSeconds: 1.9 },
+    ];
+
+    await Promise.all(sources.map(async (source) => {
+      let container: LoadedContainer | null = null;
+      let effectRoot: TransformNode | null = null;
+      try {
+        container = await LoadAssetContainerAsync(source.url, scene);
+        if (this.disposed) {
+          container.dispose();
+          return;
+        }
+        container.addAllToScene();
+        effectRoot = new TransformNode(`Zephyra_${source.name}_Vfx_Root`, scene);
+        effectRoot.parent = this.root;
+        effectRoot.setEnabled(false);
+        for (const node of container.rootNodes) node.parent = effectRoot;
+        this.effects.set(source.name, {
+          name: source.name,
+          root: effectRoot,
+          container,
+          durationSeconds: source.durationSeconds,
+          elapsedSeconds: 0,
+        });
+      } catch (error) {
+        if (effectRoot) effectRoot.dispose(false, false);
+        if (container) {
+          container.removeAllFromScene();
+          container.dispose();
+        }
+        console.warn(`[WILDHAVEN] Zephyra ${source.name} VFX could not be loaded.`, error);
+      }
+    }));
+  }
+
+  private showEffect(name: VfxName): void {
+    if (this.activeEffect) this.activeEffect.root.setEnabled(false);
+    const effect = this.effects.get(name);
+    if (!effect) return;
+    effect.elapsedSeconds = 0;
+    effect.root.rotation = new Vector3(0, 0, 0);
+    effect.root.scaling = new Vector3(1, 1, 1);
+    effect.root.setEnabled(true);
+    this.activeEffect = effect;
+  }
+
+  private updateEffect(deltaSeconds: number): void {
+    const effect = this.activeEffect;
+    if (!effect) return;
+    effect.elapsedSeconds += deltaSeconds;
+    effect.root.rotation.y += deltaSeconds * (effect.name === 'wind' ? 2.1 : 0.85);
+    const pulse = effect.name === 'bond'
+      ? 0.94 + Math.sin(effect.elapsedSeconds * 8) * 0.06
+      : 0.96 + Math.sin(effect.elapsedSeconds * 10) * 0.04;
+    effect.root.scaling = new Vector3(pulse, pulse, pulse);
+    if (effect.elapsedSeconds >= effect.durationSeconds) {
+      effect.root.setEnabled(false);
+      effect.root.rotation = new Vector3(0, 0, 0);
+      effect.root.scaling = new Vector3(1, 1, 1);
+      this.activeEffect = null;
+    }
   }
 
   private playLoop(name: string, speedRatio: number): void {
