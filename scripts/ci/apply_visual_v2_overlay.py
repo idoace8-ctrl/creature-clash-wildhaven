@@ -33,10 +33,12 @@ def main() -> None:
 
     player_rig_overlay = repo_root / "ci/visual-v2/PlayerRig.ts"
     styles_overlay = repo_root / "ci/visual-v2/styles-v2.css"
-    if not player_rig_overlay.is_file() or not styles_overlay.is_file():
-        raise SystemExit("Visual V2 player rig or styles overlay is missing")
+    effects_overlay = repo_root / "ci/visual-v2/WildhavenV2Effects.ts"
+    if not player_rig_overlay.is_file() or not styles_overlay.is_file() or not effects_overlay.is_file():
+        raise SystemExit("Visual V2 player rig, effects or styles overlay is missing")
     shutil.copy2(player_rig_overlay, root / "src/player/PlayerRig.ts")
     shutil.copy2(styles_overlay, root / "src/visual-v2.css")
+    shutil.copy2(effects_overlay, root / "src/gameplay/WildhavenV2Effects.ts")
     replace_once(
         root / "src/main.ts",
         "import './styles.css';",
@@ -49,6 +51,77 @@ def main() -> None:
     shutil.copy2(world_overlay, root / "src/world/WildhavenWorld.ts")
 
     app = root / "src/app/GameApp.ts"
+    replace_once(
+        app,
+        "import { AquorisVisualEffects } from '../gameplay/AquorisVisualEffects';",
+        "import { AquorisVisualEffects } from '../gameplay/AquorisVisualEffects';\nimport { WildhavenV2Effects } from '../gameplay/WildhavenV2Effects';",
+    )
+    replace_once(
+        app,
+        "  private readonly effects: AquorisVisualEffects;",
+        "  private readonly effects: AquorisVisualEffects;\n  private readonly visualV2Effects: WildhavenV2Effects;",
+    )
+    replace_once(
+        app,
+        "    this.effects = new AquorisVisualEffects(this.scene);",
+        "    this.effects = new AquorisVisualEffects(this.scene);\n    this.visualV2Effects = new WildhavenV2Effects(this.scene);",
+    )
+    replace_once(
+        app,
+        "    this.bondCallback = () => this.zephyra?.playBond();",
+        """    this.bondCallback = () => {
+      this.zephyra?.playBond();
+      this.visualV2Effects.playBond(this.player.root.position);
+    };""",
+    )
+    replace_once(
+        app,
+        "    this.glideCallback = () => this.zephyra?.playGlide();",
+        """    this.glideCallback = () => {
+      this.zephyra?.playGlide();
+      this.visualV2Effects.playWind(this.player.root.position, this.player.root.rotation.y);
+    };""",
+    )
+    replace_once(
+        app,
+        "    this.effects.dispose();",
+        "    this.effects.dispose();\n    this.visualV2Effects.dispose();",
+    )
+    replace_once(
+        app,
+        "    this.effects.update(deltaSeconds);",
+        "    this.effects.update(deltaSeconds);\n    this.visualV2Effects.update(deltaSeconds);",
+    )
+    replace_once(
+        app,
+        "    this.effects.playHeal(this.player.root.position);\n    this.saveGame();",
+        "    this.effects.playHeal(this.player.root.position);\n    this.visualV2Effects.playWater(this.player.root.position);\n    this.saveGame();",
+    )
+    replace_once(
+        app,
+        """    this.effects.playWaterPulse(
+      new Vector3(originWorld.x, this.aquoris.transformNode.position.y + 0.8, originWorld.z),""",
+        """    this.effects.playWaterPulse(
+      new Vector3(originWorld.x, this.aquoris.transformNode.position.y + 0.8, originWorld.z),""",
+    )
+    replace_once(
+        app,
+        """      new Vector3(this.sentinel.position.x, this.sentinel.position.y + 2.35, this.sentinel.position.z),
+    );
+    this.sentinel.setHealthState""",
+        """      new Vector3(this.sentinel.position.x, this.sentinel.position.y + 2.35, this.sentinel.position.z),
+    );
+    this.visualV2Effects.playWater(this.sentinel.position);
+    this.sentinel.setHealthState""",
+    )
+    replace_once(
+        app,
+        """    this.aquoris.playSupportAction('Bond');
+    this.hud.setStatus('Aquoris ile bağın güçlendi');""",
+        """    this.aquoris.playSupportAction('Bond');
+    this.visualV2Effects.playBond(this.player.root.position);
+    this.hud.setStatus('Aquoris ile bağın güçlendi');""",
+    )
     replace_once(
         app,
         "    this.player.root.position = new Vector3(saved?.player.x ?? 0, 0, saved?.player.z ?? -2);",
