@@ -716,15 +716,48 @@ def create_zephyra(coll, mats):
         parts.append(add_leaf("Zephyra_Neck_Tuft", (side*0.30, 1.13, 0.35), (side*0.54, 1.22, 0.12), 0.13, mats["fur_warm"], coll, "neck"))
         parts.append(add_leaf("Zephyra_Haunch_Tuft", (side*0.43, 1.0, -0.82), (side*0.64, 1.12, -1.08), 0.12, mats["fur_warm"], coll, "spine"))
 
-    # Bake every mesh component into one skinned mesh while retaining named vertex groups.
-    char_mesh = join_meshes(parts, "Zephyra_Art_V1_Skinned_Mesh")
-    if char_mesh is None:
-        raise RuntimeError("Zephyra mesh creation produced no mesh")
-    char_mesh.parent = arm
-    arm_mod = char_mesh.modifiers.new("Zephyra_Deform_Rig", "ARMATURE")
-    arm_mod.object = arm
-    arm_mod.use_vertex_groups = True
+    # Join components by their intended deform bone. One explicit weight group per
+    # resulting mesh gives the glTF exporter an unambiguous mesh->skin binding and
+    # avoids the empty/inconsistent group mapping seen after one giant object join.
+    parts_by_bone = {}
+    for part in parts:
+        bone_name = part.get("wildhaven_bone")
+        if not bone_name or arm.data.bones.get(bone_name) is None:
+            raise RuntimeError("Zephyra component has no valid deform bone: " + part.name)
+        parts_by_bone.setdefault(bone_name, []).append(part)
+
+    char_meshes = []
+    for bone_name, components in sorted(parts_by_bone.items()):
+        skinned_piece = join_meshes(components, "Zephyra_" + bone_name + "_Mesh")
+        if skinned_piece is None:
+            continue
+        for group in list(skinned_piece.vertex_groups):
+            skinned_piece.vertex_groups.remove(group)
+        weight_group = skinned_piece.vertex_groups.new(name=bone_name)
+        weight_group.add(list(range(len(skinned_piece.data.vertices))), 1.0, "REPLACE")
+        skinned_piece.parent = arm
+        arm_mod = skinned_piece.modifiers.new("Zephyra_" + bone_name + "_Deform_Rig", "ARMATURE")
+        arm_mod.object = arm
+        arm_mod.use_vertex_groups = True
+        arm_mod.use_bone_envelopes = False
+        char_meshes.append(skinned_piece)
+
+    if not char_meshes:
+        raise RuntimeError("Zephyra mesh creation produced no skinned mesh pieces")
     arm.show_in_front = True
+
+    # Validate that every component is weighted to one of the rig's deform bones.
+    # This is checked before export rather than trusting a skin object count.
+    for skinned_piece in char_meshes:
+        assigned = {
+            group.name
+            for group in skinned_piece.vertex_groups
+            if group.name in arm.data.bones
+        }
+        if len(assigned) != 1:
+            raise RuntimeError(
+                "Expected one explicit bone weight group on " + skinned_piece.name
+            )
 
     # Build five short, named test clips. These are first-pass performance poses, not final locomotion.
     arm.animation_data_create()
@@ -783,7 +816,7 @@ def create_zephyra(coll, mats):
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 120
     bpy.context.scene.frame_set(1)
-    return arm, char_mesh, parts
+    return arm, char_meshes, parts
 
 
 def create_vfx(coll, mats):
@@ -998,7 +1031,7 @@ def main():
     }
 
     env_objects = create_environment(env_coll, mats)
-    arm, zephyra_mesh, zephyra_parts = create_zephyra(char_coll, mats)
+    arm, zephyra_meshes, zephyra_parts = create_zephyra(char_coll, mats)
     vfx_objects = create_vfx(vfx_coll, mats)
 
     # Join static environment groups by material-friendly layer; keep the terrain and water separate.
@@ -1078,7 +1111,7 @@ def main():
     # Export only mesh geometry from the environment; the scale locator/lights/cameras are excluded.
     env_export_objects = [obj for obj in env_coll.objects if obj.type == "MESH"]
     export_selection(out / "emerald_meadows_environment_v1.glb", env_export_objects, animations=False)
-    export_selection(out / "zephyra_art_v1.glb", [arm, zephyra_mesh], animations=True)
+    export_selection(out / "zephyra_art_v1.glb", [arm, *zephyra_meshes], animations=True)
     export_selection(out / "wind_and_bond_vfx_kit_v1.glb", vfx_objects, animations=False)
 
     deliverables = {}
