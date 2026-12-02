@@ -65,7 +65,7 @@ export class PlayerRig {
     // Layered jacket and practical waist gear.
     this.sphere(scene, shadows, 'explorer-jacket-torso', this.bodyPivot, cloth, new Vector3(0, 0.03, 0),
       new Vector3(0.43, 0.53, 0.30), 20);
-    const coatHem = this.cylinder(scene, shadows, 'explorer-coat-hem', this.bodyPivot, cloth,
+    this.cylinder(scene, shadows, 'explorer-coat-hem', this.bodyPivot, cloth,
       new Vector3(0, -0.24, 0), 0.60, 0.82, 0.43, 18);
     this.sphere(scene, shadows, 'explorer-chest-panel', this.bodyPivot, clothLight,
       new Vector3(0, 0.12, 0.275), new Vector3(0.22, 0.36, 0.045), 16);
