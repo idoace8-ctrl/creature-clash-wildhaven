@@ -34,7 +34,7 @@ jobs:
     name: Validate and build the web game
     needs: package-creatures
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -71,6 +71,7 @@ jobs:
           cp ci/foundation-overlays/pointer-hold.test.mjs "$PROJECT_DIR/tests/pointer-hold.test.mjs"
           cp ci/foundation-overlays/zephyra-glb.test.mjs "$PROJECT_DIR/tests/zephyra-glb.test.mjs"
           cp ci/foundation-overlays/world-art.test.mjs "$PROJECT_DIR/tests/world-art.test.mjs"
+          cp ci/foundation-overlays/runtime-smoke.mjs "$PROJECT_DIR/ci-runtime-smoke.mjs"
 
       - name: Package patched Foundation source
         run: |
@@ -101,6 +102,39 @@ jobs:
       - name: Create Vite production build
         run: npm run build
         working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Install Chromium runtime test runner
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Run real Chromium game smoke test
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/.ci/wildhaven-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          node ci-runtime-smoke.mjs
+        working-directory: .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4
+
+      - name: Upload browser runtime smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-browser-runtime-smoke
+          path: |
+            .ci/game/CREATURE_CLASH_WILDHAVEN_Foundation_0.4/runtime-smoke.png
+            .ci/wildhaven-preview.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload web build
         uses: actions/upload-artifact@v7
