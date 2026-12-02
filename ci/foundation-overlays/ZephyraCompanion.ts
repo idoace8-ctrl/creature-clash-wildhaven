@@ -42,11 +42,11 @@ export class ZephyraCompanion {
 
     // Babylon's glTF loader may insert a common '__root__' node above authored glTF nodes.
     // Search the full TransformNode collection instead of assuming the authored root is a scene root.
-    const rootNode = container.transformNodes.find((node) => node.name === 'Zephyra_Root');
+    const rootNode = container.transformNodes.find((node) => node.name === 'Zephyra_Rig');
     if (!rootNode) {
       container.removeAllFromScene();
       container.dispose();
-      throw new Error('Zephyra GLB içinde Zephyra_Root TransformNode bulunamadı.');
+      throw new Error('Zephyra GLB içinde Zephyra_Rig TransformNode bulunamadı.');
     }
 
     // The authored root has no base rotation; use Euler yaw for follow-facing.
