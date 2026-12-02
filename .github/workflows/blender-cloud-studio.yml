@@ -58,7 +58,8 @@ jobs:
           cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/assets/creatures/zephyra/zephyra_blockout.glb"
           cp .ci/art-v1/zephyra_art_v1.glb "$PROJECT_DIR/public/assets/creatures/zephyra/zephyra_blockout.glb"
           cp .ci/art-v1/emerald_meadows_environment_v1.glb "$PROJECT_DIR/public/assets/world/emerald_meadows_environment_v1.glb"
-          cp .ci/art-v1/wind_and_bond_vfx_kit_v1.glb "$PROJECT_DIR/public/assets/world/wind_and_bond_vfx_kit_v1.glb"
+          cp .ci/art-v1/wind_glide_vfx_v1.glb "$PROJECT_DIR/public/assets/world/wind_glide_vfx_v1.glb"
+          cp .ci/art-v1/bond_vfx_v1.glb "$PROJECT_DIR/public/assets/world/bond_vfx_v1.glb"
           cp .ci/art-v1/wildhaven_art_v1_manifest.json "$PROJECT_DIR/public/assets/world/wildhaven_art_v1_manifest.json"
           cp ci/foundation-overlays/vite-env.d.ts "$PROJECT_DIR/src/vite-env.d.ts"
           cp ci/foundation-overlays/ZephyraCompanion.ts "$PROJECT_DIR/src/creatures/ZephyraCompanion.ts"
@@ -186,7 +187,8 @@ jobs:
           test -s cloud_output/art-v1/WILDHAVEN_Emerald_Meadows_Zephyra_Art_V1.blend
           test -s cloud_output/art-v1/emerald_meadows_environment_v1.glb
           test -s cloud_output/art-v1/zephyra_art_v1.glb
-          test -s cloud_output/art-v1/wind_and_bond_vfx_kit_v1.glb
+          test -s cloud_output/art-v1/wind_glide_vfx_v1.glb
+          test -s cloud_output/art-v1/bond_vfx_v1.glb
           test -s cloud_output/art-v1/emerald_meadows_overview.png
           test -s cloud_output/art-v1/zephyra_art_v1_preview.png
           test -s cloud_output/art-v1/wildhaven_art_v1_manifest.json
