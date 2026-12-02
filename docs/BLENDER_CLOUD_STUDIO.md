@@ -37,3 +37,5 @@ Web, patched-source, and Blender artifacts are temporary and retained for 14 day
 ## Babylon.js loader API correction
 
 The Foundation archive used the legacy SceneLoader.LoadAssetContainerAsync class API. The real Babylon.js 9.38.1 type check rejects its old call signature. The CI source overlay replaces it with the module-level LoadAssetContainerAsync function and updates the offline API stub to match. This follows the current Babylon.js loading documentation and keeps the AssetContainer lifecycle unchanged.
+
+The Foundation project's source-contract test also now asserts the modern module-level loader call, rather than requiring the legacy SceneLoader class API. This keeps the test aligned with the corrected Babylon.js implementation.
