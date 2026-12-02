@@ -296,3 +296,139 @@ jobs:
           path: cloud_output/art-v2/
           if-no-files-found: warn
           retention-days: 14
+
+  preview-foundation-0-8-v2:
+    name: Preview Visual V2 in Foundation 0.8
+    needs: generate-visual-v2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.16.0"
+
+      - name: Download Foundation 0.8 from the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080 --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .ci
+          test -s .ci/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
+
+      - name: Download Visual V2 Blender outputs
+        uses: actions/download-artifact@v7
+        with:
+          name: wildhaven-emerald-meadows-visual-v2
+          path: .ci/art-v2
+
+      - name: Extract Foundation and install the V2 world assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ci/source
+          unzip -q .ci/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .ci/source
+          PROJECT_DIR="$GITHUB_WORKSPACE/.ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
+          test -s "$PROJECT_DIR/package.json"
+          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/src/world"
+          cp .ci/art-v2/emerald_meadows_environment_v2.glb "$PROJECT_DIR/public/assets/world/"
+          cp .ci/art-v2/wildhaven_art_v2_manifest.json "$PROJECT_DIR/public/assets/world/"
+          cp .ci/art-v2/wind_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/wind_glide_vfx_v1.glb"
+          cp .ci/art-v2/bond_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/bond_vfx_v1.glb"
+          cp .ci/art-v2/water_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/water_vfx_kit_v2.glb"
+          cp ci/visual-v2/WildhavenWorld.ts "$PROJECT_DIR/src/world/WildhavenWorld.ts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply Babylon.js and Vite TypeScript compatibility fixes
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("src/creatures/AquorisAsset.ts"),
+              Path("src/creatures/PyroclawAsset.ts"),
+              Path("src/creatures/ZephyraCompanion.ts"),
+          ]
+          old = "SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)"
+          new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
+          for path in files:
+              source = path.read_text()
+              if old not in source:
+                  raise SystemExit(f"Expected Babylon loader call not found: {path}")
+              path.write_text(source.replace(old, new))
+          Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
+          PY
+
+      - name: Install Foundation 0.8 dependencies
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run Foundation 0.8 tests and build with Visual V2
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          npm test
+          npm run build
+
+      - name: Install Chromium smoke-test runner
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run V2 browser runtime smoke test
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/.ci/visual-v2-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          cat > "$GITHUB_WORKSPACE/.ci/visual-v2-smoke.mjs" <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({
+            headless: true,
+            args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader'],
+          });
+          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          let worldLoaded = false;
+          const failures = [];
+          page.on('console', (message) => {
+            if (message.type() === 'error') failures.push(message.text());
+            if (message.text().includes('Emerald Meadows V2 loaded:')) worldLoaded = true;
+          });
+          page.on('pageerror', (error) => failures.push(error.message));
+          await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
+          await page.waitForTimeout(12000);
+          await page.screenshot({ path: 'runtime-v2-preview.png', fullPage: true });
+          const fatal = await page.locator('#fatal-overlay').evaluate((el) =>
+            el instanceof HTMLElement && !el.classList.contains('hidden')
+          ).catch(() => false);
+          await browser.close();
+          if (fatal) throw new Error('Foundation 0.8 fatal startup overlay was shown.');
+          if (!worldLoaded) throw new Error('The V2 environment GLB and collision manifest did not finish loading.');
+          if (failures.length) throw new Error('Browser console errors: ' + failures.join(' | '));
+          console.log('Visual V2 runtime smoke test passed: generated world GLB loaded in Chromium.');
+          JS
+          node "$GITHUB_WORKSPACE/.ci/visual-v2-smoke.mjs"
+
+      - name: Upload Foundation 0.8 Visual V2 runtime preview
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-foundation-0.8-visual-v2-preview
+          path: |
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-preview.png
+            .ci/visual-v2-preview.log
+            .ci/art-v2/
+          if-no-files-found: warn
+          retention-days: 14
