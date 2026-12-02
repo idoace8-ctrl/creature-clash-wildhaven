@@ -75,6 +75,101 @@ def vertex_colour_material(name, fallback):
     return m
 
 
+def make_tileable_texture(out, name, base_rgb, strength=0.18, resolution=512, seed=1):
+    """Generate a compact seamless colour texture using periodic multi-octave fields."""
+    import numpy as np
+
+    texture_dir = out / "textures"
+    texture_dir.mkdir(parents=True, exist_ok=True)
+    axis = np.linspace(0.0, math.tau, resolution, endpoint=False, dtype=np.float32)
+    xx, yy = np.meshgrid(axis, axis)
+    rng = np.random.default_rng(seed)
+    field = np.zeros((resolution, resolution), dtype=np.float32)
+    total = 0.0
+    # Integer spatial frequencies make the texture wrap seamlessly in both axes.
+    for frequency, amplitude in [(2, 0.42), (4, 0.24), (9, 0.16), (18, 0.10), (37, 0.08)]:
+        phase_a, phase_b = rng.uniform(0, math.tau, size=2)
+        field += amplitude * (
+            np.sin(frequency * xx + phase_a) *
+            np.cos((frequency + 1) * yy + phase_b)
+        )
+        total += amplitude
+    field /= max(total, 1e-6)
+    # A second fine-grain field keeps the surface from looking airbrushed.
+    grain = (
+        np.sin(53 * xx + 1.7) * np.cos(47 * yy + 0.4) * 0.45 +
+        np.sin(83 * xx + 0.6) * np.cos(71 * yy + 2.1) * 0.25
+    ).astype(np.float32)
+    values = np.empty((resolution, resolution, 4), dtype=np.float32)
+    for channel, base in enumerate(base_rgb):
+        channel_field = field * strength + grain * strength * 0.16
+        values[:, :, channel] = np.clip(float(base) * (1.0 + channel_field), 0.0, 1.0)
+    values[:, :, 3] = 1.0
+
+    image = bpy.data.images.new(name, width=resolution, height=resolution, alpha=False, float_buffer=False)
+    image.pixels.foreach_set(values.ravel())
+    image.filepath_raw = str(texture_dir / f"{name.lower().replace(' ', '_')}.png")
+    image.file_format = "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+def apply_texture(material, image, mix_vertex=False, bump_strength=0.075):
+    """Connect a packed UV texture to Principled BSDF; keep vertex tint as a gentle overlay."""
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    if bsdf is None:
+        raise RuntimeError(f"Material {material.name} has no Principled BSDF")
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.name = f"{material.name}_Albedo"
+    tex.label = "Packed tileable surface texture"
+    tex.image = image
+    tex.extension = "REPEAT"
+    tex.interpolation = "Linear"
+    uv = nodes.new("ShaderNodeTexCoord")
+    links.new(uv.outputs["UV"], tex.inputs["Vector"])
+
+    if mix_vertex:
+        vertex = next((node for node in nodes if node.bl_idname == "ShaderNodeVertexColor"), None)
+        if vertex is not None:
+            mix = nodes.new("ShaderNodeMixRGB")
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Fac"].default_value = 0.34
+            links.new(vertex.outputs["Color"], mix.inputs["Color1"])
+            links.new(tex.outputs["Color"], mix.inputs["Color2"])
+            links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        else:
+            links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.035
+    links.new(tex.outputs["Color"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return tex
+
+
+def unwrap_for_gltf(objects):
+    """Generate UV islands once per merged mesh so packed textures survive GLB export."""
+    for obj in objects:
+        if not obj or obj.type != "MESH" or len(obj.data.polygons) == 0:
+            continue
+        if len(obj.data.uv_layers) > 0:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(island_margin=0.018, area_weight=0.25, angle_limit=math.radians(66))
+        bpy.ops.object.mode_set(mode="OBJECT")
+        obj.select_set(False)
+
+
 def mesh_object(name, verts, faces, materials, coll, smooth=False):
     data = bpy.data.meshes.new(name + "_Mesh")
     data.from_pydata(verts, [], faces)
@@ -807,6 +902,28 @@ def main():
         "ice":mat("V2 Ice Cyan",(0.45,0.94,0.90),0.18,0.0,(0.20,0.70,0.66),1.6),
     }
 
+    # Packed, seamless PBR albedo maps add tactile surface detail in Blender and GLB runtime.
+    texture_specs = [
+        ("meadow_surface", (0.32,0.48,0.24), 0.18, mats["ground"], True, 0.10),
+        ("warm_path_surface", (0.57,0.41,0.27), 0.16, mats["path"], False, 0.07),
+        ("weathered_bark", (0.25,0.145,0.085), 0.24, mats["bark"], False, 0.10),
+        ("weathered_stone", (0.43,0.45,0.42), 0.20, mats["stone"], False, 0.11),
+        ("deep_leaf_surface", (0.19,0.38,0.19), 0.18, mats["leaf_mid"], False, 0.06),
+        ("river_surface", (0.055,0.39,0.48), 0.075, mats["water"], False, 0.025),
+    ]
+    texture_manifest = {}
+    for index, (name, base_rgb, strength, material, mix_vertex, bump) in enumerate(texture_specs):
+        image = make_tileable_texture(out, name, base_rgb, strength, 512, SEED + index)
+        apply_texture(material, image, mix_vertex=mix_vertex, bump_strength=bump)
+        # Related materials share the same packed image to reduce texture count.
+        if name == "weathered_stone":
+            for related in (mats["stone_warm"], mats["stone_light"], mats["path_edge"]):
+                apply_texture(related, image, bump_strength=0.10)
+        if name == "deep_leaf_surface":
+            for related in (mats["leaf_dark"], mats["leaf_light"], mats["grass_a"], mats["grass_b"], mats["grass_c"], mats["moss"]):
+                apply_texture(related, image, bump_strength=0.06)
+        texture_manifest[name] = {"file": image.filepath_raw, "size": [512,512], "packed": bool(image.packed_file)}
+
     # Sculpted rolling meadow with vertex-tinted trail and river banks.
     terrain(env,mats["ground"])
     path=ribbon("EMV2_Main_Winding_Trail",PATH_SAMPLES,4.25,height,mats["path"],env,0.06,0.10)
@@ -963,6 +1080,10 @@ def main():
     wind_objs=create_wind_vfx(vfx_wind,mats["wind"],mats["ice"],mats["gold"])
     bond_objs=create_bond_vfx(vfx_bond,mats["gold"],mats["ice"])
     water_objs=create_water_vfx(vfx_water,mats["water"],mats["foam"],mats["ice"])
+    # VFX kits are source geometry, not permanent scenery. Keep them out of preview renders.
+    for vfx_collection in (vfx_wind, vfx_bond, vfx_water):
+        for obj in vfx_collection.objects:
+            obj.hide_render = True
 
     scene=bpy.context.scene
     scene_lighting(scene,lights)
@@ -998,6 +1119,7 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
 
     env_meshes=[o for o in env.objects if o.type=="MESH"]
+    unwrap_for_gltf(env_meshes)
     export_glb(out/"emerald_meadows_environment_v2.glb",env_meshes)
     export_glb(out/"wind_vfx_kit_v2.glb",wind_objs)
     export_glb(out/"bond_vfx_kit_v2.glb",bond_objs)
@@ -1041,6 +1163,7 @@ def main():
             "ambient_motes":32,
         },
         "materials":len([m for m in bpy.data.materials if m]),
+        "textures":texture_manifest,
         "environment_mesh_objects":len(env_meshes),
         "files":files,
         "previews":{name:{"size_bytes":(out/name).stat().st_size} for name in render_names},
