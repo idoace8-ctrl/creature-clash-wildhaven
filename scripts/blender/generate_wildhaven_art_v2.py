@@ -837,7 +837,7 @@ def main():
         path_d=polyline_distance(x,z,PATH_POINTS)
         river_d=abs(x-river_x(z))
         shrine_d=math.hypot(x+25,z-27)
-        spawn_d=math.hypot(x,z+29)
+        spawn_d=math.hypot(x,z+2.0)
         if path_d<5.8 or river_d<6.5 or shrine_d<9.8 or spawn_d<8.5:
             continue
         if any(math.hypot(x-a,z-b)<4.2 for a,b,_ in tree_spots):
@@ -890,7 +890,7 @@ def main():
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         river_d=abs(x-river_x(z))
         path_d=polyline_distance(x,z,PATH_POINTS)
-        spawn_d=math.hypot(x,z+29)
+        spawn_d=math.hypot(x,z+2.0)
         if spawn_d<8.0:
             continue
         if i<34 and river_d>6.5:
