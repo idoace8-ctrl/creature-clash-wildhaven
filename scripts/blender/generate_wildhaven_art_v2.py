@@ -1735,6 +1735,11 @@ def main():
     ]:
         join_by_prefix(env,prefix,name)
 
+    # Create UVs before preview rendering so the Blender previews show the same
+    # packed material textures that are exported to the runtime GLB.
+    env_meshes=[o for o in env.objects if o.type=="MESH"]
+    unwrap_for_gltf(env_meshes)
+
     # Effect kits are isolated from world geometry to let gameplay activate them selectively.
     wind_objs=create_wind_vfx(vfx_wind,mats["wind"],mats["ice"],mats["gold"])
     bond_objs=create_bond_vfx(vfx_bond,mats["gold"],mats["ice"])
@@ -1749,7 +1754,7 @@ def main():
     scene_lighting(scene,lights)
     overview=make_camera(lights,"EMV2_Overview_Camera",(100,78,-95),(7,1.5,-4),42)
     gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(-7,4.3,-28),(-3,1.35,-10),48)
-    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(47,14,39),(33,3,27),40)
+    ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(61,19,51),(33,4.2,27),33)
     configure_render(scene,out,scale)
 
     # Render three distinct useful views.
@@ -1778,8 +1783,6 @@ def main():
     blend=out/"WILDHAVEN_Emerald_Meadows_Visual_V2.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
 
-    env_meshes=[o for o in env.objects if o.type=="MESH"]
-    unwrap_for_gltf(env_meshes)
     export_glb(out/"emerald_meadows_environment_v2.glb",env_meshes)
     export_glb(out/"wind_vfx_kit_v2.glb",wind_objs)
     export_glb(out/"bond_vfx_kit_v2.glb",bond_objs)
