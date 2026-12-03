@@ -986,6 +986,8 @@ def glb_summary(path):
         "meshes":len(gltf.get("meshes",[])),
         "materials":len(gltf.get("materials",[])),
         "textures":len(gltf.get("textures",[])),
+        "skins":len(gltf.get("skins",[])),
+        "animations":[animation.get("name","") for animation in gltf.get("animations",[])],
         "vertex_color_attributes":sum(1 for mesh in gltf.get("meshes",[]) for primitive in mesh.get("primitives",[]) if "COLOR_0" in primitive.get("attributes",{})),
         "node_names":[node.get("name","") for node in gltf.get("nodes",[])[:40]],
     }
