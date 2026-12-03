@@ -228,3 +228,48 @@ jobs:
           path: cloud_output/art-v1/
           if-no-files-found: warn
           retention-days: 14
+
+  generate-zephyra-v2:
+    name: Generate Zephyra Character V2
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v7
+
+      - name: Install Blender and headless render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+
+      - name: Generate Zephyra V2 source, GLB, and preview renders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+        run: |
+          mkdir -p cloud_output/zephyra-v2
+          blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_zephyra_character_v2.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/zephyra-v2" --render
+          test -s cloud_output/zephyra-v2/Zephyra_Character_V2.blend
+          test -s cloud_output/zephyra-v2/zephyra_character_v2.glb
+          test -s cloud_output/zephyra-v2/zephyra_v2_manifest.json
+          test -s cloud_output/zephyra-v2/zephyra_v2_validation.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("cloud_output/zephyra-v2/zephyra_v2_validation.json")
+          report=json.loads(p.read_text())
+          assert report["status"] == "passed", report
+          assert report["bone_count"] >= 20, report
+          assert set(["Idle","Walk","Sprint","Glide","Bond"]).issubset(report["animations"]), report
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload Zephyra V2 production candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-zephyra-character-v2
+          path: cloud_output/zephyra-v2/
+          if-no-files-found: error
+          retention-days: 30
