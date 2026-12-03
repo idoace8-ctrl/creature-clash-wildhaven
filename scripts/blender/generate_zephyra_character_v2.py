@@ -231,6 +231,9 @@ def main():
     }
     # Actions are intentionally simple first-pass motion studies; they must be polished in later animation pass.
     def action(name,frames,poses):
+        rig.animation_data_create()
+        act=bpy.data.actions.new(name)
+        rig.animation_data.action=act
         for f,pose in zip(frames,poses):
             scene.frame_set(f)
             for bn,rot in pose.items():
@@ -238,8 +241,13 @@ def main():
                 if pb:
                     pb.rotation_mode="XYZ"; pb.rotation_euler=rot
                     pb.keyframe_insert(data_path="rotation_euler",frame=f,group=bn)
-        rig.animation_data_create()
-        if rig.animation_data.action: rig.animation_data.action.name=name
+        # Store each clip as its own NLA strip so glTF can export all named animations.
+        track=rig.animation_data.nla_tracks.new()
+        track.name=name
+        strip=track.strips.new(name,frames[0],act)
+        strip.name=name
+        strip.action_frame_start=frames[0]
+        strip.action_frame_end=frames[-1]
         scene.frame_set(1)
     action("Idle", [1,16,32],[
       {"Spine":(0,0,0),"Head":(0,0,0)},
@@ -268,7 +276,10 @@ def main():
       {"Head":(0,0,0),"Spine":(0,0,0)}])
     # Restore Idle as default action for the exported asset.
     scene.frame_set(1)
-    if rig.animation_data: rig.animation_data.action=bpy.data.actions.get("Idle")
+    if rig.animation_data:
+        rig.animation_data.action=None
+        for track in rig.animation_data.nla_tracks:
+            track.mute=False
     # Source project.
     blend=out/"Zephyra_Character_V2.blend"; bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     # GLB export of character only, including rig and animations.
@@ -277,7 +288,7 @@ def main():
         if o.type in {"MESH","ARMATURE"}: o.select_set(True)
     bpy.context.view_layer.objects.active=rig
     glb=out/"zephyra_character_v2.glb"
-    bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,export_animations=True,export_skins=True,export_materials="EXPORT",export_format="GLB")
+    bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,export_animations=True,export_skins=True,export_materials="EXPORT",export_nla_strips=True,export_force_sampling=True)
     # Render four angles using the same neutral studio setup.
     renders=[]
     if a.render:
