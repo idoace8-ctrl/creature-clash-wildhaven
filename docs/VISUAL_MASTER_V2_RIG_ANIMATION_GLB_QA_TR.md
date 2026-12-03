@@ -5,9 +5,10 @@ Blender 4.x → glTF 2.0 GLB → Babylon.js. Her karakter için ayrı armature v
 
 ## 2. Koordinat
 - Blender unit = metre.
-- Up = +Y.
-- Forward = +Z (importta test).
-- Root origin zemine göre.
+- Blender dünya koordinatı Z-up; sahne zemini XY düzlemindedir.
+- Karakter üretim helper'larının local tasarım koordinatı Y-up olabilir; export öncesi root rig +90° X ile Blender Z-up dünyasına hizalanır.
+- Blender glTF exporter, Blender Z-up koordinatını glTF Y-up standardına dönüştürür. Bu iki dönüşüm GLB importta doğrulanmalıdır.
+- Karakterin ileri yönü local +Z; root origin zemin merkezine göre.
 - Scale 1.0; negatif scale yok.
 - Rest pose export öncesi saklanır.
 
