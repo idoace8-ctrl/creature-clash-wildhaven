@@ -136,7 +136,7 @@ def leaf_mesh(name, base, tip, width, material, coll, arm=None, bone=None):
     faces=[(0,1,4),(1,2,4),(2,3,4),(3,0,4)]
     return mesh_obj(name,verts,faces,material,coll,arm,bone)
 
-def tube_path(name, points, radii, bone_names, material, coll, arm):
+def tube_path(name, points, radii, bone_names, material, coll, arm, accent=None):
     pts=[Vector(p) for p in points]; sides=10; verts=[]; faces=[]; weights={}
     for i,p in enumerate(pts):
         tangent=(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]).normalized()
@@ -155,6 +155,11 @@ def tube_path(name, points, radii, bone_names, material, coll, arm):
             faces.append((a,b,b+sides,a+sides))
     faces.extend([tuple(range(sides-1,-1,-1)),tuple((len(pts)-1)*sides+j for j in range(sides))])
     ob=mesh_obj(name,verts,faces,material,coll)
+    if accent:
+        ob.data.materials.append(accent)
+        for poly in ob.data.polygons:
+            band=poly.index//sides
+            if band >= max(0,len(pts)-3): poly.material_index=1
     for bn,inds in weights.items():
         vg=ob.vertex_groups.new(name=bn); vg.add(inds,1.0,"REPLACE")
     mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm; ob.parent=arm
@@ -381,16 +386,16 @@ def build_zephyra():
     ],M["fur"],coll,arm,zephyra_body_weights,voxel=.032)
     ellipsoid("Zephyra_Chest_Bib",(0,-.70,1.00),(.27,.045,.22),M["fur_light"],coll,arm,"chest",seg=28,rings=18)
     ellipsoid("Zephyra_Face_Cream",(0,-1.155,1.22),(.235,.045,.14),M["fur_light"],coll,arm,"head",seg=28,rings=18)
-    ellipsoid("Zephyra_Forehead_Mask",(0,-1.12,1.36),(.30,.18,.17),M["mask"],coll,arm,"head")
+    ellipsoid("Zephyra_Forehead_Mask",(0,-1.225,1.36),(.27,.045,.095),M["mask"],coll,arm,"head",seg=28,rings=16)
     ellipsoid("Zephyra_Muzzle",(0,-1.255,1.205),(.19,.105,.115),M["fur_light"],coll,arm,"head",seg=28,rings=18)
     ellipsoid("Zephyra_Nose",(0,-1.355,1.235),(.055,.032,.040),M["mask"],coll,arm,"head",seg=16,rings=12)
     ellipsoid("Zephyra_Chin",(0,-1.20,1.145),(.14,.085,.055),M["fur_light"],coll,arm,"head",seg=20,rings=12)
     # Eyes layered for readable expression.
     for side,label in [(-1,"L"),(1,"R")]:
-        ellipsoid("Zephyra_EyeSocket_"+label,(side*.235,-1.105,1.34),(.095,.045,.095),M["mask"],coll,arm,"head",seg=20,rings=14)
-        ellipsoid("Zephyra_Iris_"+label,(side*.238,-1.148,1.345),(.052,.022,.060),M["eye"],coll,arm,"head",seg=20,rings=12)
-        ellipsoid("Zephyra_Pupil_"+label,(side*.238,-1.168,1.345),(.021,.01,.042),M["black"],coll,arm,"head",seg=16,rings=10)
-        ellipsoid("Zephyra_Glint_"+label,(side*.25,-1.179,1.371),(.014,.008,.015),M["white"],coll,arm,"head",seg=12,rings=8)
+        ellipsoid("Zephyra_EyeSocket_"+label,(side*.205,-1.245,1.345),(.083,.030,.073),M["mask"],coll,arm,"head",seg=24,rings=16)
+        ellipsoid("Zephyra_Iris_"+label,(side*.205,-1.271,1.345),(.050,.018,.055),M["eye"],coll,arm,"head",seg=24,rings=14)
+        ellipsoid("Zephyra_Pupil_"+label,(side*.205,-1.287,1.345),(.020,.009,.039),M["black"],coll,arm,"head",seg=18,rings=12)
+        ellipsoid("Zephyra_Glint_"+label,(side*.219,-1.297,1.368),(.012,.006,.013),M["white"],coll,arm,"head",seg=12,rings=8)
         # cheek ruff
         ellipsoid("Zephyra_Cheek_"+label,(side*.30,-.98,1.18),(.15,.19,.16),M["fur"],coll,arm,"head")
         leaf_mesh("Zephyra_Ear_"+label,(side*.16,-.88,1.48),(side*.27,-.96,1.91),.13,M["fur_warm"],coll,arm,"ear."+label)
@@ -435,16 +440,29 @@ def build_zephyra():
     for side,label in [(-1,"L"),(1,"R")]:
         ellipsoid("Zephyra_Glider_Fin_"+label,(side*.61,.11,1.36),(.38,.095,.15),M["teal_fur"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=28,rings=16)
         ellipsoid("Zephyra_Glider_Fin_Ridge_"+label,(side*.68,.025,1.40),(.27,.022,.035),M["cyan"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=20,rings=10)
-    # Three volumetric plume tails with ring-weighted independent chains.
+    # Three independently skinned, longer tapered plume tails with cyan distal colour.
     tail_defs=[
-      ("left", [(-.22,.73,1.02),(-.31,1.00,1.13),(-.42,1.35,1.28),(-.60,1.70,1.47),(-.73,1.98,1.62)], [.12,.17,.19,.21,.06],["tail_L_01","tail_L_01","tail_L_02","tail_L_03","tail_L_03"]),
-      ("center",[(0,.78,1.04),(0,1.10,1.18),(0,1.48,1.38),(0,1.90,1.62),(0,2.32,1.86)],[.13,.18,.22,.23,.055],["tail_center_01","tail_center_01","tail_center_02","tail_center_03","tail_center_03"]),
-      ("right",[(.22,.73,1.02),(.31,1.00,1.13),(.42,1.35,1.28),(.60,1.70,1.47),(.73,1.98,1.62)],[.12,.17,.19,.21,.06],["tail_R_01","tail_R_01","tail_R_02","tail_R_03","tail_R_03"])
+      ("left",
+       [(-.22,.73,1.02),(-.28,.94,1.10),(-.37,1.16,1.20),(-.48,1.42,1.33),(-.60,1.68,1.49),(-.72,1.94,1.66),(-.82,2.17,1.79)],
+       [.105,.145,.17,.19,.20,.16,.025],
+       ["tail_L_01","tail_L_01","tail_L_02","tail_L_02","tail_L_03","tail_L_03","tail_L_03"]),
+      ("center",
+       [(0,.78,1.04),(0,1.02,1.13),(0,1.27,1.25),(0,1.56,1.42),(0,1.86,1.61),(0,2.18,1.80),(0,2.48,1.96)],
+       [.11,.15,.185,.21,.22,.17,.02],
+       ["tail_center_01","tail_center_01","tail_center_02","tail_center_02","tail_center_03","tail_center_03","tail_center_03"]),
+      ("right",
+       [(.22,.73,1.02),(.28,.94,1.10),(.37,1.16,1.20),(.48,1.42,1.33),(.60,1.68,1.49),(.72,1.94,1.66),(.82,2.17,1.79)],
+       [.105,.145,.17,.19,.20,.16,.025],
+       ["tail_R_01","tail_R_01","tail_R_02","tail_R_02","tail_R_03","tail_R_03","tail_R_03"])
     ]
     for name,pts,rad,bones in tail_defs:
-        ob=tube_path("Zephyra_Tail_"+name,pts,rad,bones,M["fur_warm"],coll,arm)
-        # Cyan terminal plume accent is a weighted leaf.
-        leaf_mesh("Zephyra_Tail_Tip_"+name,pts[-2],(pts[-1][0]*1.12,pts[-1][1]+.25,pts[-1][2]+.20),.16,M["cyan"],coll,arm,bones[-1])
+        tube_path("Zephyra_Tail_"+name,pts,rad,bones,M["fur_warm"],coll,arm,accent=M["cyan"])
+        for layer in range(3):
+            offset=(layer-1)*.055
+            leaf_mesh("Zephyra_Tail_Vane_"+name+"_%d"%layer,
+              (pts[-3][0]+offset,pts[-3][1],pts[-3][2]+.03),
+              (pts[-1][0]+offset*1.4,pts[-1][1]+.10,pts[-1][2]+.10+layer*.025),
+              .075,M["cyan"] if layer==1 else M["teal_fur"],coll,arm,bones[-1])
     # Forehead crystal and collar mark.
     ellipsoid("Zephyra_Wind_Crystal",(0,-1.12,1.53),(.075,.075,.115),M["cyan"],coll,arm,"head",rotation=(.25,0,0),seg=16,rings=12)
     ellipsoid("Zephyra_Chest_Gem",(0,-.77,1.02),(.06,.035,.075),M["cyan"],coll,arm,"chest",seg=16,rings=12)
@@ -522,7 +540,9 @@ def parse_glb(path):
     jlen,jtype=struct.unpack_from("<II",b,12)
     if jtype!=0x4E4F534A: raise RuntimeError("GLB JSON chunk missing")
     d=json.loads(b[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
-    return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
+    skinned=sum(1 for m in d.get("meshes",[]) for p in m.get("primitives",[]) if "JOINTS_0" in p.get("attributes",{}) and "WEIGHTS_0" in p.get("attributes",{}))
+    joints=max([len(x.get("joints",[])) for x in d.get("skins",[])] or [0])
+    return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"skin_joints":joints,"skinned_primitives":skinned,"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
 
 def export_character(arm, coll, name, expected):
     # Mute every other armature's NLA tracks so this GLB receives only its own character clips.
@@ -547,8 +567,11 @@ def export_character(arm, coll, name, expected):
     for track,state in muted: track.mute=state
     info=parse_glb(path)
     missing=[x for x in expected if x not in info["animations"]]
+    unexpected=[x for x in info["animations"] if x not in expected]
     if info["skins"]<1: REPORT["errors"].append(name+": no glTF skin exported")
+    if info.get("skinned_primitives",0)<5: REPORT["errors"].append(name+": missing JOINTS_0 / WEIGHTS_0 attributes")
     if missing: REPORT["errors"].append(name+": missing animation clips "+", ".join(missing))
+    if unexpected: REPORT["errors"].append(name+": unexpected foreign animation clips "+", ".join(unexpected))
     if info["meshes"]<5: REPORT["warnings"].append(name+": unexpectedly low mesh count")
     REPORT["characters"][name]=info
     return path
