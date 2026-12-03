@@ -343,11 +343,14 @@ def create_glider(side, s):
       create_leaf("WH_ZEP_Glider_Feather_"+s+str(i),b,t,.065,MAT["teal"],bp+"_mid",.018)
 
 def create_ears(side,s):
-    base=(side*.18,1.00,1.43); mid=(side*.22,.98,1.74); tip=(side*.34,.88,2.08)
     bp="ear_"+s.lower()
-    create_curve_tube("WH_ZEP_Ear_Outer_"+s,[base,mid,tip],[.16,.12,.008],MAT["fur_warm"],[bp+"_base",bp+"_tip"],14)
-    create_leaf("WH_ZEP_Ear_Inner_"+s,(side*.20,1.10,1.54),(side*.31,.95,1.97),.085,MAT["ear_inner"],bp+"_tip",.012)
-    add_ico("WH_ZEP_Ear_LightMark_"+s,(side*.27,.92,1.88),(.025,.035,.12),MAT["ice"],2,bp+"_tip")
+    base=(side*.18,1.00,1.43); mid=(side*.22,.98,1.68); tip=(side*.31,.90,1.94)
+    # The outer shell is a broad leaf-shaped ear, not a thin cone.
+    create_leaf("WH_ZEP_Ear_Outer_"+s,base,tip,.19,MAT["fur_warm"],[bp+"_base",bp+"_tip"],.038)
+    # Inner ear inset follows the same curvature and stays visible from front/three-quarter.
+    create_leaf("WH_ZEP_Ear_Inner_"+s,(side*.205,1.085,1.52),(side*.285,.965,1.84),.085,MAT["ear_inner"],bp+"_tip",.014)
+    create_curve_tube("WH_ZEP_Ear_Rim_"+s,[base,mid,tip],[.026,.018,.004],MAT["fur_cream"],[bp+"_base",bp+"_tip"],8)
+    add_ico("WH_ZEP_Ear_LightMark_"+s,(side*.265,.93,1.82),(.018,.024,.075),MAT["ice"],2,bp+"_tip")
 
 def create_face():
     # The front of the creature is +Y. Eye sockets sit on the forward-facing surface.
