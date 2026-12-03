@@ -236,7 +236,7 @@ def make_tail(name, side, zoff, length, mats):
       (x*1.48,-2.18,1.72+zoff),
       (x*1.62,-2.38,1.89+zoff),
     ]
-    pts=[(px,1.0+(py+1)*length,pz) for px,py,pz in pts]
+    pts=[(px,-1.0+(py+1.0)*length,pz) for px,py,pz in pts]
     radii=[.20,.22,.20,.155,.105,.025]
     prefix="tail_"+name
     o=create_curve_tube("WH_ZEP_Tail_"+name,pts,radii,MAT["fur_warm"],[prefix+"_01",prefix+"_02",prefix+"_03"],14)
@@ -262,7 +262,9 @@ def create_leaf(name, base, tip, width, mat, bone, thickness=.035):
     for i in range(rows-1):
       for j in range(cols-1):
         q=i*cols+j; faces.append((q,q+1,q+1+cols,q+cols))
-    o=add_mesh(name,verts,faces,mat); bind_rigid(o,bone)
+    o=add_mesh(name,verts,faces,mat)
+    if isinstance(bone,(list,tuple)): bind_mesh(o,list(bone))
+    else: bind_rigid(o,bone)
     solid=o.modifiers.new("Membrane_Thickness","SOLIDIFY"); solid.thickness=.018
     return o
 
@@ -272,8 +274,9 @@ def create_glider(side, s):
     tip=(side*1.22,-.58,1.28)
     sweep=[root,mid,tip]
     # One leaf-like main membrane + a second narrow trailing vane.
-    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.40,MAT["cyan"],"glider_"+s+"_root",.04)
-    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.045,.025,.008],MAT["gold"],["glider_"+s+"_root","glider_"+s+"_mid","glider_"+s+"_tip"],10)
+    bp="glider_"+s.lower()
+    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.40,MAT["cyan"],[bp+"_root",bp+"_mid",bp+"_tip"],.04)
+    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.045,.025,.008],MAT["gold"],[bp+"_root",bp+"_mid",bp+"_tip"],10)
     # Root feather clusters add layered silhouette without turning the fin into a bird wing.
     for i in range(3):
       b=(side*(.46+i*.12),.16-i*.11,1.11+i*.025)
@@ -282,9 +285,10 @@ def create_glider(side, s):
 
 def create_ears(side,s):
     base=(side*.18,1.00,1.43); mid=(side*.22,.98,1.74); tip=(side*.34,.88,2.08)
-    create_curve_tube("WH_ZEP_Ear_Outer_"+s,[base,mid,tip],[.16,.12,.008],MAT["fur_warm"],["ear_"+s+"_base","ear_"+s+"_tip"],14)
-    create_leaf("WH_ZEP_Ear_Inner_"+s,(side*.20,1.10,1.54),(side*.31,.95,1.97),.085,MAT["ear_inner"],"ear_"+s+"_tip",.012)
-    add_ico("WH_ZEP_Ear_LightMark_"+s,(side*.27,.92,1.88),(.025,.035,.12),MAT["ice"],2,"ear_"+s+"_tip")
+    bp="ear_"+s.lower()
+    create_curve_tube("WH_ZEP_Ear_Outer_"+s,[base,mid,tip],[.16,.12,.008],MAT["fur_warm"],[bp+"_base",bp+"_tip"],14)
+    create_leaf("WH_ZEP_Ear_Inner_"+s,(side*.20,1.10,1.54),(side*.31,.95,1.97),.085,MAT["ear_inner"],bp+"_tip",.012)
+    add_ico("WH_ZEP_Ear_LightMark_"+s,(side*.27,.92,1.88),(.025,.035,.12),MAT["ice"],2,bp+"_tip")
 
 def create_face():
     # The front of the creature is +Y. Eye sockets sit on the forward-facing surface.
@@ -521,6 +525,7 @@ def build():
 def validate_and_export(outdir):
     scene=bpy.context.scene
     # Keep source scene fully editable.
+    add_studio()
     blend=outdir/"WILDHAVEN_ZEPHYRA_CHARACTER_V2.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     # Export only character collection meshes and armature.
@@ -564,7 +569,7 @@ def validate_and_export(outdir):
       "status":"created","asset":"Zephyra","version":"2.0-candidate","blender_version":bpy.app.version_string,
       "source_blend":blend.name,"glb":glb.name,"glb_bytes":glb.stat().st_size,
       "nodes":len(nodes),"meshes":len(meshes),"materials":len(mats),"skins":skin_count,
-      "animations":anims,"required_animation_count":len(required),"triangle_count":sum(sum(len(p.get("attributes",{}).get("POSITION",[]) or []) for p in m.get("primitives",[])) for m in meshes),
+      "animations":anims,"required_animation_count":len(required),"triangle_count":sum((doc.get("accessors",[])[p["indices"]]["count"]//3 if "indices" in p else doc.get("accessors",[])[p["attributes"]["POSITION"]]["count"]//3) for m in meshes for p in m.get("primitives",[])), 
       "textures":len(doc.get("textures",[])),"images":len(doc.get("images",[])),
       "body_vertex_count":sum(len(o.data.vertices) for o in COLL.objects if o.type=="MESH"),
       "notes":["Stylized production candidate generated from blended organic forms and custom rig; requires art review and Babylon runtime validation."],
@@ -573,7 +578,6 @@ def validate_and_export(outdir):
     return manifest
 
 def previews(outdir,size):
-    add_studio()
     # Character front is toward +Y. Hero view sees face; gameplay view sees back silhouette.
     render_view("hero_three_quarter",(3.6,4.8,2.35),(0,0,1.02),outdir/"zephyra_hero_three_quarter.png",4.7,size=size)
     render_view("front",(0,5.7,1.45),(0,0,1.05),outdir/"zephyra_front.png",4.5,size=size)
@@ -604,6 +608,8 @@ def main():
     build()
     manifest=validate_and_export(OUT)
     previews(OUT,a.render_size)
+    # Save again after adding studio cameras/lights so the .blend is re-renderable.
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"WILDHAVEN_ZEPHYRA_CHARACTER_V2.blend"))
     manifest["previews"]=[
       "zephyra_hero_three_quarter.png","zephyra_front.png","zephyra_side.png",
       "zephyra_gameplay_back_three_quarter.png","zephyra_silhouette.png"
