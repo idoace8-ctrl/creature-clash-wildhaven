@@ -228,3 +228,283 @@ jobs:
           path: cloud_output/art-v1/
           if-no-files-found: warn
           retention-days: 14
+
+  generate-visual-v2:
+    name: Generate Emerald Meadows Visual V2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Blender renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+
+      - name: Check Blender generator syntax
+        run: python3 -m py_compile scripts/blender/generate_wildhaven_art_v2.py
+
+      - name: Build V2 environment, props and VFX in Blender
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/art-v2
+          PYTHONPATH=/usr/lib/python3/dist-packages \
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_wildhaven_art_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v2" --render-scale 0.72
+
+      - name: Validate V2 manifest and deliverables
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("cloud_output/art-v2")
+          manifest = json.loads((root / "wildhaven_art_v2_manifest.json").read_text(encoding="utf-8"))
+          required = [
+              "emerald_meadows_environment_v2.glb",
+              "wind_vfx_kit_v2.glb",
+              "bond_vfx_kit_v2.glb",
+              "water_vfx_kit_v2.glb",
+              "wildhaven_explorer_v2.glb",
+              "emerald_meadows_overview_v2.png",
+              "emerald_meadows_gameplay_v2.png",
+              "forgotten_observatory_detail_v2.png",
+              "WILDHAVEN_Emerald_Meadows_Visual_V2.blend",
+          ]
+          missing = [name for name in required if not (root / name).is_file() or (root / name).stat().st_size == 0]
+          if missing:
+              raise SystemExit("Missing V2 outputs: " + ", ".join(missing))
+          if manifest.get("status") != "created":
+              raise SystemExit("Art V2 manifest did not pass: " + json.dumps(manifest, ensure_ascii=False))
+          collisions = manifest.get("collision_circles", [])
+          if len(collisions) < 20:
+              raise SystemExit(f"Art V2 collision manifest is incomplete: {len(collisions)}")
+          for index, item in enumerate(collisions):
+              if not all(isinstance(item.get(key), (int, float)) for key in ("x", "z", "radius")) or item["radius"] <= 0:
+                  raise SystemExit(f"Invalid collision entry at {index}: " + json.dumps(item))
+          env = manifest["files"]["emerald_meadows_environment_v2.glb"]
+          if env["meshes"] < 8 or env["materials"] < 8:
+              raise SystemExit("Environment GLB is unexpectedly sparse: " + json.dumps(env))
+          if env.get("textures", 0) < 5:
+              raise SystemExit("Environment GLB is missing its packed surface textures: " + json.dumps(env))
+          if len(manifest.get("textures", {})) < 5:
+              raise SystemExit("Blender texture manifest is incomplete.")
+          hero = manifest["files"]["wildhaven_explorer_v2.glb"]
+          required_actions = {"Explorer_Idle", "Explorer_Walk", "Explorer_Run"}
+          if hero.get("skins", 0) < 1:
+              raise SystemExit("The V2 explorer must contain a deformable skin: " + json.dumps(hero))
+          if not required_actions.issubset(set(hero.get("animations", []))):
+              raise SystemExit("The V2 explorer is missing loop animations: " + json.dumps(hero))
+          print("Art V2 validated:", json.dumps({
+              "blender": manifest["blender_version"],
+              "environment": env,
+              "hero": hero,
+              "previews": manifest["previews"],
+              "counts": manifest["counts"],
+          }, ensure_ascii=False))
+          PY
+
+      - name: Upload Emerald Meadows Visual V2
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-emerald-meadows-visual-v2
+          path: cloud_output/art-v2/
+          if-no-files-found: warn
+          retention-days: 14
+
+  preview-foundation-0-8-v2:
+    name: Preview Visual V2 in Foundation 0.8
+    needs: generate-visual-v2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.16.0"
+
+      - name: Download Foundation 0.8 from the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080 --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .ci
+          test -s .ci/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
+
+      - name: Download Visual V2 Blender outputs
+        uses: actions/download-artifact@v7
+        with:
+          name: wildhaven-emerald-meadows-visual-v2
+          path: .ci/art-v2
+
+      - name: Extract Foundation and install the V2 world assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ci/source
+          unzip -q .ci/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .ci/source
+          PROJECT_DIR="$GITHUB_WORKSPACE/.ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
+          test -s "$PROJECT_DIR/package.json"
+          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/public/assets/characters" "$PROJECT_DIR/src/world"
+          cp .ci/art-v2/emerald_meadows_environment_v2.glb "$PROJECT_DIR/public/assets/world/"
+          cp .ci/art-v2/wildhaven_art_v2_manifest.json "$PROJECT_DIR/public/assets/world/"
+          cp .ci/art-v2/wildhaven_explorer_v2.glb "$PROJECT_DIR/public/assets/characters/"
+          cp .ci/art-v2/wind_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/wind_vfx_kit_v2.glb"
+          cp .ci/art-v2/bond_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/bond_vfx_kit_v2.glb"
+          cp .ci/art-v2/water_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/water_vfx_kit_v2.glb"
+          python3 scripts/ci/apply_visual_v2_overlay.py "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply Babylon.js and Vite TypeScript compatibility fixes
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("src/creatures/AquorisAsset.ts"),
+              Path("src/creatures/PyroclawAsset.ts"),
+              Path("src/creatures/ZephyraCompanion.ts"),
+          ]
+          old = "SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)"
+          new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
+          for path in files:
+              source = path.read_text()
+              if old not in source:
+                  raise SystemExit(f"Expected Babylon loader call not found: {path}")
+              path.write_text(source.replace(old, new))
+          Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
+          PY
+
+      - name: Install Foundation 0.8 dependencies
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run Foundation 0.8 tests and build with Visual V2
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          npm test
+          npm run build
+
+      - name: Install Chromium smoke-test runner
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run V2 browser runtime smoke test
+        working-directory: .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/.ci/visual-v2-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          cat > visual-v2-smoke.mjs <<'JS'
+          import { chromium } from 'playwright';
+
+          const browser = await chromium.launch({
+            headless: true,
+            args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader'],
+          });
+
+          async function verifyViewport(width, height, screenshot) {
+            const page = await browser.newPage({ viewport: { width, height } });
+            const failures = [];
+            const signals = { world: false, hero: false, wind: false, bond: false, water: false };
+            page.on('console', (message) => {
+              if (message.type() === 'error') failures.push(message.text());
+              const line = message.text();
+              if (line.includes('Emerald Meadows V2 loaded:')) signals.world = true;
+              if (line.includes('Rigged Explorer V2 loaded with')) signals.hero = true;
+              if (line.includes('Visual V2 wind effect kit ready')) signals.wind = true;
+              if (line.includes('Visual V2 bond effect kit ready')) signals.bond = true;
+              if (line.includes('Visual V2 water effect kit ready')) signals.water = true;
+            });
+            page.on('pageerror', (error) => failures.push(error.message));
+
+            await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
+            await page.waitForTimeout(18000);
+            await page.screenshot({ path: screenshot, fullPage: true });
+
+            const fatal = await page.locator('#fatal-overlay').evaluate((el) =>
+              el instanceof HTMLElement && !el.classList.contains('hidden')
+            ).catch(() => false);
+            if (fatal) throw new Error('Foundation 0.8 fatal startup overlay was shown.');
+
+            const hud = await page.evaluate(() => {
+              const rect = (selector) => {
+                const el = document.querySelector(selector);
+                if (!(el instanceof HTMLElement)) return null;
+                const r = el.getBoundingClientRect();
+                return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+              };
+              return {
+                viewport: { width: window.innerWidth, height: window.innerHeight },
+                aquoris: rect('.aquoris-actions'),
+                zephyra: rect('.zephyra-actions'),
+                joystick: rect('#joystick-base'),
+                sprint: rect('#sprint-button'),
+                fps: rect('#fps-readout'),
+              };
+            });
+
+            for (const name of ['aquoris', 'zephyra', 'joystick', 'sprint']) {
+              const box = hud[name];
+              if (!box) throw new Error(`Missing HUD element: ${name}`);
+              if (box.x < -1 || box.y < -1 || box.right > width + 1 || box.bottom > height + 1) {
+                throw new Error(`HUD element outside viewport (${width}x${height}): ${name} ${JSON.stringify(box)}`);
+              }
+            }
+            const a = hud.aquoris, z = hud.zephyra;
+            const overlap = !(a.right <= z.x || z.right <= a.x || a.bottom <= z.y || z.bottom <= a.y);
+            if (overlap) throw new Error('Aquoris and Zephyra action rows overlap: ' + JSON.stringify(hud));
+            if (hud.fps && hud.fps.width > 0 && hud.fps.height > 0) {
+              throw new Error('Developer FPS chip is still visible in the player HUD.');
+            }
+
+            await page.close();
+            if (!signals.world) throw new Error('V2 world GLB and collision manifest did not load.');
+            if (!signals.hero) throw new Error('Rigged Explorer V2 with its idle/walk/run clips did not load.');
+            if (!signals.wind || !signals.bond || !signals.water) {
+              throw new Error('One or more V2 effect kits did not load: ' + JSON.stringify(signals));
+            }
+            if (failures.length) throw new Error('Browser console errors: ' + failures.join(' | '));
+            return { signals, hud };
+          }
+
+          try {
+            const desktop = await verifyViewport(1440, 900, 'runtime-v2-desktop.png');
+            const mobile = await verifyViewport(800, 360, 'runtime-v2-mobile.png');
+            console.log('Visual V2 runtime smoke passed:', JSON.stringify({ desktop, mobile }));
+          } finally {
+            await browser.close();
+          }
+          JS
+          node visual-v2-smoke.mjs
+
+      - name: Upload Foundation 0.8 Visual V2 runtime preview
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wildhaven-foundation-0.8-visual-v2-preview
+          path: |
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-desktop.png
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-mobile.png
+            .ci/visual-v2-preview.log
+            .ci/art-v2/
+          if-no-files-found: warn
+          retention-days: 14
