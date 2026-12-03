@@ -998,6 +998,224 @@ def reset():
         bpy.data.collections.remove(c)
 
 
+def create_explorer_character(scene):
+    """Build a smooth, rigged field-explorer with three looping actions."""
+    coll = collection("WILDHAVEN V2 | Rigged Field Explorer")
+    materials = {
+        "coat": mat("Explorer V2 Deep Teal Coat", (0.075,0.22,0.21), 0.84),
+        "coat_light": mat("Explorer V2 Sage Cloth", (0.30,0.43,0.31), 0.90),
+        "leather": mat("Explorer V2 Worn Leather", (0.24,0.12,0.065), 0.90),
+        "leather_light": mat("Explorer V2 Leather Edge", (0.48,0.30,0.15), 0.82),
+        "skin": mat("Explorer V2 Warm Skin", (0.69,0.43,0.29), 0.78),
+        "hair": mat("Explorer V2 Chestnut Hair", (0.12,0.068,0.038), 0.91),
+        "boot": mat("Explorer V2 Boot Leather", (0.075,0.085,0.075), 0.84),
+        "brass": mat("Explorer V2 Brass", (0.72,0.49,0.22), 0.38, 0.32),
+        "eye": mat("Explorer V2 Eye Ivory", (0.94,0.90,0.78), 0.35),
+        "pupil": mat("Explorer V2 Eye Dark", (0.035,0.045,0.04), 0.28),
+    }
+    parts = []
+
+    def finish_part(obj, bone_name):
+        obj.name = "ExplorerV2_" + obj.name
+        # Bake transforms so the joined body mesh shares the armature's origin.
+        apply_transform(obj)
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        parts.append(obj)
+        return obj
+
+    def sphere(name, bone, loc, scale, material, segments=28, rings=18):
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=segments, ring_count=rings, radius=1, location=loc
+        )
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.data.materials.append(material)
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
+        return finish_part(obj, bone)
+
+    def cylinder(name, bone, start, end, bottom_radius, top_radius, material, vertices=16):
+        obj = cylinder_between(name, start, end, bottom_radius, top_radius, material, coll, vertices)
+        return finish_part(obj, bone)
+
+    # Body silhouette: wider shoulders, tapered waist and layered explorer coat.
+    sphere("Coat_Torso", "Spine", (0,1.30,0), (0.43,0.52,0.29), materials["coat"], 32, 24)
+    sphere("Chest_Upper_Panel", "Chest", (0,1.48,0.245), (0.29,0.29,0.075), materials["coat_light"])
+    sphere("Coat_Hem", "Pelvis", (0,0.98,0), (0.47,0.29,0.32), materials["coat"], 28, 18)
+    sphere("Waist_Belt", "Pelvis", (0,1.02,0.015), (0.46,0.075,0.325), materials["leather"], 28, 14)
+    sphere("Belt_Buckle", "Pelvis", (0,1.02,0.337), (0.085,0.085,0.035), materials["brass"], 16, 10)
+    sphere("Neck", "Neck", (0,1.76,0), (0.15,0.18,0.15), materials["skin"], 20, 14)
+
+    # Shoulder caps and articulated arms; each part is rigidly weighted to its bone.
+    for side, label in [(-1,"L"), (1,"R")]:
+        x = side
+        sphere("Shoulder_"+label, "Chest", (0.39*x,1.57,0), (0.20,0.20,0.21), materials["coat_light"])
+        cylinder("UpperArm_"+label, "UpperArm."+label,
+                 (0.42*x,1.55,0), (0.55*x,1.25,0.015), 0.13,0.17,materials["coat"],14)
+        sphere("Elbow_"+label, "Forearm."+label, (0.55*x,1.23,0.015), (0.12,0.12,0.13), materials["leather_light"])
+        cylinder("Forearm_"+label, "Forearm."+label,
+                 (0.55*x,1.24,0.015), (0.57*x,0.99,0.055), 0.095,0.13,materials["coat_light"],14)
+        sphere("Glove_"+label, "Hand."+label, (0.57*x,0.94,0.075), (0.12,0.11,0.13), materials["leather"])
+        sphere("Thigh_"+label, "UpperLeg."+label, (0.22*x,0.78,0), (0.17,0.30,0.18), materials["coat"],24,16)
+        cylinder("Shin_"+label, "LowerLeg."+label,
+                 (0.22*x,0.67,0), (0.22*x,0.24,0.01), 0.095,0.14,materials["coat_light"],14)
+        sphere("Knee_Guard_"+label, "LowerLeg."+label, (0.22*x,0.47,0.12), (0.12,0.12,0.055), materials["leather_light"],16,10)
+        sphere("Boot_"+label, "Foot."+label, (0.22*x,0.13,0.12), (0.17,0.16,0.28), materials["boot"],24,16)
+        sphere("Boot_Sole_"+label, "Foot."+label, (0.22*x,0.055,0.13), (0.18,0.045,0.29), materials["leather"],20,12)
+
+    # Face, ears, nose and layered hair. The head bone supports a gentle idle glance.
+    sphere("Head", "Head", (0,1.99,0.015), (0.28,0.32,0.255), materials["skin"],32,24)
+    sphere("Hair_Cap", "Head", (0,2.17,-0.005), (0.29,0.19,0.27), materials["hair"],28,18)
+    sphere("Hair_Fringe", "Head", (0,2.06,0.235), (0.22,0.09,0.065), materials["hair"],22,14)
+    for side, label in [(-1,"L"), (1,"R")]:
+        sphere("Hair_Side_"+label, "Head", (0.22*side,2.02,0.03), (0.09,0.20,0.17), materials["hair"],18,12)
+        sphere("Ear_"+label, "Head", (0.275*side,1.98,0.00), (0.075,0.11,0.08), materials["skin"],16,10)
+        sphere("Eye_White_"+label, "Head", (0.105*side,2.015,0.249), (0.052,0.044,0.022), materials["eye"],16,10)
+        sphere("Eye_Pupil_"+label, "Head", (0.105*side,2.012,0.267), (0.022,0.030,0.012), materials["pupil"],12,8)
+        sphere("Brow_"+label, "Head", (0.105*side,2.085,0.244), (0.066,0.022,0.02), materials["hair"],14,8)
+    sphere("Nose", "Head", (0,1.965,0.262), (0.036,0.045,0.032), materials["skin"],14,10)
+
+    # Signature scarf, straps and expedition pack break up the rear silhouette.
+    sphere("Scarf_Wrap", "Chest", (0,1.69,0.00), (0.34,0.11,0.30), materials["brass"],24,14)
+    sphere("Scarf_Tail", "Chest", (-0.27,1.42,-0.18), (0.11,0.31,0.09), materials["coat_light"],18,12)
+    sphere("Pack_Body", "Chest", (0,1.39,-0.32), (0.29,0.36,0.16), materials["leather"],24,16)
+    sphere("Pack_Flap", "Chest", (0,1.60,-0.45), (0.24,0.11,0.045), materials["leather_light"],20,12)
+    sphere("Pack_Bedroll", "Chest", (0,1.80,-0.31), (0.28,0.075,0.10), materials["coat_light"],20,12)
+    for side, label in [(-1,"L"),(1,"R")]:
+        sphere("Utility_Pouch_"+label,"Pelvis",(0.36*side,0.99,0.03),(0.11,0.14,0.13),materials["leather_light"],18,12)
+        cylinder("Pack_Strap_"+label,"Chest",
+                 (0.30*side,1.62,0.18),(0.21*side,1.19,0.245),0.035,0.035,materials["leather_light"],8)
+
+    # Create the armature after the body parts; all weights use named deform bones.
+    bpy.ops.object.armature_add(enter_editmode=True, location=(0,0,0))
+    armature = bpy.context.object
+    armature.name = "Wildhaven_Explorer_V2_Rig"
+    armature.data.name = "Wildhaven_Explorer_V2_Skeleton"
+    edit = armature.data.edit_bones
+    root_bone = edit[0]
+    root_bone.name = "Root"
+    root_bone.head = (0,0,0)
+    root_bone.tail = (0,0.55,0)
+
+    specs = {
+        "Pelvis": ((0,0.83,0),(0,1.08,0),"Root"),
+        "Spine": ((0,1.08,0),(0,1.42,0),"Pelvis"),
+        "Chest": ((0,1.42,0),(0,1.69,0),"Spine"),
+        "Neck": ((0,1.68,0),(0,1.84,0),"Chest"),
+        "Head": ((0,1.84,0),(0,2.20,0),"Neck"),
+        "UpperArm.L": ((-0.37,1.57,0),(-0.54,1.27,0),"Chest"),
+        "Forearm.L": ((-0.54,1.27,0),(-0.57,0.99,0),"UpperArm.L"),
+        "Hand.L": ((-0.57,0.99,0),(-0.57,0.86,0),"Forearm.L"),
+        "UpperArm.R": ((0.37,1.57,0),(0.54,1.27,0),"Chest"),
+        "Forearm.R": ((0.54,1.27,0),(0.57,0.99,0),"UpperArm.R"),
+        "Hand.R": ((0.57,0.99,0),(0.57,0.86,0),"Forearm.R"),
+        "UpperLeg.L": ((-0.20,0.94,0),(-0.22,0.50,0),"Pelvis"),
+        "LowerLeg.L": ((-0.22,0.50,0),(-0.22,0.17,0),"UpperLeg.L"),
+        "Foot.L": ((-0.22,0.17,0),(-0.22,0.07,0.20),"LowerLeg.L"),
+        "UpperLeg.R": ((0.20,0.94,0),(0.22,0.50,0),"Pelvis"),
+        "LowerLeg.R": ((0.22,0.50,0),(0.22,0.17,0),"UpperLeg.R"),
+        "Foot.R": ((0.22,0.17,0),(0.22,0.07,0.20),"LowerLeg.R"),
+    }
+    bones = {}
+    for name,(head,tail,parent_name) in specs.items():
+        bone = edit.new(name)
+        bone.head = head
+        bone.tail = tail
+        bone.parent = root_bone if parent_name=="Root" else (bones[parent_name] if parent_name in bones else edit[parent_name])
+        bone.use_connect = False
+        bone.use_deform = True
+        bones[name] = bone
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Join all weighted pieces into one draw-friendly skinned mesh.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    body = bpy.context.object
+    body.name = "Wildhaven_Explorer_V2_Body"
+    body.data.name = "Wildhaven_Explorer_V2_Mesh"
+    modifier = body.modifiers.new("Explorer_Deformation_Rig", "ARMATURE")
+    modifier.object = armature
+    body.parent = armature
+    armature.show_in_front = True
+    armature.data.display_type = "STICK"
+    armature.animation_data_create()
+
+    def make_action(name, frames, pose_for_frame):
+        action = bpy.data.actions.new(name)
+        armature.animation_data.action = action
+        for frame in frames:
+            scene.frame_set(frame)
+            pose = pose_for_frame(frame)
+            for bone_name, rotation in pose.items():
+                pose_bone = armature.pose.bones[bone_name]
+                pose_bone.rotation_mode = "XYZ"
+                pose_bone.rotation_euler = rotation
+                pose_bone.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
+        track = armature.animation_data.nla_tracks.new()
+        track.name = name
+        strip = track.strips.new(name, frames[0], action)
+        strip.action_frame_start = frames[0]
+        strip.action_frame_end = frames[-1]
+        armature.animation_data.action = None
+        action.use_fake_user = True
+        return action
+
+    def idle_pose(frame):
+        t = (frame-1)/23.0 * math.tau
+        return {
+            "Spine": (0.025*math.sin(t),0,0.018*math.sin(t*0.5)),
+            "Chest": (0.012*math.sin(t+0.4),0,0),
+            "Head": (0.012*math.sin(t*0.65),0.045*math.sin(t*0.5),0),
+            "UpperArm.L": (0,0,-0.025),
+            "UpperArm.R": (0,0,0.025),
+        }
+
+    def walk_pose(frame):
+        t = (frame-1)/23.0 * math.tau
+        swing = math.sin(t)*0.46
+        return {
+            "UpperLeg.L": (swing,0,0),
+            "UpperLeg.R": (-swing,0,0),
+            "LowerLeg.L": (max(0,-swing)*0.50,0,0),
+            "LowerLeg.R": (max(0,swing)*0.50,0,0),
+            "UpperArm.L": (-swing*0.55,0,0),
+            "UpperArm.R": (swing*0.55,0,0),
+            "Forearm.L": (-0.08,0,0),
+            "Forearm.R": (-0.08,0,0),
+            "Spine": (0.025*math.cos(t*2),0,0),
+        }
+
+    def run_pose(frame):
+        t = (frame-1)/23.0 * math.tau
+        swing = math.sin(t)*0.78
+        return {
+            "UpperLeg.L": (swing,0,0),
+            "UpperLeg.R": (-swing,0,0),
+            "LowerLeg.L": (max(0,-swing)*0.85,0,0),
+            "LowerLeg.R": (max(0,swing)*0.85,0,0),
+            "UpperArm.L": (-swing*0.78,0,0),
+            "UpperArm.R": (swing*0.78,0,0),
+            "Forearm.L": (-0.18,0,0),
+            "Forearm.R": (-0.18,0,0),
+            "Spine": (0.07+0.025*math.cos(t*2),0,0),
+        }
+
+    make_action("Explorer_Idle", (1,13,25), idle_pose)
+    make_action("Explorer_Walk", (1,13,25), walk_pose)
+    make_action("Explorer_Run", (1,13,25), run_pose)
+    scene.frame_set(1)
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    armature.select_set(True)
+    bpy.context.view_layer.objects.active = armature
+    return body, armature, coll
+
+
 def main():
     args=args_from_cli()
     out=Path(args.output_dir).resolve()
@@ -1229,6 +1447,7 @@ def main():
             obj.hide_render = True
 
     scene=bpy.context.scene
+    explorer_body, explorer_armature, explorer_coll = create_explorer_character(scene)
     scene_lighting(scene,lights)
     overview=make_camera(lights,"EMV2_Overview_Camera",(100,78,-95),(7,1.5,-4),42)
     gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(-7,4.3,-28),(-3,1.35,-10),48)
@@ -1267,9 +1486,21 @@ def main():
     export_glb(out/"wind_vfx_kit_v2.glb",wind_objs)
     export_glb(out/"bond_vfx_kit_v2.glb",bond_objs)
     export_glb(out/"water_vfx_kit_v2.glb",water_objs)
+    bpy.ops.object.select_all(action="DESELECT")
+    explorer_body.select_set(True)
+    explorer_armature.select_set(True)
+    bpy.context.view_layer.objects.active = explorer_armature
+    bpy.ops.export_scene.gltf(
+        filepath=str(out/"wildhaven_explorer_v2.glb"),
+        export_format="GLB", use_selection=True,
+        export_apply=True, export_animations=True, export_nla_strips=True,
+        export_skins=True, export_yup=False, export_materials="EXPORT",
+        export_cameras=False, export_lights=False,
+    )
+    bpy.ops.object.select_all(action="DESELECT")
 
     files={}
-    for name in ["emerald_meadows_environment_v2.glb","wind_vfx_kit_v2.glb","bond_vfx_kit_v2.glb","water_vfx_kit_v2.glb"]:
+    for name in ["emerald_meadows_environment_v2.glb","wind_vfx_kit_v2.glb","bond_vfx_kit_v2.glb","water_vfx_kit_v2.glb","wildhaven_explorer_v2.glb"]:
         files[name]=glb_summary(out/name)
     render_names=["emerald_meadows_overview_v2.png","emerald_meadows_gameplay_v2.png","forgotten_observatory_detail_v2.png"]
     for name in render_names:
@@ -1283,6 +1514,11 @@ def main():
         "seed":SEED,
         "blender_version":bpy.app.version_string,
         "world_dimensions_m":[96,96],
+        "hero_character":{
+            "file":"wildhaven_explorer_v2.glb",
+            "animation_targets":["Explorer_Idle","Explorer_Walk","Explorer_Run"],
+            "purpose":"Rigged stylized field explorer for Visual V2 preview",
+        },
         "design_reference":"docs/ART_DIRECTION_V1.md",
         "collision_circles":collision_circles,
         "height_map":{
