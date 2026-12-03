@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "art_pipeline/v2_characters/**"
+      - "scripts/tests/validate_character_glb_v2.py"
       - "docs/VISUAL_MASTER_V2_*.md"
       - ".github/workflows/wildhaven-visual-master-v2.yml"
   workflow_dispatch:
@@ -29,7 +30,7 @@ jobs:
 
       - name: Static Python compilation
         run: |
-          python3 -m py_compile art_pipeline/v2_characters/build_characters_v2.py
+          python3 -m py_compile art_pipeline/v2_characters/build_characters_v2.py scripts/tests/validate_character_glb_v2.py
 
       - name: Generate editable Blender scene, rigged GLBs and previews
         env:
@@ -42,42 +43,21 @@ jobs:
             --python art_pipeline/v2_characters/build_characters_v2.py -- \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/visual-master-v2"
 
-      - name: Validate manifest and GLB skin / animation contracts
+      - name: Strict GLB skin weights, animation and geometry QA
+        run: |
+          set -euo pipefail
+          python3 scripts/tests/validate_character_glb_v2.py --directory cloud_output/visual-master-v2
+
+      - name: Validate manifest and required review outputs
         run: |
           set -euo pipefail
           cd cloud_output/visual-master-v2
           python3 - <<'PY'
-          import json, struct
+          import json
           from pathlib import Path
-          p=Path("wildhaven_visual_master_v2_manifest.json")
-          m=json.loads(p.read_text(encoding="utf-8"))
+          m=json.loads(Path("wildhaven_visual_master_v2_manifest.json").read_text(encoding="utf-8"))
           assert m["status"] == "created", m.get("errors")
-          assert m["characters"]["WH_Trainer_V2"]["skins"] >= 1
-          assert m["characters"]["WH_Zephyra_V2"]["skins"] >= 1
-          assert m["characters"]["WH_Trainer_V2"]["skinned_primitives"] >= 5
-          assert m["characters"]["WH_Zephyra_V2"]["skinned_primitives"] >= 5
-          for key, expected in m["expected_animations"].items():
-              glb = "WH_Trainer_V2.glb" if key == "trainer" else "WH_Zephyra_V2.glb"
-              data=Path(glb).read_bytes()
-              assert data[:4] == b"glTF"
-              jlen,jtype=struct.unpack_from("<II",data,12)
-              assert jtype == 0x4E4F534A
-              doc=json.loads(data[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
-              names={a.get("name","") for a in doc.get("animations",[])}
-              missing=set(expected)-names
-              unexpected=names-set(expected)
-              assert not missing, f"{glb}: missing animation clips: {sorted(missing)}"
-              assert not unexpected, f"{glb}: contains foreign animation clips: {sorted(unexpected)}"
-              skins=doc.get("skins",[])
-              assert skins, f"{glb}: missing glTF skins"
-              skinned=[pr for mesh in doc.get("meshes",[]) for pr in mesh.get("primitives",[]) if "JOINTS_0" in pr.get("attributes",{}) and "WEIGHTS_0" in pr.get("attributes",{})]
-              assert len(skinned)>=5, f"{glb}: JOINTS_0 / WEIGHTS_0 attributes missing"
-              painted=[pr for mesh in doc.get("meshes",[]) for pr in mesh.get("primitives",[]) if "COLOR_0" in pr.get("attributes",{})]
-              if glb == "WH_Trainer_V2.glb":
-                  assert painted, f"{glb}: expected authored COLOR_0 cloth vertex paint"
-              if glb == "WH_Zephyra_V2.glb":
-                  assert painted, f"{glb}: expected authored COLOR_0 fur vertex paint"
-              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"skinned primitives",len(skinned),"painted primitives",len(painted),"animations",sorted(names))
+          assert not m.get("errors"), m.get("errors")
           required=[
             "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
             "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
@@ -86,7 +66,7 @@ jobs:
           ]
           for name in required:
               f=Path(name); assert f.is_file() and f.stat().st_size>0, f"missing {name}"
-          print("Visual Master V2 output contract passed.")
+          print("Visual Master V2 review package outputs passed.")
           PY
 
       - name: Create review bundle and checksums
