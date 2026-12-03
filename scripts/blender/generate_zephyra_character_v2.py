@@ -89,14 +89,72 @@ def add_mesh(name, verts, faces, mat, coll=None):
     for p in me.polygons:p.use_smooth=True
     return o
 
+
+
+def make_painted_texture(mat_key, base, amp=0.035, seed=1):
+    """Small packed hand-painted-style mottling texture for the mobile character atlases."""
+    size=256
+    rng=random.Random(seed)
+    pixels=[]
+    # Directional soft streaks + fine mottling; deliberately subtle, not noisy camouflage.
+    for y in range(size):
+      v=y/(size-1)
+      for x in range(size):
+        u=x/(size-1)
+        broad=0.55*math.sin(u*math.tau*5.0+0.7*math.sin(v*math.tau*2.0))
+        fine=0.25*math.sin(u*math.tau*17.0+v*math.tau*4.0)
+        grain=(rng.random()-0.5)*0.22
+        n=(broad+fine+grain)*amp
+        # A faint warm/cool hand-brushed variation across the UV field.
+        brush=amp*0.25*math.sin(v*math.tau*3.0)
+        pixels.extend((
+          max(0,min(1,base[0]+n+brush)),
+          max(0,min(1,base[1]+n*0.72)),
+          max(0,min(1,base[2]+n*0.55-brush*0.35)),
+          1.0
+        ))
+    img=bpy.data.images.new("WH_ZEP_TEX_"+mat_key.upper(),width=size,height=size,alpha=False)
+    img.colorspace_settings.name="sRGB"
+    img.pixels.foreach_set(pixels)
+    img.pack()
+    mat=MAT[mat_key]
+    nodes=mat.node_tree.nodes; bs=nodes.get("Principled BSDF")
+    tex=nodes.new("ShaderNodeTexImage"); tex.name="WH_Painted_"+mat_key; tex.label="Subtle hand-painted base colour"; tex.image=img
+    tex.interpolation="Linear"
+    mat.node_tree.links.new(tex.outputs["Color"],bs.inputs["Base Color"])
+    return img
+
+
+def apply_uv_and_textures():
+    # Packed base-colour maps add controlled material variation without external files.
+    texture_specs={
+      "fur_sand":((.62,.43,.24),.045,11),
+      "fur_cream":((.86,.74,.55),.028,12),
+      "fur_warm":((.38,.19,.095),.035,13),
+      "teal":((.025,.34,.34),.035,14),
+      "cyan":((.16,.68,.67),.025,15),
+      "ice":((.35,.82,.82),.02,16),
+    }
+    for key,(base,amp,seed) in texture_specs.items():
+      make_painted_texture(key,base,amp,seed)
+    # Every mesh receives a real UV map before GLB export.
+    for obj in [o for o in COLL.objects if o.type=="MESH"]:
+      if obj.data.uv_layers and len(obj.data.uv_layers)>0: continue
+      bpy.ops.object.select_all(action="DESELECT")
+      obj.select_set(True); bpy.context.view_layer.objects.active=obj
+      bpy.ops.object.mode_set(mode="EDIT")
+      bpy.ops.mesh.select_all(action="SELECT")
+      bpy.ops.uv.smart_project(island_margin=0.018,angle_limit=1.15192)
+      bpy.ops.object.mode_set(mode="OBJECT")
+
 def add_metabody():
     mb=bpy.data.metaballs.new("WH_ZEP_OrganicBody_Meta"); mb.resolution=.075; mb.render_resolution=.055; mb.threshold=.62
     ob=bpy.data.objects.new("WH_ZEP_OrganicBody_Source",mb); COLL.objects.link(ob)
     # Fused main torso, chest, rump, neck, head, muzzle, shoulders, limbs and paws.
     parts=[
-      ((0,-.10,.84),(.61,.98,.44)),
-      ((0,-.65,.82),(.59,.62,.43)),
-      ((0,.47,.88),(.57,.58,.48)),
+      ((0,-.10,.84),(.66,.98,.48)),
+      ((0,-.65,.82),(.64,.62,.46)),
+      ((0,.47,.88),(.60,.58,.49)),
       ((0,.72,1.04),(.39,.43,.43)),
       ((0,.98,1.22),(.39,.43,.37)),
       ((0,1.27,1.08),(.27,.30,.21)),
@@ -229,20 +287,21 @@ def create_curve_tube(name, points, radii, mat, bones, radial=12):
 def make_tail(name, side, zoff, length, mats):
     x=side*.26
     pts=[
-      (x,-1.00,.94+zoff),
-      (x*1.12,-1.28,1.06+zoff),
-      (x*1.22,-1.60,1.25+zoff),
-      (x*1.34,-1.90,1.48+zoff),
-      (x*1.48,-2.18,1.72+zoff),
-      (x*1.62,-2.38,1.89+zoff),
+      (x,-1.00,.92+zoff),
+      (x*1.28,-1.28,.97+zoff),
+      (x*1.55,-1.60,1.04+zoff),
+      (x*1.85,-1.91,1.13+zoff),
+      (x*2.15,-2.18,1.23+zoff),
+      (x*2.40,-2.42,1.34+zoff),
     ]
     pts=[(px,-1.0+(py+1.0)*length,pz) for px,py,pz in pts]
-    radii=[.20,.22,.20,.155,.105,.025]
+    radii=[.17,.19,.17,.13,.085,.018]
     prefix="tail_"+name
     o=create_curve_tube("WH_ZEP_Tail_"+name,pts,radii,MAT["fur_warm"],[prefix+"_01",prefix+"_02",prefix+"_03"],14)
     # A tapered teal plume laid over the last tail segment, visually distinct from fur root.
-    tipPts=[pts[2],pts[3],pts[4],(pts[5][0],pts[5][1]-.12,pts[5][2]+.04)]
-    tip=create_curve_tube("WH_ZEP_Tail_WindPlume_"+name,tipPts,[.14,.16,.11,.008],MAT["teal"],[prefix+"_02",prefix+"_03"],12)
+    tipPts=[pts[2],pts[3],pts[4],(pts[5][0],pts[5][1]-.08,pts[5][2]+.025)]
+    tip=create_curve_tube("WH_ZEP_Tail_WindPlume_"+name,tipPts,[.11,.13,.085,.006],MAT["teal"],[prefix+"_02",prefix+"_03"],12)
+    create_leaf("WH_ZEP_Tail_Feather_"+name,pts[3],(pts[5][0],pts[5][1]-.10,pts[5][2]+.10),.12,MAT["cyan"],[prefix+"_02",prefix+"_03"],.012)
     # Short bright edge feather at the tip.
     add_ico("WH_ZEP_Tail_Glint_"+name,tipPts[-1],(.045,.07,.055),MAT["ice"],2,prefix+"_03")
     return [o,tip]
@@ -269,19 +328,19 @@ def create_leaf(name, base, tip, width, mat, bone, thickness=.035):
     return o
 
 def create_glider(side, s):
-    root=(side*.40,.22,1.10)
-    mid=(side*.82,-.05,1.18)
-    tip=(side*1.22,-.58,1.28)
+    root=(side*.38,.20,1.08)
+    mid=(side*.62,-.02,1.13)
+    tip=(side*.94,-.38,1.20)
     sweep=[root,mid,tip]
     # One leaf-like main membrane + a second narrow trailing vane.
     bp="glider_"+s.lower()
-    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.40,MAT["cyan"],[bp+"_root",bp+"_mid",bp+"_tip"],.04)
-    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.045,.025,.008],MAT["gold"],[bp+"_root",bp+"_mid",bp+"_tip"],10)
-    # Root feather clusters add layered silhouette without turning the fin into a bird wing.
-    for i in range(3):
-      b=(side*(.46+i*.12),.16-i*.11,1.11+i*.025)
-      t=(side*(.72+i*.15),-.10-i*.12,1.29+i*.035)
-      create_leaf("WH_ZEP_Glider_Feather_"+s+str(i),b,t,.11,MAT["teal"],"glider_"+s+"_mid",.025)
+    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.22,MAT["cyan"],[bp+"_root",bp+"_mid",bp+"_tip"],.025)
+    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.028,.018,.006],MAT["gold"],[bp+"_root",bp+"_mid",bp+"_tip"],8)
+    # Two fine trailing vanes create an aerodynamic feather-fan silhouette.
+    for i in range(2):
+      b=(side*(.43+i*.10),.13-i*.09,1.10+i*.025)
+      t=(side*(.68+i*.12),-.12-i*.10,1.17+i*.03)
+      create_leaf("WH_ZEP_Glider_Feather_"+s+str(i),b,t,.065,MAT["teal"],bp+"_mid",.018)
 
 def create_ears(side,s):
     base=(side*.18,1.00,1.43); mid=(side*.22,.98,1.74); tip=(side*.34,.88,2.08)
@@ -293,19 +352,19 @@ def create_ears(side,s):
 def create_face():
     # The front of the creature is +Y. Eye sockets sit on the forward-facing surface.
     for side,s in [(-1,"L"),(1,"R")]:
-      add_uv("WH_ZEP_EyeSocket_"+s,(side*.255,1.315,1.285),(.145,.075,.13),MAT["mask"],32,20,COLL,"head")
-      add_uv("WH_ZEP_Eyeball_"+s,(side*.255,1.375,1.285),(.094,.055,.092),MAT["eye"],32,20,COLL,"head")
-      add_uv("WH_ZEP_Pupil_"+s,(side*.255,1.418,1.283),(.044,.025,.064),MAT["pupil"],24,16,COLL,"head")
-      add_uv("WH_ZEP_Catchlight_"+s,(side*.228,1.441,1.32),(.022,.012,.024),MAT["glint"],16,10,COLL,"head")
-      # Upper brow/eyelid gives the eye a facial expression instead of a bare sphere.
-      create_curve_tube("WH_ZEP_Brow_"+s,[(side*.39,1.34,1.39),(side*.29,1.38,1.42),(side*.18,1.35,1.40)],[.045,.055,.026],MAT["fur_warm"],["head"],10)
+      add_uv("WH_ZEP_EyeSocket_"+s,(side*.225,1.305,1.275),(.132,.060,.112),MAT["mask"],32,20,COLL,"head")
+      add_uv("WH_ZEP_Eyeball_"+s,(side*.225,1.350,1.275),(.080,.043,.078),MAT["eye"],32,20,COLL,"head")
+      add_uv("WH_ZEP_Pupil_"+s,(side*.225,1.384,1.274),(.035,.018,.050),MAT["pupil"],24,16,COLL,"head")
+      add_uv("WH_ZEP_Catchlight_"+s,(side*.205,1.399,1.304),(.016,.009,.018),MAT["glint"],16,10,COLL,"head")
+      # Brows sit close to the skull so the eye reads as part of the face.
+      create_curve_tube("WH_ZEP_Brow_"+s,[(side*.34,1.315,1.365),(side*.23,1.35,1.38),(side*.13,1.325,1.36)],[.032,.038,.020],MAT["fur_warm"],["head"],10)
       # Cheek ruff layers follow the head.
-      for i in range(3):
-        create_leaf("WH_ZEP_CheekRuff_"+s+str(i),(side*(.34+i*.035),1.17-i*.05,1.14-i*.07),
-                    (side*(.50+i*.035),1.09-i*.07,1.08-i*.10),.10-i*.012,MAT["fur_cream"] if i==0 else MAT["fur_warm"],"head",.025)
-    add_uv("WH_ZEP_Nose",(0,1.56,1.13),(.115,.075,.08),MAT["nose"],24,16,COLL,"head")
+      for i in range(2):
+        create_leaf("WH_ZEP_CheekRuff_"+s+str(i),(side*(.31+i*.045),1.16-i*.045,1.16-i*.055),
+                    (side*(.43+i*.05),1.10-i*.055,1.10-i*.06),.075-i*.012,MAT["fur_cream"] if i==0 else MAT["fur_warm"],"head",.018)
+    add_uv("WH_ZEP_Nose",(0,1.515,1.11),(.090,.060,.065),MAT["nose"],24,16,COLL,"head")
     create_curve_tube("WH_ZEP_Mouth_Line",[(0,1.49,1.035),(-.09,1.48,1.00),(0,1.49,.985),(.09,1.48,1.00)],[.014,.012,.012,.014],MAT["mouth"],["jaw"],8)
-    add_uv("WH_ZEP_Forehead_Crystal",(0,1.34,1.55),(.105,.12,.17),MAT["ice"],20,12,COLL,"head")
+    add_ico("WH_ZEP_Forehead_Crystal",(0,1.315,1.515),(.075,.085,.115),MAT["ice"],2,"head")
     # Four tiny crystal facets frame the central stone.
     for side in (-1,1):
       add_ico("WH_ZEP_Crystal_Facet",(side*.11,1.27,1.52),(.035,.065,.08),MAT["gold"],1,"head")
@@ -454,16 +513,16 @@ def add_studio():
     # Neutral dark-teal studio, soft floor and broad softboxes.
     world=bpy.data.worlds.new("WH_ZEP_Studio_World") if not bpy.data.worlds else bpy.data.worlds[0]
     bpy.context.scene.world=world; world.use_nodes=True
-    bg=world.node_tree.nodes.get("Background"); bg.inputs["Color"].default_value=(.045,.065,.085,1); bg.inputs["Strength"].default_value=.42
+    bg=world.node_tree.nodes.get("Background"); bg.inputs["Color"].default_value=(.045,.065,.085,1); bg.inputs["Strength"].default_value=.28
     floorMat=material("WH_Studio_Floor",(.075,.105,.12),.9)
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,-.02))
     floor=bpy.context.object; floor.name="WH_Studio_Floor"; floor.data.materials.append(floorMat)
     # Lights.
     for name,loc,power,size,color in [
-      ("Key", (4,1,5),1250,4.0,(1.0,.78,.57)),
-      ("Fill",(-4,2,3),950,3.5,(.44,.75,1.0)),
-      ("Rim",(0,-4,4),1500,3.0,(.32,.9,.9)),
-      ("Front",(0,5,2.5),450,2.5,(1.0,.9,.78)),
+      ("Key", (4,1,5),620,4.0,(1.0,.78,.57)),
+      ("Fill",(-4,2,3),340,3.5,(.44,.75,1.0)),
+      ("Rim",(0,-4,4),680,3.0,(.32,.9,.9)),
+      ("Front",(0,5,2.5),230,2.5,(1.0,.9,.78)),
     ]:
       ld=bpy.data.lights.new("WH_Studio_"+name,"AREA"); lo=bpy.data.objects.new("WH_Studio_"+name,ld); bpy.context.scene.collection.objects.link(lo)
       lo.location=loc; ld.energy=power; ld.shape="DISK"; ld.size=size; ld.color=color; aim(lo,(0,0,1))
@@ -471,7 +530,8 @@ def add_studio():
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
     scene.render.resolution_x=1024; scene.render.resolution_y=1024; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"; scene.render.film_transparent=False
-    scene.view_settings.view_transform="Standard"
+    scene.view_settings.view_transform="AgX" if "AgX" in [x.name for x in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Standard"
+    scene.view_settings.exposure=-0.55
     scene.view_settings.look="AgX - Medium High Contrast" if "AgX - Medium High Contrast" in [x.name for x in scene.view_settings.bl_rna.properties["look"].enum_items] else "Medium High Contrast"
     # Active camera is assigned by render_view after the studio is prepared.
 
@@ -516,6 +576,7 @@ def build():
     create_ears(-1,"L"); create_ears(1,"R")
     create_glider(-1,"L"); create_glider(1,"R")
     create_animations()
+    apply_uv_and_textures()
     # Ensure all character mesh geometry is linked under one named art collection.
     for ob in list(bpy.context.scene.objects):
       if ob.type in {"MESH","ARMATURE"} and ob.name.startswith("WH_ZEP_") or ob.name=="Zephyra_Rig":
