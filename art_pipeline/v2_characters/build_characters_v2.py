@@ -159,7 +159,7 @@ def tube_path(name, points, radii, bone_names, material, coll, arm, accent=None)
         ob.data.materials.append(accent)
         for poly in ob.data.polygons:
             band=poly.index//sides
-            if band >= max(0,len(pts)-3): poly.material_index=1
+            if band >= max(0,len(pts)-2): poly.material_index=1
     for bn,inds in weights.items():
         vg=ob.vertex_groups.new(name=bn); vg.add(inds,1.0,"REPLACE")
     mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm; ob.parent=arm
@@ -481,7 +481,7 @@ def build_zephyra():
         ellipsoid("Zephyra_Pupil_"+label,(side*.205,-1.287,1.345),(.020,.009,.039),M["black"],coll,arm,"head",seg=18,rings=12)
         ellipsoid("Zephyra_Glint_"+label,(side*.219,-1.297,1.368),(.012,.006,.013),M["white"],coll,arm,"head",seg=12,rings=8)
         # cheek ruff
-        ellipsoid("Zephyra_Cheek_"+label,(side*.30,-.98,1.18),(.15,.19,.16),M["fur"],coll,arm,"head")
+        ellipsoid("Zephyra_Cheek_"+label,(side*.30,-.98,1.18),(.11,.135,.12),M["fur"],coll,arm,"head")
         leaf_mesh("Zephyra_Ear_"+label,(side*.16,-.88,1.48),(side*.27,-.96,1.91),.13,M["fur_warm"],coll,arm,"ear."+label)
         leaf_mesh("Zephyra_Ear_Inner_"+label,(side*.17,-1.005,1.52),(side*.25,-1.045,1.82),.055,M["teal_fur"],coll,arm,"ear."+label)
         # Each leg is fused from overlapping anatomical volumes into one continuous weighted limb.
@@ -636,8 +636,9 @@ def parse_glb(path):
     if jtype!=0x4E4F534A: raise RuntimeError("GLB JSON chunk missing")
     d=json.loads(b[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
     skinned=sum(1 for m in d.get("meshes",[]) for p in m.get("primitives",[]) if "JOINTS_0" in p.get("attributes",{}) and "WEIGHTS_0" in p.get("attributes",{}))
+    vertex_colored=sum(1 for m in d.get("meshes",[]) for p in m.get("primitives",[]) if "COLOR_0" in p.get("attributes",{}))
     joints=max([len(x.get("joints",[])) for x in d.get("skins",[])] or [0])
-    return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"skin_joints":joints,"skinned_primitives":skinned,"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
+    return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"skin_joints":joints,"skinned_primitives":skinned,"vertex_color_primitives":vertex_colored,"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
 
 def export_character(arm, coll, name, expected):
     # Blender's glTF exporter can collect NLA strips from every armature in a scene,
@@ -707,6 +708,7 @@ def export_character(arm, coll, name, expected):
     unexpected=[x for x in info["animations"] if x not in expected]
     if info["skins"]<1: REPORT["errors"].append(name+": no glTF skin exported")
     if info.get("skinned_primitives",0)<5: REPORT["errors"].append(name+": missing JOINTS_0 / WEIGHTS_0 attributes")
+    if info.get("vertex_color_primitives",0)<1: REPORT["warnings"].append(name+": no COLOR_0 vertex paint data exported")
     if missing: REPORT["errors"].append(name+": missing animation clips "+", ".join(missing))
     if unexpected: REPORT["errors"].append(name+": unexpected foreign animation clips "+", ".join(unexpected))
     if info["meshes"]<5: REPORT["warnings"].append(name+": unexpectedly low mesh count")
