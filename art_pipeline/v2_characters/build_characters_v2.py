@@ -598,7 +598,7 @@ def export_character(arm, coll, name, expected):
                 track=ad.nla_tracks.new(); track.name=track_spec["name"]
                 for ss in track_spec["strips"]:
                     if not ss["action"]: continue
-                    strip=track.strips.new(ss["name"],ss["frame_start"],ss["action"])
+                    strip=track.strips.new(ss["name"],int(round(ss["frame_start"])),ss["action"])
                     strip.action_frame_start=ss["action_frame_start"]
                     strip.action_frame_end=ss["action_frame_end"]
                     strip.scale=ss["scale"]
