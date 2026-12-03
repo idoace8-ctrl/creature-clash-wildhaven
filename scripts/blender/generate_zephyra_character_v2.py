@@ -126,7 +126,13 @@ def make_animation(rig,name,frames,rotations):
     scene.frame_set(1)
 
 def setup_scene(scene,coll):
-    scene.render.engine="BLENDER_EEVEE_NEXT"
+    # Blender 4.0 (Ubuntu 24.04 package) uses BLENDER_EEVEE;
+    # newer Blender builds expose BLENDER_EEVEE_NEXT. Select an installed engine.
+    engine_items = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
+    scene.render.engine = (
+        "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    )
     scene.render.resolution_x=1280; scene.render.resolution_y=1280; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.film_transparent=False
