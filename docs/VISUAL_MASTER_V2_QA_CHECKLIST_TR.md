@@ -81,3 +81,18 @@ Bu liste V2 Character Art Bible ile birlikte kullanılır. Boş kutular yapılm�
 - Offline TypeScript stub testi, gerçek Vite build'in yerine geçmez.
 - Android testi yapılmadan mobil FPS garantisi verilmez.
 - Review asset veya eski GLB, yeni final asset diye etiketlenmez.
+
+## 8. Zephyra V2 üretim adımı — yeni kanıt kapısı
+- [ ] `generate_zephyra_character_v2.py` Blender 4.x üzerinde hatasız çalıştı.
+- [ ] Düzenlenebilir `.blend` kaynağı üretildi.
+- [ ] Self-contained `.glb` üretildi ve dosya boyutu doğrulandı.
+- [ ] Zephyra_Rig içinde Root, Spine, Neck, Head, dört bacak/pati, üç kuyruk ve iki yüzgeç kemikleri var.
+- [ ] Kuyruklar üç ayrı kökten okunuyor; kuyruk kemikleri animasyonda hareket ediyor.
+- [ ] Idle, Walk, Sprint, Glide ve Bond ayrı GLB animasyon klipleri olarak doğrulandı.
+- [ ] Ön, üç çeyrek, yan ve arka render'lar üretildi.
+- [ ] Manifest fidelity tier'ı dürüst biçimde "articulated_stylized_blockout_not_final_sculpt" olarak raporluyor.
+- [ ] GLB Babylon.js SceneLoader ile yüklendi; tüm AnimationGroup adları kontrol edildi.
+- [ ] Gerçek oyun kamerasında Zephyra'nın oyuncu ve çevreyle ölçek/kontrast kontrolü yapıldı.
+- [ ] Android cihaz testi ve 10 dakikalık companion hareket testi kaydedildi.
+
+**Not:** Betik, üretim adayı oluşturur. Bu listedeki Blender/GLB/preview maddeleri GitHub Actions artifact'i gerçekten üretmeden işaretlenemez. Babylon ve Android maddeleri ayrı runtime kanıtı gerektirir.
