@@ -1,0 +1,69 @@
+name: Wildhaven Visual Art V2
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/blender/generate_wildhaven_art_v2.py"
+      - "docs/ART_DIRECTION_V2_TR.md"
+      - ".github/workflows/wildhaven-visual-art-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-art-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender and headless render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+
+      - name: Generate Visual Art V2
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/art-v2
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_wildhaven_art_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/art-v2" --render-scale 0.85
+
+      - name: Validate V2 deliverables
+        run: |
+          set -euo pipefail
+          cd cloud_output/art-v2
+          for file in \
+            WILDHAVEN_Emerald_Meadows_Zephyra_Art_V2.blend \
+            emerald_meadows_environment_v2.glb \
+            zephyra_art_v2.glb \
+            wind_glide_vfx_v2.glb \
+            bond_vfx_v2.glb \
+            emerald_meadows_overview_v2.png \
+            zephyra_art_v2_preview.png \
+            wildhaven_art_v2_manifest.json; do
+            test -s "$file" || { echo "Missing output: $file"; exit 1; }
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path("wildhaven_art_v2_manifest.json").read_text())
+          assert m.get("status") == "created", m
+          assert m.get("art_pass") == "v2.0", m
+          assert len(m.get("deliverables",{})) >= 4, m
+          print("Art V2 manifest accepted:", json.dumps({k:m.get(k) for k in ("art_pass","blender_version","status")}))
+          PY
+
+      - name: Upload review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-visual-art-v2
+          path: cloud_output/art-v2/
+          if-no-files-found: error
+          retention-days: 14
