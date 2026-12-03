@@ -157,7 +157,8 @@ def add_metabody():
       ((0,.47,.88),(.60,.58,.49)),
       ((0,.72,1.04),(.39,.43,.43)),
       ((0,.98,1.22),(.39,.43,.37)),
-      ((0,1.27,1.08),(.27,.30,.21)),
+      ((0,1.30,1.11),(.31,.36,.235)),
+      ((0,1.12,1.08),(.30,.30,.22)),, 
       ((0,1.13,.98),(.22,.24,.15)),
     ]
     for side in (-1,1):
@@ -334,13 +335,13 @@ def create_glider(side, s):
     sweep=[root,mid,tip]
     # One leaf-like main membrane + a second narrow trailing vane.
     bp="glider_"+s.lower()
-    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.22,MAT["cyan"],[bp+"_root",bp+"_mid",bp+"_tip"],.025)
-    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.028,.018,.006],MAT["gold"],[bp+"_root",bp+"_mid",bp+"_tip"],8)
+    create_leaf("WH_ZEP_Glider_Membrane_"+s,root,tip,.15,MAT["cyan"],[bp+"_root",bp+"_mid",bp+"_tip"],.020)
+    create_curve_tube("WH_ZEP_Glider_Rim_"+s,[root,mid,tip],[.020,.014,.004],MAT["gold"],[bp+"_root",bp+"_mid",bp+"_tip"],8)
     # Two fine trailing vanes create an aerodynamic feather-fan silhouette.
     for i in range(2):
-      b=(side*(.43+i*.10),.13-i*.09,1.10+i*.025)
-      t=(side*(.68+i*.12),-.12-i*.10,1.17+i*.03)
-      create_leaf("WH_ZEP_Glider_Feather_"+s+str(i),b,t,.065,MAT["teal"],bp+"_mid",.018)
+      b=(side*(.43+i*.08),.13-i*.07,1.10+i*.02)
+      t=(side*(.64+i*.09),-.10-i*.08,1.15+i*.02)
+      create_leaf("WH_ZEP_Glider_Feather_"+s+str(i),b,t,.045,MAT["teal"],bp+"_mid",.012)
 
 def create_ears(side,s):
     bp="ear_"+s.lower()
@@ -355,18 +356,18 @@ def create_ears(side,s):
 def create_face():
     # The front of the creature is +Y. Eye sockets sit on the forward-facing surface.
     for side,s in [(-1,"L"),(1,"R")]:
-      add_uv("WH_ZEP_EyeSocket_"+s,(side*.225,1.305,1.275),(.132,.060,.112),MAT["mask"],32,20,COLL,"head")
-      add_uv("WH_ZEP_Eyeball_"+s,(side*.225,1.350,1.275),(.080,.043,.078),MAT["eye"],32,20,COLL,"head")
-      add_uv("WH_ZEP_Pupil_"+s,(side*.225,1.384,1.274),(.035,.018,.050),MAT["pupil"],24,16,COLL,"head")
-      add_uv("WH_ZEP_Catchlight_"+s,(side*.205,1.399,1.304),(.016,.009,.018),MAT["glint"],16,10,COLL,"head")
-      # Brows sit close to the skull so the eye reads as part of the face.
-      create_curve_tube("WH_ZEP_Brow_"+s,[(side*.34,1.315,1.365),(side*.23,1.35,1.38),(side*.13,1.325,1.36)],[.032,.038,.020],MAT["fur_warm"],["head"],10)
+      add_uv("WH_ZEP_EyeSocket_"+s,(side*.285,1.205,1.315),(.118,.052,.094),MAT["mask"],32,20,COLL,"head")
+      add_uv("WH_ZEP_Eyeball_"+s,(side*.292,1.238,1.315),(.070,.032,.066),MAT["eye"],32,20,COLL,"head")
+      add_uv("WH_ZEP_Pupil_"+s,(side*.294,1.264,1.313),(.030,.015,.044),MAT["pupil"],24,16,COLL,"head")
+      add_uv("WH_ZEP_Catchlight_"+s,(side*.278,1.278,1.340),(.014,.008,.016),MAT["glint"],16,10,COLL,"head")
+      # Brow follows the upper cheek line; it is not a floating eyebrow sphere.
+      create_curve_tube("WH_ZEP_Brow_"+s,[(side*.39,1.18,1.39),(side*.29,1.225,1.405),(side*.19,1.20,1.39)],[.026,.032,.018],MAT["fur_warm"],["head"],10)
       # Cheek ruff layers follow the head.
       for i in range(2):
         create_leaf("WH_ZEP_CheekRuff_"+s+str(i),(side*(.31+i*.045),1.16-i*.045,1.16-i*.055),
                     (side*(.43+i*.05),1.10-i*.055,1.10-i*.06),.075-i*.012,MAT["fur_cream"] if i==0 else MAT["fur_warm"],"head",.018)
-    add_uv("WH_ZEP_Nose",(0,1.515,1.11),(.090,.060,.065),MAT["nose"],24,16,COLL,"head")
-    create_curve_tube("WH_ZEP_Mouth_Line",[(0,1.49,1.035),(-.09,1.48,1.00),(0,1.49,.985),(.09,1.48,1.00)],[.014,.012,.012,.014],MAT["mouth"],["jaw"],8)
+    add_uv("WH_ZEP_Nose",(0,1.49,1.115),(.075,.045,.055),MAT["nose"],24,16,COLL,"head")
+    create_curve_tube("WH_ZEP_Mouth_Line",[(0,1.455,1.045),(-.075,1.45,1.015),(0,1.455,1.005),(.075,1.45,1.015)],[.010,.009,.009,.010],MAT["mouth"],["jaw"],8)
     add_ico("WH_ZEP_Forehead_Crystal",(0,1.315,1.515),(.075,.085,.115),MAT["ice"],2,"head")
     # Four tiny crystal facets frame the central stone.
     for side in (-1,1):
@@ -518,7 +519,7 @@ def add_studio():
     bpy.context.scene.world=world; world.use_nodes=True
     bg=world.node_tree.nodes.get("Background"); bg.inputs["Color"].default_value=(.045,.065,.085,1); bg.inputs["Strength"].default_value=.28
     floorMat=material("WH_Studio_Floor",(.075,.105,.12),.9)
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,-.02))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,.035))
     floor=bpy.context.object; floor.name="WH_Studio_Floor"; floor.data.materials.append(floorMat)
     # Lights.
     for name,loc,power,size,color in [
