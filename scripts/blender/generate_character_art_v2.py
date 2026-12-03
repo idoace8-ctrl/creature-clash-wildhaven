@@ -79,7 +79,7 @@ def init_materials():
     mat('Zephyra_Eye_Obsidian',(.012,.018,.03),.16,.08,pattern='crystal')
     mat('Zephyra_Eye_Glow',(.16,.88,.91),.18,.15,(.36,1.0,1.0),.42,pattern='crystal')
     mat('Zephyra_Nose',(.10,.12,.15),.4,.02,pattern='soft')
-    mat('Zephyra_Paw',(.20,.18,.17),.84,0,pattern='fur')
+    mat('Zephyra_Paw',(.34,.25,.17),.90,0,(.50,.39,.27),pattern='fur')
     mat('Zephyra_Claw',(.74,.78,.72),.32,.2,pattern='crystal')
     mat('Zephyra_Gold',(.65,.40,.12),.34,.72,(.92,.68,.25),pattern='metal')
 
@@ -180,6 +180,10 @@ def bind_parts(rig,parts):
             if parent:
                 pv=o.vertex_groups.get(parent) or o.vertex_groups.new(name=parent)
                 pv.add(list(range(len(o.data.vertices))),.14,'REPLACE')
+    # Bake component object origins/transforms into mesh vertices before joining.
+    # Without this, the first primitive's origin becomes the joined mesh origin and shifts the character when parented.
+    for o in meshes:
+        active(o);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes:o.select_set(True)
     bpy.context.view_layer.objects.active=meshes[0];bpy.ops.object.join();body=bpy.context.object;body.name=rig.name.replace('_RIG','_SKIN')
@@ -318,7 +322,7 @@ def build_zephyra():
     for side,kind,z,x,pz,upper,lower,paw in leg_data:
         core_parts.append(add_ellipsoid('Zephyra_Leg_Upper_'+kind+'_'+str(side),(side*.37,.68,z),(.16,.28,.17),'Zephyra_Fur_Ivory',upper))
         core_parts.append(add_capsule('Zephyra_Leg_Lower_'+kind+'_'+str(side),(side*.39,.50,z),(side*.40,.17,z+.07),.105,'Zephyra_Fur_Ivory',lower))
-        add_ellipsoid('Zephyra_Paw_'+kind+'_'+str(side),(side*.40,.115,z+.12),(.16,.105,.20),'Zephyra_Paw',paw)
+        add_ellipsoid('Zephyra_Paw_'+kind+'_'+str(side),(side*.40,.115,z+.12),(.15,.095,.18),'Zephyra_Paw',paw)
         for toe in (-1,0,1):add_ellipsoid('Zephyra_Toe_'+kind+'_'+str(side)+'_'+str(toe),(side*.40+toe*.085,.095,z+.25),(.042,.035,.065),'Zephyra_Claw',paw,seg=12,rings=8)
     for side_name,x,bonebase in [('left',-.38,'tail_left'),('center',0,'tail_center'),('right',.38,'tail_right')]:
         add_capsule('Zephyra_Tail_Root_'+side_name,(x,.94,-.78),(x*1.5,1.08,-1.10),.12,'Zephyra_Fur_Sand',bonebase+'_01',aspect=(1,.8))
