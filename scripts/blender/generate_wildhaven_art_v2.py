@@ -401,24 +401,35 @@ def terrain(coll, ground_material):
 
 def create_tree_proto(coll, bark, leaf_dark, leaf_mid, leaf_light):
     parts = []
-    parts.append(cylinder_between("Tree_Trunk", (0,0,0), (0.08,5.0,0), 0.42,0.20,bark,coll,12))
+    # A tapered, branching trunk gives each tree a readable silhouette.
+    parts.append(cylinder_between("Tree_Trunk", (0,0,0), (0.10,5.25,0), 0.46,0.18,bark,coll,14))
     branches = [
-        ((0,1.9,0),(-1.15,3.55,0.15)), ((0.05,2.6,0),(1.22,4.1,-0.12)),
-        ((0,3.0,0),(-0.3,4.85,-0.2)), ((0,2.1,0.05),(0.45,3.7,1.0)),
+        ((0,1.65,0),(-1.35,3.55,0.25)),
+        ((0.05,2.2,0),(1.35,3.85,-0.18)),
+        ((0.02,2.85,0),(-0.45,5.05,-0.32)),
+        ((0,2.4,0.05),(0.55,3.8,1.28)),
+        ((0,3.1,-0.05),(-0.20,4.35,-1.10)),
+        ((-0.25,3.3,0.05),(-1.45,4.8,-0.55)),
+        ((0.25,3.5,0.05),(1.30,4.9,0.55)),
     ]
     for a,b in branches:
-        parts.append(cylinder_between("Tree_Branch",a,b,0.16,0.06,bark,coll,8))
+        parts.append(cylinder_between("Tree_Branch",a,b,0.17,0.045,bark,coll,8))
+    # Asymmetric leaf masses with varied scale, lean and rough silhouettes.
     canopy = [
-        ((0,4.5,0),(1.55,1.1,1.25),leaf_mid),
-        ((-1.1,3.9,0.05),(1.15,0.95,1.08),leaf_dark),
-        ((1.05,4.0,-0.1),(1.18,0.98,1.04),leaf_light),
-        ((0.1,5.35,-0.12),(1.10,0.98,1.05),leaf_mid),
-        ((-0.45,4.6,0.8),(0.88,0.75,0.9),leaf_light),
-        ((0.55,4.35,-0.82),(0.95,0.76,0.9),leaf_dark),
-        ((-0.85,4.65,-0.52),(0.78,0.78,0.84),leaf_mid),
+        ((0.00,4.30,0.00),(1.48,0.92,1.26),leaf_mid),
+        ((-1.05,3.85,0.22),(1.08,0.86,0.92),leaf_dark),
+        ((1.10,4.08,-0.18),(1.10,0.88,0.98),leaf_light),
+        ((0.08,5.18,-0.24),(1.02,0.98,0.96),leaf_mid),
+        ((-0.52,4.70,0.86),(0.90,0.69,0.78),leaf_light),
+        ((0.62,4.48,-0.88),(0.82,0.72,0.76),leaf_dark),
+        ((-0.92,4.78,-0.50),(0.72,0.78,0.80),leaf_mid),
+        ((1.28,4.65,0.53),(0.74,0.68,0.72),leaf_dark),
+        ((-0.18,5.58,0.34),(0.74,0.72,0.77),leaf_light),
+        ((0.28,3.92,0.94),(0.76,0.61,0.68),leaf_mid),
+        ((-1.20,4.18,-0.78),(0.68,0.62,0.67),leaf_light),
     ]
-    for loc,scale,material in canopy:
-        parts.append(ico("Tree_Canopy_Cluster",loc,scale,material,coll,2,0.055))
+    for index,(loc,scale,material) in enumerate(canopy):
+        parts.append(ico("Tree_Canopy_Cluster",loc,scale,material,coll,2,0.12 if index%2==0 else 0.09))
     return join_group(parts, "Tree_Prototype")
 
 
