@@ -268,6 +268,7 @@ jobs:
               "wind_vfx_kit_v2.glb",
               "bond_vfx_kit_v2.glb",
               "water_vfx_kit_v2.glb",
+              "wildhaven_explorer_v2.glb",
               "emerald_meadows_overview_v2.png",
               "emerald_meadows_gameplay_v2.png",
               "forgotten_observatory_detail_v2.png",
@@ -291,9 +292,16 @@ jobs:
               raise SystemExit("Environment GLB is missing its packed surface textures: " + json.dumps(env))
           if len(manifest.get("textures", {})) < 5:
               raise SystemExit("Blender texture manifest is incomplete.")
+          hero = manifest["files"]["wildhaven_explorer_v2.glb"]
+          required_actions = {"Explorer_Idle", "Explorer_Walk", "Explorer_Run"}
+          if hero.get("skins", 0) < 1:
+              raise SystemExit("The V2 explorer must contain a deformable skin: " + json.dumps(hero))
+          if not required_actions.issubset(set(hero.get("animations", []))):
+              raise SystemExit("The V2 explorer is missing loop animations: " + json.dumps(hero))
           print("Art V2 validated:", json.dumps({
               "blender": manifest["blender_version"],
               "environment": env,
+              "hero": hero,
               "previews": manifest["previews"],
               "counts": manifest["counts"],
           }, ensure_ascii=False))
@@ -344,9 +352,10 @@ jobs:
           unzip -q .ci/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .ci/source
           PROJECT_DIR="$GITHUB_WORKSPACE/.ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
           test -s "$PROJECT_DIR/package.json"
-          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/src/world"
+          mkdir -p "$PROJECT_DIR/public/assets/world" "$PROJECT_DIR/public/assets/characters" "$PROJECT_DIR/src/world"
           cp .ci/art-v2/emerald_meadows_environment_v2.glb "$PROJECT_DIR/public/assets/world/"
           cp .ci/art-v2/wildhaven_art_v2_manifest.json "$PROJECT_DIR/public/assets/world/"
+          cp .ci/art-v2/wildhaven_explorer_v2.glb "$PROJECT_DIR/public/assets/characters/"
           cp .ci/art-v2/wind_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/wind_vfx_kit_v2.glb"
           cp .ci/art-v2/bond_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/bond_vfx_kit_v2.glb"
           cp .ci/art-v2/water_vfx_kit_v2.glb "$PROJECT_DIR/public/assets/world/water_vfx_kit_v2.glb"
