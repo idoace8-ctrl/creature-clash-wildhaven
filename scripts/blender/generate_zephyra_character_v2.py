@@ -473,7 +473,7 @@ def add_studio():
     scene.render.image_settings.file_format="PNG"; scene.render.film_transparent=False
     scene.view_settings.view_transform="Standard"
     scene.view_settings.look="AgX - Medium High Contrast" if "AgX - Medium High Contrast" in [x.name for x in scene.view_settings.bl_rna.properties["look"].enum_items] else "Medium High Contrast"
-    scene.camera.data.type="ORTHO"; scene.camera.data.ortho_scale=4.8
+    # Active camera is assigned by render_view after the studio is prepared.
 
 def render_view(name, loc, target, out, ortho=4.8, silhouette=False, size=None):
     scene=bpy.context.scene
