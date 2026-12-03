@@ -330,16 +330,17 @@ def polyline_distance(x, z, points):
 
 
 def height(x, z):
-    h = 0.34*math.sin(x*0.105)*math.cos(z*0.093)
-    h += 0.22*math.sin((x+z)*0.16)
-    h += 0.13*math.cos(z*0.23-x*0.07)
-    h += 2.5*math.exp(-(((x-33)**2)/260 + ((z-27)**2)/180))
-    h += 1.65*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
-    h += 1.05*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
+    # More legible rolling hills: broad forms plus two smaller undulations.
+    h = 0.62*math.sin(x*0.105)*math.cos(z*0.093)
+    h += 0.42*math.sin((x+z)*0.16)
+    h += 0.24*math.cos(z*0.23-x*0.07)
+    h += 4.2*math.exp(-(((x-30)**2)/260 + ((z-25)**2)/180))
+    h += 2.7*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
+    h += 1.8*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
     # Lower, soften the river corridor and keep the main trail gently graded.
-    h -= 0.82*math.exp(-((x-river_x(z))**2)/18.0)
+    h -= 1.05*math.exp(-((x-river_x(z))**2)/18.0)
     d = polyline_distance(x, z, PATH_POINTS)
-    h -= 0.18*math.exp(-(d*d)/5.0)
+    h -= 0.24*math.exp(-(d*d)/5.0)
     return h
 
 
@@ -1029,12 +1030,12 @@ def main():
 
     # Packed, seamless PBR albedo maps add tactile surface detail in Blender and GLB runtime.
     texture_specs = [
-        ("meadow_surface", (0.32,0.48,0.24), 0.18, mats["ground"], True, 0.10),
-        ("warm_path_surface", (0.57,0.41,0.27), 0.16, mats["path"], False, 0.07),
-        ("weathered_bark", (0.25,0.145,0.085), 0.24, mats["bark"], False, 0.10),
-        ("weathered_stone", (0.43,0.45,0.42), 0.20, mats["stone"], False, 0.11),
-        ("deep_leaf_surface", (0.19,0.38,0.19), 0.18, mats["leaf_mid"], False, 0.06),
-        ("river_surface", (0.055,0.39,0.48), 0.075, mats["water"], False, 0.025),
+        ("meadow_surface", (0.32,0.48,0.24), 0.26, mats["ground"], True, 0.13),
+        ("warm_path_surface", (0.57,0.41,0.27), 0.22, mats["path"], False, 0.09),
+        ("weathered_bark", (0.25,0.145,0.085), 0.28, mats["bark"], False, 0.12),
+        ("weathered_stone", (0.43,0.45,0.42), 0.24, mats["stone"], False, 0.13),
+        ("deep_leaf_surface", (0.19,0.38,0.19), 0.22, mats["leaf_mid"], False, 0.07),
+        ("river_surface", (0.055,0.39,0.48), 0.10, mats["water"], False, 0.03),
     ]
     texture_manifest = {}
     for index, (name, base_rgb, strength, material, mix_vertex, bump) in enumerate(texture_specs):
@@ -1219,7 +1220,7 @@ def main():
     scene=bpy.context.scene
     scene_lighting(scene,lights)
     overview=make_camera(lights,"EMV2_Overview_Camera",(100,78,-95),(7,1.5,-4),42)
-    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(8,7,-24),(-3,1.4,-7),38)
+    gameplay=make_camera(lights,"EMV2_Gameplay_Camera",(-7,4.3,-28),(-3,1.35,-10),48)
     ruin=make_camera(lights,"EMV2_Observatory_Detail_Camera",(47,14,39),(33,3,27),40)
     configure_render(scene,out,scale)
 
