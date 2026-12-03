@@ -511,26 +511,45 @@ def grass_field(coll, materials, count=720):
     verts, faces, indices = [], [], []
     for _ in range(count):
         x, z = random.uniform(-43,43), random.uniform(-43,43)
-        if polyline_distance(x,z,PATH_POINTS) < 2.4 or abs(x-river_x(z)) < 4.0:
+        if polyline_distance(x,z,PATH_POINTS) < 2.8 or abs(x-river_x(z)) < 4.2:
             continue
-        base_y = height(x,z)+0.025
-        for _b in range(random.randint(3,5)):
+        base_y = height(x,z)+0.022
+        # Wider multi-blade tufts read as soft meadow grass, not isolated black spikes.
+        blade_count = random.randint(5,7)
+        for _b in range(blade_count):
             angle = random.random()*math.tau
-            length = random.uniform(0.30,0.78)
-            width = random.uniform(0.035,0.075)
+            length = random.uniform(0.24,0.58)
+            width = random.uniform(0.055,0.105)
             dx,dz = math.cos(angle),math.sin(angle)
-            lean = random.uniform(0.08,0.28)
+            lean = random.uniform(0.035,0.19)
+            lateral = Vector((-dz,0,dx))
+            base = Vector((x+random.uniform(-0.13,0.13),base_y,z+random.uniform(-0.13,0.13)))
+            mid = base + Vector((dx*lean*0.55,length*0.66,dz*lean*0.55))
+            tip = base + Vector((dx*lean,length,dz*lean))
+            base_width = lateral * width
+            mid_width = lateral * (width*0.62)
             start = len(verts)
             verts.extend([
-                (x-dz*width,base_y,z+dx*width),
-                (x+dz*width,base_y,z-dx*width),
-                (x+dx*lean,base_y+length,z+dz*lean),
+                tuple(base-base_width),
+                tuple(base+base_width),
+                tuple(mid-mid_width),
+                tuple(mid+mid_width),
+                tuple(tip),
             ])
-            faces.append((start,start+1,start+2))
-            indices.append(random.randrange(len(materials)))
+            front = [
+                (start,start+1,start+3),
+                (start,start+3,start+2),
+                (start+2,start+3,start+4),
+            ]
+            faces.extend(front)
+            faces.extend([tuple(reversed(face)) for face in front])
+            material_index=random.randrange(len(materials))
+            indices.extend([material_index]*6)
     obj = mesh_object("EMV2_Grass_Clusters",verts,faces,materials,coll,smooth=False)
     for i,poly in enumerate(obj.data.polygons):
         poly.material_index = indices[i]
+    for material in materials:
+        material.use_backface_culling=False
     return obj
 
 
@@ -1039,21 +1058,48 @@ def create_trailhead_arch_and_camp(coll, mats, scene):
 
 
 def create_boundary_ridges(coll, mats):
-    """Low distant rock silhouettes hide the square test tile without blocking play."""
+    """Layered distant rock banks soften the square test tile and frame the horizon."""
     ridge_points = [
-        (-43, -39), (-44, -22), (-45, -4), (-44, 15), (-41, 36),
-        (-28, 44), (-9, 45), (11, 45), (31, 44), (43, 34),
-        (44, 16), (44, -4), (43, -23), (39, -42),
+        (-44,-42),(-45,-30),(-45,-16),(-46,-2),(-45,12),(-44,27),(-41,42),
+        (-30,45),(-16,46),(0,46),(16,46),(31,45),(43,40),
+        (45,27),(46,12),(46,-2),(45,-17),(44,-32),(40,-43),
+        (26,-45),(10,-46),(-7,-46),(-24,-45),(-38,-44),
     ]
-    for index, (x, z) in enumerate(ridge_points):
-        y = height(x, z)
-        base = random.uniform(1.3, 2.3)
-        scale = (random.uniform(2.0, 4.0), base, random.uniform(1.8, 3.6))
-        create_rock(coll, (x, y + scale[1] * 0.45, z), scale,
-                    mats["stone"] if index % 2 else mats["stone_warm"], mats["moss"])
-        if index % 3 == 0:
-            ico("Ridge_Shrub_Crown", (x + 0.8, y + scale[1] * 1.2, z - 0.4),
-                (1.1, 0.8, 1.0), mats["leaf_dark"], coll, 2, 0.06)
+    for index,(x,z) in enumerate(ridge_points):
+        y=height(x,z)
+        base_height=random.uniform(2.4,4.4)
+        sx=random.uniform(3.2,5.8)
+        sz=random.uniform(3.5,6.8)
+        scale=(sx,base_height,sz)
+        create_rock(
+            coll,
+            (x,y+base_height*0.38,z),
+            scale,
+            mats["stone"] if index%2 else mats["stone_warm"],
+            mats["moss"] if index%3==0 else mats["stone"],
+        )
+        # Secondary broken shoulders make the ridge read as a continuous natural edge.
+        for side in (-1,1):
+            px=x+side*random.uniform(2.5,4.0)
+            pz=z+random.uniform(-1.5,1.5)
+            small_scale=(sx*0.48,base_height*0.55,sz*0.48)
+            create_rock(
+                coll,
+                (px,height(px,pz)+small_scale[1]*0.40,pz),
+                small_scale,
+                mats["stone_warm"] if side<0 else mats["stone"],
+                mats["moss"],
+            )
+        if index%2==0:
+            ico(
+                "Ridge_Shrub_Crown",
+                (x+0.8,y+base_height*1.1,z-0.4),
+                (1.3,0.85,1.1),
+                mats["leaf_dark"],
+                coll,
+                2,
+                0.10,
+            )
 
 
 def create_wind_vfx(coll,wind,ice,gold):
@@ -1464,7 +1510,7 @@ def main():
     lights=collection("WILDHAVEN V2 | Preview Lighting")
 
     mats={
-        "ground":mat("V2 Meadow Textured Ground",(0.58,0.70,0.42),0.94),
+        "ground":mat("V2 Meadow Textured Ground",(0.48,0.62,0.38),0.94),
         "path":mat("V2 Warm Sandstone Path",(0.69,0.53,0.35),0.94),
         "path_edge":mat("V2 Path Pebble Edge",(0.76,0.66,0.49),0.86),
         "bark":mat("V2 Warm Tree Bark",(0.22,0.13,0.075),0.92),
@@ -1494,7 +1540,7 @@ def main():
 
     # Packed, seamless PBR albedo maps add tactile surface detail in Blender and GLB runtime.
     texture_specs = [
-        ("meadow_surface", (0.62,0.76,0.44), 0.20, mats["ground"], False, 0.11),
+        ("meadow_surface", (0.52,0.65,0.40), 0.18, mats["ground"], False, 0.095),
         ("warm_path_surface", (0.68,0.54,0.37), 0.18, mats["path"], False, 0.08),
         ("weathered_bark", (0.25,0.145,0.085), 0.28, mats["bark"], False, 0.12),
         ("weathered_stone", (0.43,0.45,0.42), 0.24, mats["stone"], False, 0.13),
@@ -1591,7 +1637,7 @@ def main():
         x,z=random.uniform(-40,40),random.uniform(-40,40)
         if polyline_distance(x,z,PATH_POINTS)>4.0 and abs(x-river_x(z))>5.5:
             make_fern(env,x,z,mats["leaf_light"],mats["leaf_dark"],random.uniform(0.65,1.15))
-    grass_field(env,[mats["grass_a"],mats["grass_b"],mats["grass_c"]],1500)
+    grass_field(env,[mats["grass_a"],mats["grass_b"],mats["grass_c"]],2100)
     for i in range(60):
         x,z=random.uniform(-39,39),random.uniform(-39,39)
         if polyline_distance(x,z,PATH_POINTS)<3.0 or abs(x-river_x(z))<4.5:
@@ -1787,7 +1833,7 @@ def main():
         "counts":{
             "tree_clusters":len(tree_spots),
             "tree_variants":3,
-            "grass_cluster_candidates":1500,
+            "grass_cluster_candidates":2100,
             "shrub_clusters":105,
             "fern_clusters":36,
             "flower_patches":60,
