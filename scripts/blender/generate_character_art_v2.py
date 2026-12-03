@@ -122,6 +122,31 @@ def add_leaf(name,base,tip,width,material,bone,thickness=.045):
     for p in o.data.polygons:p.use_smooth=True
     return o
 
+
+def remesh_skin_region(parts,rig,name,material,bones,voxel=.04):
+    """Fuse core forms into one organic surface and compute spatial multi-bone weights."""
+    members=[o for o in parts if o and o.type=='MESH']
+    if len(members)<2: raise ValueError("Remesh region needs at least two mesh parts: "+name)
+    old_names={o.name for o in members}
+    # Bake all transforms to model-local coordinates before joining.
+    for o in members:
+        active(o);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in members:o.select_set(True)
+    bpy.context.view_layer.objects.active=members[0]
+    bpy.ops.object.join();merged=bpy.context.object;merged.name=name
+    merged.data.materials.clear();merged.data.materials.append(MATS[material])
+    rem=merged.modifiers.new("Organic_Voxel_Remesh","REMESH");rem.mode='VOXEL';rem.voxel_size=voxel;rem.use_smooth_shade=True
+    active(merged);bpy.ops.object.modifier_apply(modifier=rem.name)
+    sm=merged.modifiers.new("Organic_Surface_Soften","SMOOTH");sm.factor=0.85;sm.iterations=5
+    active(merged);bpy.ops.object.modifier_apply(modifier=sm.name)
+    for p in merged.data.polygons:p.use_smooth=True
+    merged['spatial_bones']=','.join(bones);merged['wildhaven_remesh_voxel']=voxel
+    # Remove the consumed parts from the global list, then register the fused mesh.
+    CHAR_PARTS[:]=[o for o in CHAR_PARTS if o.name not in old_names]
+    CHAR_PARTS.append(merged)
+    return merged
+
 def make_armature(name,bones):
     arm=bpy.data.armatures.new(name+'_Data');rig=bpy.data.objects.new(name,arm);bpy.context.collection.objects.link(rig);active(rig);bpy.ops.object.mode_set(mode='EDIT');eb={}
     for n,(head,tail,parent) in bones.items():
@@ -134,12 +159,26 @@ def bind_parts(rig,parts):
     bone_parents={b.name:(b.parent.name if b.parent else None) for b in rig.data.bones}
     meshes=[o for o in parts if o.type=='MESH']
     for o in meshes:
-        bone=o.get('skin_bone','root'); vg=o.vertex_groups.get(bone) or o.vertex_groups.new(name=bone)
-        vg.add(list(range(len(o.data.vertices))),.86,'REPLACE')
-        parent=bone_parents.get(bone)
-        if parent:
-            pv=o.vertex_groups.get(parent) or o.vertex_groups.new(name=parent)
-            pv.add(list(range(len(o.data.vertices))),.14,'REPLACE')
+        spatial=o.get('spatial_bones')
+        if spatial:
+            allowed=[n for n in spatial.split(',') if rig.data.bones.get(n)]
+            groups={n:(o.vertex_groups.get(n) or o.vertex_groups.new(name=n)) for n in allowed}
+            segments={n:(Vector(rig.data.bones[n].head_local),Vector(rig.data.bones[n].tail_local)) for n in allowed}
+            for v in o.data.vertices:
+                p=Vector(v.co);distances=[]
+                for n,(a,b) in segments.items():
+                    ab=b-a;den=max(ab.length_squared,1e-8);t=max(0.0,min(1.0,(p-a).dot(ab)/den));q=a+ab*t
+                    distances.append(((p-q).length,n))
+                closest=sorted(distances)[:3]
+                raw=[math.exp(-(d*d)/(2*.42*.42)) for d,n in closest];total=sum(raw) or 1.0
+                for (d,n),w in zip(closest,raw):groups[n].add([v.index],w/total,'REPLACE')
+        else:
+            bone=o.get('skin_bone','root'); vg=o.vertex_groups.get(bone) or o.vertex_groups.new(name=bone)
+            vg.add(list(range(len(o.data.vertices))),.86,'REPLACE')
+            parent=bone_parents.get(bone)
+            if parent:
+                pv=o.vertex_groups.get(parent) or o.vertex_groups.new(name=parent)
+                pv.add(list(range(len(o.data.vertices))),.14,'REPLACE')
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes:o.select_set(True)
     bpy.context.view_layer.objects.active=meshes[0];bpy.ops.object.join();body=bpy.context.object;body.name=rig.name.replace('_RIG','_SKIN')
@@ -247,12 +286,13 @@ def build_zephyra():
     'tail_center_01':((0,.94,-.82),(0,1.16,-1.20),'pelvis'),'tail_center_02':((0,1.16,-1.20),(0,1.39,-1.59),'tail_center_01'),'tail_center_03':((0,1.39,-1.59),(0,1.50,-1.93),'tail_center_02'),
     'tail_right_01':((.28,.91,-.80),(.52,1.10,-1.14),'pelvis'),'tail_right_02':((.52,1.10,-1.14),(.74,1.26,-1.48),'tail_right_01'),'tail_right_03':((.74,1.26,-1.48),(.87,1.30,-1.76),'tail_right_02')}
     rig=make_armature('WH_Zephyra_RIG',bones)
-    add_ellipsoid('Zephyra_Body_Core',(0,.91,-.10),(.48,.48,.80),'Zephyra_Fur_Ivory','spine',seg=32,rings=20)
+    core_parts=[]
+    core_parts.append(add_ellipsoid('Zephyra_Body_Core',(0,.91,-.10),(.48,.48,.80),'Zephyra_Fur_Ivory','spine',seg=32,rings=20))
     add_ellipsoid('Zephyra_Haunch_L',(-.31,.88,-.58),(.30,.39,.34),'Zephyra_Fur_Sand','pelvis')
     add_ellipsoid('Zephyra_Haunch_R',(.31,.88,-.58),(.30,.39,.34),'Zephyra_Fur_Sand','pelvis')
     add_ellipsoid('Zephyra_Chest_Ruff',(0,1.08,.43),(.48,.51,.38),'Zephyra_Fur_Cream','chest')
-    add_ellipsoid('Zephyra_Neck',(0,1.18,.62),(.34,.36,.35),'Zephyra_Fur_Ivory','neck')
-    add_ellipsoid('Zephyra_Head',(0,1.37,.82),(.34,.31,.36),'Zephyra_Fur_Cream','head',seg=32,rings=24)
+    core_parts.append(add_ellipsoid('Zephyra_Neck',(0,1.18,.62),(.34,.36,.35),'Zephyra_Fur_Ivory','neck'))
+    core_parts.append(add_ellipsoid('Zephyra_Head',(0,1.37,.82),(.34,.31,.36),'Zephyra_Fur_Ivory','head',seg=32,rings=24))
     for side in (-1,1):
         add_ellipsoid('Zephyra_Cheek_Plumage',(side*.27,1.28,.88),(.16,.17,.22),'Zephyra_Fur_Ivory','head',rot=(0,side*.15,side*.22))
         add_ellipsoid('Zephyra_Muzzle',(side*.105,1.25,1.12),(.13,.12,.20),'Zephyra_Fur_Cream','head')
@@ -274,8 +314,8 @@ def build_zephyra():
         add_curve_tube('Zephyra_Glider_Rib_'+tag,[(side*.37,1.13,.32),(side*.62,1.29,.22),(side*.90,1.40,.12)],.018,'Zephyra_Ice_Cyan','fin.'+tag,2)
     leg_data=[(-1,'front',.50,.40,.58,'front_upper.L','front_lower.L','front_paw.L'),(1,'front',.50,.40,.58,'front_upper.R','front_lower.R','front_paw.R'),(-1,'hind',-.55,-.40,-.48,'hind_upper.L','hind_lower.L','hind_paw.L'),(1,'hind',-.55,-.40,-.48,'hind_upper.R','hind_lower.R','hind_paw.R')]
     for side,kind,z,x,pz,upper,lower,paw in leg_data:
-        add_ellipsoid('Zephyra_Leg_Upper_'+kind+'_'+str(side),(side*.37,.68,z),(.16,.28,.17),'Zephyra_Fur_Ivory',upper)
-        add_capsule('Zephyra_Leg_Lower_'+kind+'_'+str(side),(side*.39,.50,z),(side*.40,.17,z+.07),.105,'Zephyra_Fur_Cream',lower)
+        core_parts.append(add_ellipsoid('Zephyra_Leg_Upper_'+kind+'_'+str(side),(side*.37,.68,z),(.16,.28,.17),'Zephyra_Fur_Ivory',upper))
+        core_parts.append(add_capsule('Zephyra_Leg_Lower_'+kind+'_'+str(side),(side*.39,.50,z),(side*.40,.17,z+.07),.105,'Zephyra_Fur_Ivory',lower))
         add_ellipsoid('Zephyra_Paw_'+kind+'_'+str(side),(side*.40,.115,z+.12),(.16,.105,.20),'Zephyra_Paw',paw)
         for toe in (-1,0,1):add_ellipsoid('Zephyra_Toe_'+kind+'_'+str(side)+'_'+str(toe),(side*.40+toe*.085,.095,z+.25),(.042,.035,.065),'Zephyra_Claw',paw,seg=12,rings=8)
     for side_name,x,bonebase in [('left',-.38,'tail_left'),('center',0,'tail_center'),('right',.38,'tail_right')]:
@@ -288,6 +328,7 @@ def build_zephyra():
         add_leaf('Zephyra_Neck_Ruff_%02d'%i,(x,1.22,z),(x*1.35,1.12,z-.10),.10,'Zephyra_Fur_Cream','neck',.035)
     for side in (-1,1):
         add_curve_tube('Zephyra_Shoulder_Mark',[(side*.22,1.24,.34),(side*.31,1.32,.30),(side*.42,1.28,.22)],.012,'Zephyra_Gold','chest',2)
+    remesh_skin_region(core_parts,rig,'Zephyra_Organic_Core','Zephyra_Fur_Ivory', ['pelvis','spine','chest','neck','head','front_upper.L','front_lower.L','front_upper.R','front_lower.R','hind_upper.L','hind_lower.L','hind_upper.R','hind_lower.R'],voxel=.035)
     body=bind_parts(rig,CHAR_PARTS);add_zephyra_actions(rig);return rig,body
 
 # ---------- render / export / QA ----------
