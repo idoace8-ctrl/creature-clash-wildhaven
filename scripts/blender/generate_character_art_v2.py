@@ -128,6 +128,8 @@ def remesh_skin_region(parts,rig,name,material,bones,voxel=.04):
     members=[o for o in parts if o and o.type=='MESH']
     if len(members)<2: raise ValueError("Remesh region needs at least two mesh parts: "+name)
     old_names={o.name for o in members}
+    # Remove references before Blender deletes the joined source objects.
+    CHAR_PARTS[:]=[o for o in CHAR_PARTS if o.name not in old_names]
     # Bake all transforms to model-local coordinates before joining.
     for o in members:
         active(o);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
@@ -142,8 +144,7 @@ def remesh_skin_region(parts,rig,name,material,bones,voxel=.04):
     active(merged);bpy.ops.object.modifier_apply(modifier=sm.name)
     for p in merged.data.polygons:p.use_smooth=True
     merged['spatial_bones']=','.join(bones);merged['wildhaven_remesh_voxel']=voxel
-    # Remove the consumed parts from the global list, then register the fused mesh.
-    CHAR_PARTS[:]=[o for o in CHAR_PARTS if o.name not in old_names]
+    # Register the fused mesh as the replacement for the consumed core parts.
     CHAR_PARTS.append(merged)
     return merged
 
