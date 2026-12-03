@@ -725,7 +725,7 @@ def create_bridge(coll,stone,stone_light,bronze):
         box("Bridge_Approach_Paver",(x0-1.2-i*0.8,y-0.2,z),(1.0,0.28,4.0),stone,coll,0.12)
 
 
-def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
+def create_observatory(coll,stone,stone_warm,stone_light,moss,bronze,crystal,gold):
     """A compact, climbable astral ruin with layered masonry and a clear core."""
     sx, sz = 33.0, 27.0
     ground_y = height(sx, sz)
@@ -733,7 +733,7 @@ def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
     # Three offset masonry courses create a raised platform rather than one flat disc.
     platform_courses = [
         (4.75, 0.72, 0.00, stone_warm),
-        (4.10, 0.52, 0.70, stone_light if "stone_light" in bpy.data.materials else stone),
+        (4.10, 0.52, 0.70, stone_light),
         (3.42, 0.34, 1.20, stone),
     ]
     platform_top = ground_y
@@ -1531,7 +1531,7 @@ def main():
 
     water_and_bank(env,mats["water"],mats["foam"],[mats["stone"],mats["stone_light"]],mats["bark"],mats["lily"],mats["flower_gold"])
     create_bridge(env,mats["stone"],mats["stone_light"],mats["bronze"])
-    create_observatory(env,mats["stone"],mats["stone_warm"],mats["moss"],mats["bronze"],mats["crystal"],mats["gold"])
+    create_observatory(env,mats["stone"],mats["stone_warm"],mats["stone_light"],mats["moss"],mats["bronze"],mats["crystal"],mats["gold"])
     create_trailhead_arch_and_camp(env,mats,bpy.context.scene)
     create_boundary_ridges(env,mats)
 
