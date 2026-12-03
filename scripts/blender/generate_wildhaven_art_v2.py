@@ -387,39 +387,102 @@ def terrain(coll, ground_material):
     return obj
 
 
-def create_tree_proto(coll, bark, leaf_dark, leaf_mid, leaf_light):
+def create_tree_proto(coll, bark, leaf_dark, leaf_mid, leaf_light, variant=0):
+    """Three distinct canopy silhouettes share one low-cost tree family."""
     parts = []
-    # A tapered, branching trunk gives each tree a readable silhouette.
-    parts.append(cylinder_between("Tree_Trunk", (0,0,0), (0.10,5.25,0), 0.46,0.18,bark,coll,14))
-    branches = [
-        ((0,1.65,0),(-1.35,3.55,0.25)),
-        ((0.05,2.2,0),(1.35,3.85,-0.18)),
-        ((0.02,2.85,0),(-0.45,5.05,-0.32)),
-        ((0,2.4,0.05),(0.55,3.8,1.28)),
-        ((0,3.1,-0.05),(-0.20,4.35,-1.10)),
-        ((-0.25,3.3,0.05),(-1.45,4.8,-0.55)),
-        ((0.25,3.5,0.05),(1.30,4.9,0.55)),
+    heights = (5.25, 6.15, 4.65)
+    height_scale = heights[variant % 3] / 5.25
+    trunk_top = heights[variant % 3]
+    parts.append(cylinder_between(
+        "Tree_Trunk",
+        (0,0,0),
+        (0.10,trunk_top,0),
+        0.46 if variant != 1 else 0.38,
+        0.18,
+        bark,
+        coll,
+        14,
+    ))
+    branch_sets = [
+        [
+            ((0,1.65,0),(-1.35,3.55,0.25)),
+            ((0.05,2.2,0),(1.35,3.85,-0.18)),
+            ((0.02,2.85,0),(-0.45,5.05,-0.32)),
+            ((0,2.4,0.05),(0.55,3.8,1.28)),
+            ((0,3.1,-0.05),(-0.20,4.35,-1.10)),
+            ((-0.25,3.3,0.05),(-1.45,4.8,-0.55)),
+            ((0.25,3.5,0.05),(1.30,4.9,0.55)),
+        ],
+        [
+            ((0,2.1,0),(-1.20,4.20,0.15)),
+            ((0.05,2.8,0),(1.25,4.65,-0.10)),
+            ((0,3.4,0),(-0.50,5.75,-0.25)),
+            ((0,3.1,0.05),(0.68,4.65,1.10)),
+            ((-0.10,4.0,0),(0.35,5.75,-0.95)),
+            ((-0.20,3.9,0.05),(-1.35,5.50,-0.55)),
+        ],
+        [
+            ((0,1.45,0),(-1.55,3.25,0.20)),
+            ((0.05,1.95,0),(1.55,3.45,-0.15)),
+            ((0,2.4,0),(-0.35,4.15,-0.25)),
+            ((0,2.15,0.05),(0.75,3.70,1.25)),
+            ((0,2.5,-0.05),(-0.45,3.95,-1.18)),
+            ((-0.2,2.7,0.05),(-1.6,4.0,-0.65)),
+            ((0.25,2.8,0.05),(1.5,4.0,0.58)),
+        ],
     ]
-    for a,b in branches:
+    for a,b in branch_sets[variant % 3]:
         parts.append(cylinder_between("Tree_Branch",a,b,0.17,0.045,bark,coll,8))
-    # Asymmetric leaf masses with varied scale, lean and rough silhouettes.
-    canopy = [
-        ((0.00,4.30,0.00),(1.48,0.92,1.26),leaf_mid),
-        ((-1.05,3.85,0.22),(1.08,0.86,0.92),leaf_dark),
-        ((1.10,4.08,-0.18),(1.10,0.88,0.98),leaf_light),
-        ((0.08,5.18,-0.24),(1.02,0.98,0.96),leaf_mid),
-        ((-0.52,4.70,0.86),(0.90,0.69,0.78),leaf_light),
-        ((0.62,4.48,-0.88),(0.82,0.72,0.76),leaf_dark),
-        ((-0.92,4.78,-0.50),(0.72,0.78,0.80),leaf_mid),
-        ((1.28,4.65,0.53),(0.74,0.68,0.72),leaf_dark),
-        ((-0.18,5.58,0.34),(0.74,0.72,0.77),leaf_light),
-        ((0.28,3.92,0.94),(0.76,0.61,0.68),leaf_mid),
-        ((-1.20,4.18,-0.78),(0.68,0.62,0.67),leaf_light),
-    ]
-    for index,(loc,scale,material) in enumerate(canopy):
-        parts.append(ico("Tree_Canopy_Cluster",loc,scale,material,coll,2,0.12 if index%2==0 else 0.09))
-    return join_group(parts, "Tree_Prototype")
 
+    canopy_sets = [
+        [
+            ((0.00,4.30,0.00),(1.48,0.92,1.26),leaf_mid),
+            ((-1.05,3.85,0.22),(1.08,0.86,0.92),leaf_dark),
+            ((1.10,4.08,-0.18),(1.10,0.88,0.98),leaf_light),
+            ((0.08,5.18,-0.24),(1.02,0.98,0.96),leaf_mid),
+            ((-0.52,4.70,0.86),(0.90,0.69,0.78),leaf_light),
+            ((0.62,4.48,-0.88),(0.82,0.72,0.76),leaf_dark),
+            ((-0.92,4.78,-0.50),(0.72,0.78,0.80),leaf_mid),
+            ((1.28,4.65,0.53),(0.74,0.68,0.72),leaf_dark),
+            ((-0.18,5.58,0.34),(0.74,0.72,0.77),leaf_light),
+            ((0.28,3.92,0.94),(0.76,0.61,0.68),leaf_mid),
+            ((-1.20,4.18,-0.78),(0.68,0.62,0.67),leaf_light),
+        ],
+        [
+            ((0.00,5.05,0.00),(1.20,1.02,1.16),leaf_dark),
+            ((-0.82,4.30,0.18),(0.92,0.78,0.88),leaf_mid),
+            ((0.90,4.45,-0.20),(0.94,0.78,0.86),leaf_light),
+            ((0.05,6.10,-0.18),(0.92,0.84,0.90),leaf_mid),
+            ((-0.55,5.40,0.72),(0.78,0.72,0.78),leaf_light),
+            ((0.65,5.30,-0.78),(0.75,0.72,0.78),leaf_dark),
+            ((-1.18,4.85,-0.55),(0.65,0.62,0.68),leaf_mid),
+            ((1.18,4.90,0.56),(0.68,0.64,0.70),leaf_light),
+            ((-0.10,6.58,0.28),(0.62,0.66,0.67),leaf_dark),
+        ],
+        [
+            ((0.00,3.75,0.00),(1.72,0.72,1.32),leaf_mid),
+            ((-1.20,3.35,0.20),(1.08,0.68,0.92),leaf_dark),
+            ((1.22,3.42,-0.18),(1.12,0.72,0.98),leaf_light),
+            ((0.10,4.52,-0.24),(1.12,0.80,0.98),leaf_mid),
+            ((-0.68,4.10,0.85),(0.95,0.62,0.75),leaf_light),
+            ((0.72,3.92,-0.92),(0.92,0.63,0.77),leaf_dark),
+            ((-1.45,3.86,-0.48),(0.72,0.60,0.75),leaf_mid),
+            ((1.42,4.05,0.50),(0.76,0.65,0.78),leaf_dark),
+        ],
+    ]
+    for index,(loc,scale,material) in enumerate(canopy_sets[variant % 3]):
+        scaled_loc=(loc[0],loc[1]*height_scale,loc[2])
+        scaled_size=(scale[0],scale[1]*height_scale,scale[2])
+        parts.append(ico(
+            "Tree_Canopy_Cluster",
+            scaled_loc,
+            scaled_size,
+            material,
+            coll,
+            3,
+            0.15 if index % 2 == 0 else 0.12,
+        ))
+    return join_group(parts, f"Tree_Prototype_V{variant+1}")
 
 def join_group(objects, name):
     items = [o for o in objects if o and o.name in bpy.data.objects and o.type == "MESH"]
@@ -1302,11 +1365,14 @@ def main():
     create_boundary_ridges(env,mats)
 
     # Varied tree clusters frame the play space; every prototype is linked as shared geometry.
-    tree_proto=create_tree_proto(env,mats["bark"],mats["leaf_dark"],mats["leaf_mid"],mats["leaf_light"])
+    tree_prototypes=[
+        create_tree_proto(env,mats["bark"],mats["leaf_dark"],mats["leaf_mid"],mats["leaf_light"],variant)
+        for variant in range(3)
+    ]
     tree_spots=[]
     collision_circles=[]
     attempts=0
-    while len(tree_spots)<54 and attempts<3200:
+    while len(tree_spots)<66 and attempts<4200:
         attempts+=1
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         path_d=polyline_distance(x,z,PATH_POINTS)
@@ -1315,14 +1381,15 @@ def main():
         spawn_d=math.hypot(x,z+16.0)
         if path_d<6.0 or river_d<6.5 or shrine_d<10.5 or spawn_d<9.5:
             continue
-        if any(math.hypot(x-a,z-b)<3.9 for a,b,_ in tree_spots):
+        if any(math.hypot(x-a,z-b)<3.7 for a,b,_,_ in tree_spots):
             continue
-        tree_spots.append((x,z,random.uniform(0.78,1.28)))
+        tree_spots.append((x,z,random.uniform(0.78,1.30),random.randrange(3)))
     tree_instances=[]
-    for i,(x,z,s) in enumerate(tree_spots):
-        obj=tree_proto.copy()
-        obj.data=tree_proto.data
-        obj.name="EMV2_Tree_%02d"%i
+    for i,(x,z,s,variant) in enumerate(tree_spots):
+        prototype=tree_prototypes[variant]
+        obj=prototype.copy()
+        obj.data=prototype.data
+        obj.name="EMV2_Tree_%02d_V%d"%(i,variant+1)
         env.objects.link(obj)
         obj.location=(x,height(x,z),z)
         obj.scale=(s,s*random.uniform(0.92,1.18),s)
@@ -1332,7 +1399,8 @@ def main():
             "x": round(x, 3), "z": round(z, 3),
             "radius": round(0.95 * s, 3), "kind": "tree",
         })
-    bpy.data.objects.remove(tree_proto,do_unlink=True)
+    for prototype in tree_prototypes:
+        bpy.data.objects.remove(prototype,do_unlink=True)
     join_group(tree_instances,"EMV2_Tree_Clusters")
 
     # Bushes, ferns, grass, flowers and fallen timber create readable foreground detail.
@@ -1547,6 +1615,7 @@ def main():
         },
         "counts":{
             "tree_clusters":len(tree_spots),
+            "tree_variants":3,
             "grass_cluster_candidates":1500,
             "shrub_clusters":105,
             "fern_clusters":36,
