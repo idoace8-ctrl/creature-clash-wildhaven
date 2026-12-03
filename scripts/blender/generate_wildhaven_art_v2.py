@@ -726,49 +726,220 @@ def create_bridge(coll,stone,stone_light,bronze):
 
 
 def create_observatory(coll,stone,stone_warm,moss,bronze,crystal,gold):
-    sx,sz=33.0,27.0
-    sy=height(sx,sz)
-    # Layered circular dais with carved concentric steps.
-    for radius,depth,material in [(5.8,0.56,stone_warm),(4.95,0.32,stone),(4.05,0.18,moss)]:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=radius,depth=depth,location=(sx,sy+depth*0.5,sz))
-        obj=bpy.context.object
-        obj.name="Observatory_Dais_Ring"
-        obj.rotation_euler[0]=math.pi/2
-        obj.data.materials.append(material)
-        link_obj(obj,coll)
-    torus("Observatory_Bronze_Orbit",(sx,sy+0.42,sz),4.35,0.07,bronze,coll)
-    # Uneven columns imply a ruin rather than a complete symmetrical temple.
-    for i in range(9):
-        a=i*math.tau/9
-        px,pz=sx+math.cos(a)*4.35,sz+math.sin(a)*4.35
-        h=random.uniform(1.8,4.0)
-        cylinder_between("Observatory_Ruin_Column",(px,sy+0.45,pz),(px,sy+0.45+h,pz),0.42,0.30,stone,coll,12)
-        box("Observatory_Column_Cap",(px,sy+0.45+h,pz),(0.96,0.24,0.96),stone_warm,coll,0.12)
-        if i in (1,4,7):
-            ico("Column_Moss",(px,sy+0.45+h+0.12,pz),(0.5,0.16,0.46),moss,coll,1)
-    # Broken upper ring as two separate curved ribs.
-    for start,end in [(22,142),(202,322)]:
-        pts=[]
-        for j in range(20):
-            a=math.radians(start+(end-start)*j/19)
-            pts.append((sx+math.cos(a)*3.25,sy+3.35+math.sin(a)*0.32,sz+math.sin(a)*3.25))
-        curve_mesh("Observatory_Broken_Astral_Ring",pts,0.19,bronze,coll,16)
-    # Central layered pedestal and levitating crystal cluster.
-    box("Observatory_Core_Plinth",(sx,sy+0.65,sz),(2.2,1.3,2.2),stone_warm,coll,0.22)
-    torus("Observatory_Core_Rune",(sx,sy+1.33,sz),0.95,0.055,gold,coll)
-    ico("Observatory_Heart_Crystal",(sx,sy+2.45,sz),(0.62,1.15,0.58),crystal,coll,2,0.03)
-    for i in range(4):
-        a=i*math.tau/4
-        ico("Observatory_Orbit_Shard",(sx+math.cos(a)*1.05,sy+2.0+0.3*(i%2),sz+math.sin(a)*1.05),(0.16,0.44,0.16),gold,coll,1)
-    # Fallen stone lintel and broken pieces around the perimeter.
-    for loc,scale,rot in [
-        ((sx-8,sy+0.55,sz-1.2),(3.2,0.55,0.7),0.18),
-        ((sx+7,sy+0.48,sz+2.6),(2.4,0.45,0.72),-0.32),
-        ((sx-1.8,sy+0.32,sz-8),(1.5,0.42,0.8),0.55),
-    ]:
-        obj=box("Observatory_Fallen_Lintel",loc,scale,stone,coll,0.16)
-        obj.rotation_euler[1]=rot
+    """A compact, climbable astral ruin with layered masonry and a clear core."""
+    sx, sz = 33.0, 27.0
+    ground_y = height(sx, sz)
 
+    # Three offset masonry courses create a raised platform rather than one flat disc.
+    platform_courses = [
+        (4.75, 0.72, 0.00, stone_warm),
+        (4.10, 0.52, 0.70, stone_light if "stone_light" in bpy.data.materials else stone),
+        (3.42, 0.34, 1.20, stone),
+    ]
+    platform_top = ground_y
+    for index, (radius, depth, lift, material) in enumerate(platform_courses):
+        center_y = ground_y + lift + depth * 0.5
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=96,
+            radius=radius,
+            depth=depth,
+            location=(sx, center_y, sz),
+        )
+        obj = bpy.context.object
+        obj.name = f"Observatory_Platform_Course_{index+1}"
+        obj.rotation_euler[0] = math.pi / 2
+        obj.data.materials.append(material)
+        bevel = obj.modifiers.new("Worn platform bevel", "BEVEL")
+        bevel.width = 0.12 if index < 2 else 0.075
+        bevel.segments = 3
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=bevel.name)
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
+        link_obj(obj, coll)
+        platform_top = ground_y + lift + depth
+
+    # Stone rim blocks break the perfect cylinder silhouette and provide scale.
+    for i in range(24):
+        a = i * math.tau / 24
+        radius = 4.58
+        x, z = sx + math.cos(a) * radius, sz + math.sin(a) * radius
+        block = box(
+            f"Observatory_Rim_Block_{i:02d}",
+            (x, ground_y + 0.52, z),
+            (0.74, 0.72, 0.46),
+            stone_light if i % 3 == 0 else stone_warm,
+            coll,
+            0.10,
+        )
+        block.rotation_euler[1] = -a
+
+    # The entrance stair climbs toward the central courtyard from the south.
+    stair_count = 7
+    for index in range(stair_count):
+        fraction = (index + 1) / stair_count
+        z = sz - 7.8 + index * 0.82
+        top_y = ground_y + fraction * 1.56
+        step = box(
+            f"Observatory_Entrance_Step_{index+1:02d}",
+            (sx, top_y - 0.14, z),
+            (3.55 - index * 0.08, 0.28, 0.92),
+            stone_warm if index % 2 == 0 else stone_light,
+            coll,
+            0.10,
+        )
+        step.rotation_euler[1] = random.uniform(-0.015, 0.015)
+        for side in (-1, 1):
+            ico(
+                f"Observatory_Step_Rune_{index}_{side}",
+                (sx + side * (1.20 - index * 0.025), top_y + 0.015, z),
+                (0.045, 0.018, 0.19),
+                gold,
+                coll,
+                1,
+            )
+
+    # Broken, uneven columns leave sight lines to the central relic.
+    column_specs = [
+        (18, 3.45), (62, 2.50), (108, 3.90), (154, 2.15),
+        (202, 3.35), (246, 2.55), (292, 3.65), (336, 2.25),
+    ]
+    for index, (degrees, height_value) in enumerate(column_specs):
+        angle = math.radians(degrees)
+        radius = 3.02 + 0.10 * math.sin(angle * 2.0)
+        px, pz = sx + math.cos(angle) * radius, sz + math.sin(angle) * radius
+        base = platform_top - 0.02
+        width = random.uniform(0.27, 0.37)
+        cylinder_between(
+            f"Observatory_Ruin_Column_{index:02d}",
+            (px, base, pz),
+            (px + random.uniform(-0.10, 0.10), base + height_value, pz + random.uniform(-0.08, 0.08)),
+            width + 0.06,
+            width * 0.72,
+            stone_light if index % 3 == 0 else stone,
+            coll,
+            16,
+        )
+        cap = box(
+            f"Observatory_Column_Capital_{index:02d}",
+            (px, base + height_value + 0.08, pz),
+            (width * 2.65, 0.24, width * 2.65),
+            stone_warm,
+            coll,
+            0.08,
+        )
+        cap.rotation_euler[1] = angle
+        if index % 2 == 0:
+            ico(
+                f"Observatory_Capital_Moss_{index:02d}",
+                (px + 0.12, base + height_value + 0.22, pz - 0.08),
+                (0.28, 0.11, 0.24),
+                moss,
+                coll,
+                2,
+                0.08,
+            )
+
+    # Two broken astral ribs and a short crossbar frame the central crystal.
+    for start_angle, end_angle, radius, y in [
+        (18, 152, 2.78, platform_top + 3.65),
+        (206, 328, 2.78, platform_top + 3.35),
+        (38, 124, 1.95, platform_top + 4.15),
+    ]:
+        points = []
+        for j in range(22):
+            a = math.radians(start_angle + (end_angle - start_angle) * j / 21)
+            points.append((
+                sx + math.cos(a) * radius,
+                y + math.sin(a) * 0.30,
+                sz + math.sin(a) * radius,
+            ))
+        curve_mesh("Observatory_Broken_Astral_Ring", points, 0.13, bronze, coll, 16)
+
+    # Low wall fragments and fallen lintels make the ruin feel genuinely collapsed.
+    for index, (loc, scale, rot) in enumerate([
+        ((sx - 5.3, platform_top + 0.42, sz - 1.5), (2.0, 0.82, 0.50), 0.12),
+        ((sx + 4.8, platform_top + 0.35, sz + 1.8), (1.8, 0.70, 0.48), -0.24),
+        ((sx - 1.4, ground_y + 0.60, sz - 5.5), (2.7, 0.40, 0.62), 0.45),
+        ((sx + 5.4, ground_y + 0.42, sz - 3.2), (1.4, 0.55, 0.65), -0.40),
+    ]):
+        fragment = box(f"Observatory_Fallen_Masonry_{index:02d}", loc, scale, stone_warm, coll, 0.14)
+        fragment.rotation_euler[1] = rot
+
+    # Central relic plinth, ring engravings and a brighter floating crystal.
+    core_base_y = platform_top + 0.06
+    box(
+        "Observatory_Core_Plinth_Lower",
+        (sx, core_base_y + 0.38, sz),
+        (1.95, 0.76, 1.95),
+        stone_warm,
+        coll,
+        0.18,
+    )
+    box(
+        "Observatory_Core_Plinth_Upper",
+        (sx, core_base_y + 0.91, sz),
+        (1.48, 0.34, 1.48),
+        stone_light,
+        coll,
+        0.12,
+    )
+    torus("Observatory_Core_Rune_Outer", (sx, core_base_y + 1.10, sz), 1.18, 0.055, gold, coll)
+    torus("Observatory_Core_Rune_Inner", (sx, core_base_y + 1.13, sz), 0.82, 0.035, bronze, coll)
+    ico(
+        "Observatory_Heart_Crystal",
+        (sx, core_base_y + 2.35, sz),
+        (0.48, 0.96, 0.43),
+        crystal,
+        coll,
+        3,
+        0.035,
+    )
+    for i in range(6):
+        a = i * math.tau / 6
+        shard = ico(
+            f"Observatory_Orbit_Shard_{i:02d}",
+            (sx + math.cos(a) * 1.18, core_base_y + 1.95 + 0.25 * (i % 2), sz + math.sin(a) * 1.18),
+            (0.11, 0.33, 0.11),
+            gold if i % 2 == 0 else crystal,
+            coll,
+            2,
+            0.04,
+        )
+        shard.rotation_euler[1] = -a
+
+    # Small rune markers around the courtyard guide the player toward the relic.
+    for i in range(8):
+        a = i * math.tau / 8
+        x, z = sx + math.cos(a) * 2.30, sz + math.sin(a) * 2.30
+        box(
+            f"Observatory_Floor_Inlay_{i:02d}",
+            (x, platform_top + 0.025, z),
+            (0.14, 0.035, 0.70),
+            bronze,
+            coll,
+            0.025,
+        ).rotation_euler[1] = -a
+
+    # Three warm crystal lamps give the landmark a focal point at dusk.
+    for i, degrees in enumerate((40, 160, 280)):
+        a = math.radians(degrees)
+        x, z = sx + math.cos(a) * 4.0, sz + math.sin(a) * 4.0
+        cylinder_between(
+            f"Observatory_Crystal_Stand_{i}",
+            (x, platform_top, z),
+            (x, platform_top + 1.10, z),
+            0.10, 0.045, bronze, coll, 8,
+        )
+        ico(
+            f"Observatory_Crystal_Lamp_{i}",
+            (x, platform_top + 1.28, z),
+            (0.16, 0.25, 0.16),
+            crystal,
+            coll,
+            2,
+            0.03,
+        )
 
 def create_trailhead_arch_and_camp(coll, mats, scene):
     """A readable entrance, wayfinding sign, small camp and warm lantern props."""
