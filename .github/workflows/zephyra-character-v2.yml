@@ -1,0 +1,67 @@
+name: Wildhaven Zephyra Character V2
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/blender/generate_zephyra_character_v2.py"
+      - ".github/workflows/zephyra-character-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-zephyra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+          blender --version
+      - name: Generate Zephyra V2 source, GLB and previews
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/zephyra-v2
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_zephyra_character_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/zephyra-v2" --render-size 1024
+      - name: Validate delivery package
+        run: |
+          set -euo pipefail
+          cd cloud_output/zephyra-v2
+          for f in \
+            WILDHAVEN_ZEPHYRA_CHARACTER_V2.blend \
+            zephyra_character_v2.glb \
+            zephyra_character_v2_manifest.json \
+            zephyra_hero_three_quarter.png \
+            zephyra_front.png \
+            zephyra_side.png \
+            zephyra_gameplay_back_three_quarter.png \
+            zephyra_silhouette.png; do
+            test -s "$f" || { echo "Missing deliverable: $f"; exit 1; }
+          done
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p=Path("zephyra_character_v2_manifest.json")
+          m=json.loads(p.read_text())
+          assert m["status"] == "created"
+          assert m["skins"] >= 1
+          assert m["glb_bytes"] > 50000
+          assert len(m["animations"]) >= 12
+          print("Verified Zephyra V2:", json.dumps({k:m[k] for k in ("blender_version","nodes","meshes","materials","skins","animations","glb_bytes")},ensure_ascii=False))
+          PY
+      - name: Upload review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-character-v2
+          path: cloud_output/zephyra-v2/
+          if-no-files-found: error
+          retention-days: 14
