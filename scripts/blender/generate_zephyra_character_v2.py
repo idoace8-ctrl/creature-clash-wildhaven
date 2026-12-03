@@ -348,7 +348,7 @@ def key_pose(action_name, poses, end_frame=32):
         pb.rotation_euler=rot
         pb.keyframe_insert(data_path="rotation_euler",frame=frame,group=bone_name)
     # Explicit action range and interpolation.
-    action.frame_range=(1,end_frame)
+    # Action frame range is derived from its keyframes by Blender; do not assign it.
     for fc in action.fcurves:
       for kp in fc.keyframe_points:
         kp.interpolation="BEZIER"
