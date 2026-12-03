@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 SEED = 20261203
 random.seed(SEED)
@@ -901,7 +901,18 @@ def scene_lighting(scene, coll):
 
 
 def aim(obj, target):
-    obj.rotation_euler=(Vector(target)-obj.location).to_track_quat("-Z","Y").to_euler()
+    # This art scene is authored Y-up. Build camera basis explicitly so the
+    # Blender Z-up default cannot introduce a 90-degree roll in previews.
+    forward = (Vector(target) - obj.location).normalized()
+    world_up = Vector((0, 1, 0))
+    right = world_up.cross(forward)
+    if right.length < 1e-6:
+        world_up = Vector((0, 0, 1))
+        right = world_up.cross(forward)
+    right.normalize()
+    up = forward.cross(right).normalized()
+    rotation = Matrix((right, up, -forward)).transposed().to_4x4()
+    obj.rotation_euler = rotation.to_euler()
 
 
 def make_camera(coll,name,loc,target,lens=48):
