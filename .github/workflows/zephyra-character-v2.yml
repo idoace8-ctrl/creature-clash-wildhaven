@@ -1,0 +1,69 @@
+name: Zephyra Character V2 Production
+
+on:
+  push:
+    branches:
+      - art/visual-master-v2
+    paths:
+      - ".github/workflows/zephyra-character-v2.yml"
+      - "scripts/blender/generate_zephyra_character_v2.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-zephyra:
+    name: Generate and validate Zephyra V2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out V2 branch
+        uses: actions/checkout@v4
+
+      - name: Install Blender and headless rendering libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+
+      - name: Compile-check production script
+        run: python3 -m py_compile scripts/blender/generate_zephyra_character_v2.py
+
+      - name: Generate editable Blender source, GLB and renders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+        run: |
+          mkdir -p cloud_output/zephyra-v2
+          blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_zephyra_character_v2.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/zephyra-v2" --render
+
+      - name: Verify required deliverables and manifest
+        run: |
+          set -euo pipefail
+          test -s cloud_output/zephyra-v2/Zephyra_Character_V2.blend
+          test -s cloud_output/zephyra-v2/zephyra_character_v2.glb
+          test -s cloud_output/zephyra-v2/zephyra_three_quarter.png
+          test -s cloud_output/zephyra-v2/zephyra_front.png
+          test -s cloud_output/zephyra-v2/zephyra_side.png
+          test -s cloud_output/zephyra-v2/zephyra_back.png
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("cloud_output/zephyra-v2")
+          m=json.loads((root/"zephyra_v2_manifest.json").read_text())
+          v=json.loads((root/"zephyra_v2_validation.json").read_text())
+          assert v["status"] == "passed", v
+          assert v["bone_count"] >= 20, v
+          assert set(["Idle","Walk","Sprint","Glide","Bond"]).issubset(v["animations"]), v
+          assert m["fidelity_tier"] == "articulated_stylized_blockout_not_final_sculpt", m
+          print(json.dumps({"validation":v,"fidelity_tier":m["fidelity_tier"]},indent=2))
+          PY
+
+      - name: Upload Zephyra V2 candidate package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-character-v2
+          path: cloud_output/zephyra-v2/
+          if-no-files-found: error
+          retention-days: 30
