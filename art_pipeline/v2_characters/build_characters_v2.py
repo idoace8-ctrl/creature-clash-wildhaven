@@ -641,7 +641,7 @@ def look_at(obj,target):
 def setup_render():
     scene=bpy.context.scene
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys() else "BLENDER_EEVEE"
-    scene.render.resolution_x=1400; scene.render.resolution_y=1400; scene.render.resolution_percentage=85
+    scene.render.resolution_x=1400; scene.render.resolution_y=1400; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGBA"
     scene.render.film_transparent=False
     scene.render.engine="BLENDER_EEVEE_NEXT" if hasattr(scene,"eevee") is False else scene.render.engine
@@ -657,9 +657,9 @@ def setup_render():
     def area(name,loc,power,color,size,target):
         d=bpy.data.lights.new(name,"AREA"); d.energy=power; d.color=color; d.shape="DISK"; d.size=size
         o=bpy.data.objects.new(name,d); scene.collection.objects.link(o); o.location=loc; look_at(o,target); return o
-    area("WH_Key_Warm",(4,-5,6),1100,(1.0,.78,.56),5,(0,0,1))
-    area("WH_Fill_Cool",(-4,-3,3.5),850,(.48,.75,1.0),4,(0,0,1))
-    area("WH_Rim", (1,3,5),1300,(.30,.78,1.0),3,(0,0,1))
+    area("WH_Key_Warm",(4,-5,6),650,(1.0,.82,.66),5,(0,0,1))
+    area("WH_Fill_Cool",(-4,-3,3.5),320,(.58,.78,1.0),4,(0,0,1))
+    area("WH_Rim", (1,3,5),700,(.38,.78,1.0),3,(0,0,1))
     cd=bpy.data.cameras.new("WH_Studio_Camera"); cam=bpy.data.objects.new("WH_Studio_Camera",cd); scene.collection.objects.link(cam); scene.camera=cam
     cd.lens=52
     return cam,floor
@@ -757,7 +757,8 @@ def render_views(coll, focus, prefix, cam):
     # Hide all character collections except current one.
     for c in scene.collection.children:
         if c.name.startswith("WH_V2_"): c.hide_render=(c!=coll)
-    targets={"front":(0,-5.7,1.05),"three_quarter":(4.4,-5.5,2.15),"side":(5.6,-.4,1.25),"back":(0,5.5,1.25)}
+    cam.data.lens=60
+    targets={"front":(0,-4.8,1.12),"three_quarter":(3.6,-4.7,2.05),"side":(4.9,-.35,1.25),"back":(0,4.8,1.25)}
     for suffix,(x,y,z) in targets.items():
         cam.location=(x,y,z); look_at(cam,focus)
         scene.render.filepath=str(OUT/(prefix+"_"+suffix+".png"))
