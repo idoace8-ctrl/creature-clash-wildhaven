@@ -334,13 +334,13 @@ def height(x, z):
     h = 0.62*math.sin(x*0.105)*math.cos(z*0.093)
     h += 0.42*math.sin((x+z)*0.16)
     h += 0.24*math.cos(z*0.23-x*0.07)
-    h += 4.2*math.exp(-(((x-30)**2)/260 + ((z-25)**2)/180))
-    h += 2.7*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
-    h += 1.8*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
+    h += 5.3*math.exp(-(((x-30)**2)/260 + ((z-25)**2)/180))
+    h += 3.6*math.exp(-(((x-4)**2)/220 + ((z+34)**2)/155))
+    h += 2.4*math.exp(-(((x-(-34))**2)/200 + ((z+26)**2)/220))
     # Lower, soften the river corridor and keep the main trail gently graded.
     h -= 1.05*math.exp(-((x-river_x(z))**2)/18.0)
     d = polyline_distance(x, z, PATH_POINTS)
-    h -= 0.24*math.exp(-(d*d)/5.0)
+    h -= 0.42*math.exp(-(d*d)/7.0)
     return h
 
 
@@ -1307,16 +1307,16 @@ def main():
     tree_spots=[]
     collision_circles=[]
     attempts=0
-    while len(tree_spots)<42 and attempts<2200:
+    while len(tree_spots)<54 and attempts<3200:
         attempts+=1
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         path_d=polyline_distance(x,z,PATH_POINTS)
         river_d=abs(x-river_x(z))
         shrine_d=math.hypot(x-33,z-27)
         spawn_d=math.hypot(x,z+16.0)
-        if path_d<5.8 or river_d<6.5 or shrine_d<9.8 or spawn_d<8.5:
+        if path_d<6.0 or river_d<6.5 or shrine_d<10.5 or spawn_d<9.5:
             continue
-        if any(math.hypot(x-a,z-b)<4.2 for a,b,_ in tree_spots):
+        if any(math.hypot(x-a,z-b)<3.9 for a,b,_ in tree_spots):
             continue
         tree_spots.append((x,z,random.uniform(0.78,1.28)))
     tree_instances=[]
@@ -1337,7 +1337,7 @@ def main():
     join_group(tree_instances,"EMV2_Tree_Clusters")
 
     # Bushes, ferns, grass, flowers and fallen timber create readable foreground detail.
-    for i in range(70):
+    for i in range(105):
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         if polyline_distance(x,z,PATH_POINTS)<3.2 or abs(x-river_x(z))<5.8:
             continue
@@ -1349,12 +1349,12 @@ def main():
         if i%5==0:
             group.append(ico("Shrub_Bloom",(x,y+0.74,z),(0.12,0.12,0.12),mats["flower_gold"],env,1))
         join_group(group,"EMV2_Shrub_Cluster")
-    for i in range(24):
+    for i in range(36):
         x,z=random.uniform(-40,40),random.uniform(-40,40)
         if polyline_distance(x,z,PATH_POINTS)>4.0 and abs(x-river_x(z))>5.5:
             make_fern(env,x,z,mats["leaf_light"],mats["leaf_dark"],random.uniform(0.65,1.15))
-    grass_field(env,[mats["grass_a"],mats["grass_b"],mats["grass_c"]],1000)
-    for i in range(42):
+    grass_field(env,[mats["grass_a"],mats["grass_b"],mats["grass_c"]],1500)
+    for i in range(60):
         x,z=random.uniform(-39,39),random.uniform(-39,39)
         if polyline_distance(x,z,PATH_POINTS)<3.0 or abs(x-river_x(z))<4.5:
             continue
@@ -1362,19 +1362,31 @@ def main():
 
     # Layered and irregular rock outcrops, not repeated cubes.
     rock_collision=[]
-    for i in range(86):
+    for i in range(110):
         x,z=random.uniform(-42,42),random.uniform(-42,42)
         river_d=abs(x-river_x(z))
         path_d=polyline_distance(x,z,PATH_POINTS)
         spawn_d=math.hypot(x,z+16.0)
-        if spawn_d<8.0:
+        if spawn_d<9.0:
             continue
         if i<34 and river_d>6.5:
             continue
         if i>=34 and (path_d<3.0 or river_d<4.5):
             continue
         sx,sy,sz=random.uniform(0.22,0.85),random.uniform(0.18,0.68),random.uniform(0.25,0.88)
-        create_rock(env,(x,height(x,z)+sy*0.48,z),(sx,sy,sz),random.choice([mats["stone"],mats["stone_warm"],mats["stone_light"]]),mats["moss"] if i%3==0 else mats["stone"])
+        rock_material=random.choice([mats["stone"],mats["stone_warm"],mats["stone_light"]])
+        moss_material=mats["moss"] if i%3==0 else mats["stone"]
+        create_rock(env,(x,height(x,z)+sy*0.48,z),(sx,sy,sz),rock_material,moss_material)
+        # Secondary stones turn isolated low-poly rocks into intentional natural clusters.
+        for pebble_index in range(random.randint(2,4)):
+            angle=random.random()*math.tau
+            distance=random.uniform(0.45,1.35)
+            px=x+math.cos(angle)*distance
+            pz=z+math.sin(angle)*distance
+            if polyline_distance(px,pz,PATH_POINTS)<2.8:
+                continue
+            psx,psy,psz=sx*random.uniform(0.32,0.55),sy*random.uniform(0.30,0.55),sz*random.uniform(0.32,0.56)
+            ico("Meadow_Rock_Pebble",(px,height(px,pz)+psy*0.45,pz),(psx,psy,psz),rock_material,env,1,0.10)
         rock_collision.append({
             "x": round(x, 3), "z": round(z, 3),
             "radius": round(0.9 * max(sx, sz), 3), "kind": "rock",
@@ -1536,11 +1548,11 @@ def main():
         },
         "counts":{
             "tree_clusters":len(tree_spots),
-            "grass_cluster_candidates":1000,
-            "shrub_clusters":70,
-            "fern_clusters":24,
-            "flower_patches":42,
-            "rock_outcrops":86,
+            "grass_cluster_candidates":1500,
+            "shrub_clusters":105,
+            "fern_clusters":36,
+            "flower_patches":60,
+            "rock_outcrops":110,
             "ambient_motes":32,
             "trailhead_arch":1,
             "signposts":1,
