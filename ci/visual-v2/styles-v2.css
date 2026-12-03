@@ -139,3 +139,46 @@
   #joystick-base { width: 104px; bottom: 48px; }
   #sprint-button { width: 58px; height: 58px; bottom: 54px; }
 }
+
+
+/* Final player-facing cleanup for the Visual V2 preview. */
+#fps-readout { display: none !important; }
+.aquoris-actions {
+  bottom: max(236px, calc(env(safe-area-inset-bottom) + 224px));
+  width: min(340px, 48vw);
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.zephyra-actions {
+  bottom: max(172px, calc(env(safe-area-inset-bottom) + 160px));
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.aquoris-actions button,
+.zephyra-actions button {
+  min-width: 92px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 14px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .055em;
+  white-space: nowrap;
+}
+.aquoris-actions button {
+  background: linear-gradient(180deg, rgba(12, 63, 67, .96), rgba(6, 36, 43, .96));
+}
+.zephyra-actions button {
+  background: linear-gradient(180deg, rgba(22, 67, 57, .96), rgba(9, 36, 33, .96));
+}
+@media (max-width: 760px) {
+  .aquoris-actions { width: auto; }
+  .aquoris-actions button,
+  .zephyra-actions button { min-width: 86px; min-height: 38px; font-size: 8px; }
+}
+@media (max-height: 420px) {
+  .aquoris-actions { bottom: 178px; }
+  .zephyra-actions { bottom: 124px; }
+  .aquoris-actions button,
+  .zephyra-actions button { min-height: 32px; min-width: 82px; font-size: 7px; }
+}
