@@ -414,29 +414,84 @@ jobs:
           curl -fsS http://127.0.0.1:4173/ > /dev/null
           cat > visual-v2-smoke.mjs <<'JS'
           import { chromium } from 'playwright';
+
           const browser = await chromium.launch({
             headless: true,
             args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader'],
           });
-          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-          let worldLoaded = false;
-          const failures = [];
-          page.on('console', (message) => {
-            if (message.type() === 'error') failures.push(message.text());
-            if (message.text().includes('Emerald Meadows V2 loaded:')) worldLoaded = true;
-          });
-          page.on('pageerror', (error) => failures.push(error.message));
-          await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
-          await page.waitForTimeout(12000);
-          await page.screenshot({ path: 'runtime-v2-preview.png', fullPage: true });
-          const fatal = await page.locator('#fatal-overlay').evaluate((el) =>
-            el instanceof HTMLElement && !el.classList.contains('hidden')
-          ).catch(() => false);
-          await browser.close();
-          if (fatal) throw new Error('Foundation 0.8 fatal startup overlay was shown.');
-          if (!worldLoaded) throw new Error('The V2 environment GLB and collision manifest did not finish loading.');
-          if (failures.length) throw new Error('Browser console errors: ' + failures.join(' | '));
-          console.log('Visual V2 runtime smoke test passed: generated world GLB loaded in Chromium.');
+
+          async function verifyViewport(width, height, screenshot) {
+            const page = await browser.newPage({ viewport: { width, height } });
+            const failures = [];
+            const signals = { world: false, hero: false, wind: false, bond: false, water: false };
+            page.on('console', (message) => {
+              if (message.type() === 'error') failures.push(message.text());
+              const line = message.text();
+              if (line.includes('Emerald Meadows V2 loaded:')) signals.world = true;
+              if (line.includes('Rigged Explorer V2 loaded with')) signals.hero = true;
+              if (line.includes('Visual V2 wind effect kit ready')) signals.wind = true;
+              if (line.includes('Visual V2 bond effect kit ready')) signals.bond = true;
+              if (line.includes('Visual V2 water effect kit ready')) signals.water = true;
+            });
+            page.on('pageerror', (error) => failures.push(error.message));
+
+            await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 60000 });
+            await page.waitForTimeout(18000);
+            await page.screenshot({ path: screenshot, fullPage: true });
+
+            const fatal = await page.locator('#fatal-overlay').evaluate((el) =>
+              el instanceof HTMLElement && !el.classList.contains('hidden')
+            ).catch(() => false);
+            if (fatal) throw new Error('Foundation 0.8 fatal startup overlay was shown.');
+
+            const hud = await page.evaluate(() => {
+              const rect = (selector) => {
+                const el = document.querySelector(selector);
+                if (!(el instanceof HTMLElement)) return null;
+                const r = el.getBoundingClientRect();
+                return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+              };
+              return {
+                viewport: { width: window.innerWidth, height: window.innerHeight },
+                aquoris: rect('.aquoris-actions'),
+                zephyra: rect('.zephyra-actions'),
+                joystick: rect('#joystick-base'),
+                sprint: rect('#sprint-button'),
+                fps: rect('#fps-readout'),
+              };
+            });
+
+            for (const name of ['aquoris', 'zephyra', 'joystick', 'sprint']) {
+              const box = hud[name];
+              if (!box) throw new Error(`Missing HUD element: ${name}`);
+              if (box.x < -1 || box.y < -1 || box.right > width + 1 || box.bottom > height + 1) {
+                throw new Error(`HUD element outside viewport (${width}x${height}): ${name} ${JSON.stringify(box)}`);
+              }
+            }
+            const a = hud.aquoris, z = hud.zephyra;
+            const overlap = !(a.right <= z.x || z.right <= a.x || a.bottom <= z.y || z.bottom <= a.y);
+            if (overlap) throw new Error('Aquoris and Zephyra action rows overlap: ' + JSON.stringify(hud));
+            if (hud.fps && hud.fps.width > 0 && hud.fps.height > 0) {
+              throw new Error('Developer FPS chip is still visible in the player HUD.');
+            }
+
+            await page.close();
+            if (!signals.world) throw new Error('V2 world GLB and collision manifest did not load.');
+            if (!signals.hero) throw new Error('Rigged Explorer V2 with its idle/walk/run clips did not load.');
+            if (!signals.wind || !signals.bond || !signals.water) {
+              throw new Error('One or more V2 effect kits did not load: ' + JSON.stringify(signals));
+            }
+            if (failures.length) throw new Error('Browser console errors: ' + failures.join(' | '));
+            return { signals, hud };
+          }
+
+          try {
+            const desktop = await verifyViewport(1440, 900, 'runtime-v2-desktop.png');
+            const mobile = await verifyViewport(800, 360, 'runtime-v2-mobile.png');
+            console.log('Visual V2 runtime smoke passed:', JSON.stringify({ desktop, mobile }));
+          } finally {
+            await browser.close();
+          }
           JS
           node visual-v2-smoke.mjs
 
@@ -447,7 +502,8 @@ jobs:
           name: wildhaven-foundation-0.8-visual-v2-preview
           path: |
             .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/
-            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-preview.png
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-desktop.png
+            .ci/source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/runtime-v2-mobile.png
             .ci/visual-v2-preview.log
             .ci/art-v2/
           if-no-files-found: warn
