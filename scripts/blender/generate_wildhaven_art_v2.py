@@ -1190,6 +1190,12 @@ def main():
         "ice_emissive": make_material("MAT_VFX_Ice_Cyan", (0.35, 0.90, 0.88), 0.22, 0.0, (0.12, 0.65, 0.62), 1.5),
     }
 
+    # Use the terrain's authored vertex colors (subtle elevation/slope variation) in the actual shader.
+    ground_bsdf = mats["grass_ground"].node_tree.nodes.get("Principled BSDF")
+    terrain_color = mats["grass_ground"].node_tree.nodes.new("ShaderNodeVertexColor")
+    terrain_color.layer_name = "MeadowTint"
+    mats["grass_ground"].node_tree.links.new(terrain_color.outputs["Color"], ground_bsdf.inputs["Base Color"])
+
     env_objects = create_environment(env_coll, mats)
     env_objects.extend(add_visual_upgrade(env_coll, mats))
     arm, zephyra_meshes, zephyra_parts = create_zephyra(char_coll, mats)
@@ -1244,9 +1250,9 @@ def main():
     lighting_coll.objects.link(hero_camera)
     # Zephyra faces +Z; place the hero camera on that side to show her face and eyes.
     # Side-biased three-quarter view exposes the quadruped silhouette, leg placement and three tails.
-    hero_camera.location = (9.5, 3.2, 1.1)
-    aim_camera(hero_camera, (0, 1.05, -0.2))
-    hero_camera.data.lens = 48
+    hero_camera.location = (5.8, 3.0, 8.2)
+    aim_camera(hero_camera, (0, 1.12, 0.10))
+    hero_camera.data.lens = 52
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
