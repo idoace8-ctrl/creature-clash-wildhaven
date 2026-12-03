@@ -479,9 +479,11 @@ def create_tree_proto(coll, bark, leaf_dark, leaf_mid, leaf_light, variant=0):
             scaled_size,
             material,
             coll,
-            3,
-            0.15 if index % 2 == 0 else 0.12,
+            2,
+            0.24 if index % 2 == 0 else 0.20,
         ))
+        for face in parts[-1].data.polygons:
+            face.use_smooth = False
     return join_group(parts, f"Tree_Prototype_V{variant+1}")
 
 def join_group(objects, name):
@@ -518,13 +520,13 @@ def grass_field(coll, materials, count=720):
         blade_count = random.randint(5,7)
         for _b in range(blade_count):
             angle = random.random()*math.tau
-            length = random.uniform(0.24,0.58)
-            width = random.uniform(0.055,0.105)
+            length = random.uniform(0.13,0.30)
+            width = random.uniform(0.07,0.13)
             dx,dz = math.cos(angle),math.sin(angle)
             lean = random.uniform(0.035,0.19)
             lateral = Vector((-dz,0,dx))
             base = Vector((x+random.uniform(-0.13,0.13),base_y,z+random.uniform(-0.13,0.13)))
-            mid = base + Vector((dx*lean*0.55,length*0.66,dz*lean*0.55))
+            mid = base + Vector((dx*lean*0.55,length*0.62,dz*lean*0.55))
             tip = base + Vector((dx*lean,length,dz*lean))
             base_width = lateral * width
             mid_width = lateral * (width*0.62)
@@ -1058,49 +1060,91 @@ def create_trailhead_arch_and_camp(coll, mats, scene):
 
 
 def create_boundary_ridges(coll, mats):
-    """Layered distant rock banks soften the square test tile and frame the horizon."""
-    ridge_points = [
-        (-44,-42),(-45,-30),(-45,-16),(-46,-2),(-45,12),(-44,27),(-41,42),
-        (-30,45),(-16,46),(0,46),(16,46),(31,45),(43,40),
-        (45,27),(46,12),(46,-2),(45,-17),(44,-32),(40,-43),
-        (26,-45),(10,-46),(-7,-46),(-24,-45),(-38,-44),
-    ]
-    for index,(x,z) in enumerate(ridge_points):
-        y=height(x,z)
-        base_height=random.uniform(2.4,4.4)
-        sx=random.uniform(3.2,5.8)
-        sz=random.uniform(3.5,6.8)
-        scale=(sx,base_height,sz)
-        create_rock(
-            coll,
-            (x,y+base_height*0.38,z),
-            scale,
-            mats["stone"] if index%2 else mats["stone_warm"],
-            mats["moss"] if index%3==0 else mats["stone"],
+    """Continuous rolling green-and-stone ridge that hides the square tile edge."""
+    count = 160
+    angles = [math.tau * i / count for i in range(count)]
+    rows = [[], [], []]
+    verts, faces, material_ids = [], [], []
+
+    def superellipse(angle, scale):
+        c, sn = math.cos(angle), math.sin(angle)
+        # A soft square footprint rather than a round arena boundary.
+        return (
+            43.0 * scale * math.copysign(abs(c) ** 0.78, c),
+            43.0 * scale * math.copysign(abs(sn) ** 0.78, sn),
         )
-        # Secondary broken shoulders make the ridge read as a continuous natural edge.
-        for side in (-1,1):
-            px=x+side*random.uniform(2.5,4.0)
-            pz=z+random.uniform(-1.5,1.5)
-            small_scale=(sx*0.48,base_height*0.55,sz*0.48)
-            create_rock(
-                coll,
-                (px,height(px,pz)+small_scale[1]*0.40,pz),
-                small_scale,
-                mats["stone_warm"] if side<0 else mats["stone"],
-                mats["moss"],
-            )
-        if index%2==0:
+
+    for i, angle in enumerate(angles):
+        x, z = superellipse(angle, 1.0)
+        wave = (
+            2.35
+            + 1.15 * math.sin(angle * 3.0 + 0.4)
+            + 0.72 * math.sin(angle * 7.0 - 0.6)
+            + 0.36 * math.sin(angle * 13.0 + 1.1)
+        )
+        crest_height = max(1.5, wave)
+        # Inner foot, irregular crest and outer foot create a connected hillside.
+        for row_index, scale, rise in [
+            (0, 0.91, 0.10),
+            (1, 1.00, crest_height),
+            (2, 1.075, 0.18),
+        ]:
+            px, pz = superellipse(angle, scale)
+            py = height(px, pz) + rise
+            rows[row_index].append((px, py, pz))
+    verts = rows[0] + rows[1] + rows[2]
+    for i in range(count):
+        nxt = (i + 1) % count
+        a, b = i, nxt
+        c, d = count + nxt, count + i
+        faces.append((a, b, c, d))
+        material_ids.append(0)
+        a, b = count + i, count + nxt
+        c, d = 2 * count + nxt, 2 * count + i
+        faces.append((a, b, c, d))
+        material_ids.append(1 if i % 5 == 0 else 0)
+    ridge = mesh_object(
+        "EMV2_Continuous_Meadow_Ridge",
+        verts,
+        faces,
+        [mats["ground"], mats["stone"]],
+        coll,
+        smooth=True,
+    )
+    for index, poly in enumerate(ridge.data.polygons):
+        poly.material_index = material_ids[index]
+
+    # Sparse, embedded stone shoulders break the crest at selected landmarks.
+    for i in range(0, count, 14):
+        angle = angles[i]
+        x, z = superellipse(angle, 0.985)
+        y = height(x, z) + 0.55
+        scale = (
+            random.uniform(1.0, 1.7),
+            random.uniform(0.8, 1.4),
+            random.uniform(1.0, 1.8),
+        )
+        rock = ico(
+            "Ridge_Embedded_Stone",
+            (x, y, z),
+            scale,
+            mats["stone_warm"] if i % 2 == 0 else mats["stone"],
+            coll,
+            2,
+            0.23,
+        )
+        for polygon in rock.data.polygons:
+            polygon.use_smooth = False
+        if i % 2 == 0:
             ico(
                 "Ridge_Shrub_Crown",
-                (x+0.8,y+base_height*1.1,z-0.4),
-                (1.3,0.85,1.1),
+                (x + 0.55, y + 0.85, z - 0.35),
+                (0.85, 0.50, 0.82),
                 mats["leaf_dark"],
                 coll,
                 2,
-                0.10,
+                0.18,
             )
-
 
 def create_wind_vfx(coll,wind,ice,gold):
     objs=[]
