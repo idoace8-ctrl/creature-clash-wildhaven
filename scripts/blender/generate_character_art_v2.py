@@ -302,11 +302,11 @@ def setup_render():
     w=scene.world.node_tree;w.nodes['Background'].inputs['Color'].default_value=(.11,.15,.22,1);w.nodes['Background'].inputs['Strength'].default_value=.35
     def area(name,loc,power,color,size,target):
         bpy.ops.object.light_add(type='AREA',location=loc);l=bpy.context.object;l.name=name;l.data.energy=power;l.data.color=color;l.data.shape='DISK';l.data.size=size;l.rotation_euler=(Vector(target)-l.location).to_track_quat('-Z','Y').to_euler()
-    area('Key_Warm_Softbox',(4,5,6),850,(1.0,.78,.56),5,(0,1,0))
-    area('Fill_Cool_Softbox',(-4,3,2),600,(.48,.72,1.0),4,(0,1,0))
-    area('Rim_Cyan',(-1,4,-4),1000,(.22,.82,1.0),3,(0,1,0))
+    area('Key_Warm_Softbox',(4,-5,6),850,(1.0,.78,.56),5,(0,0,1))
+    area('Fill_Cool_Softbox',(-4,-3,4),600,(.48,.72,1.0),4,(0,0,1))
+    area('Rim_Cyan',(-1,4,4),1000,(.22,.82,1.0),3,(0,0,1))
     scene.view_settings.view_transform='AgX'
-    bpy.ops.mesh.primitive_plane_add(size=200,location=(0,-.03,0));floor=bpy.context.object;floor.name='Studio_Floor';floor.hide_select=True
+    bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.03));floor=bpy.context.object;floor.name='Studio_Floor';floor.hide_select=True
     fm=bpy.data.materials.new('Studio_Floor_Matte');fm.diffuse_color=(.09,.12,.16,1);fm.use_nodes=True;fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.09,.12,.16,1);fm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.9;floor.data.materials.append(fm)
 def camera_for(target,scale,loc):
     bpy.ops.object.camera_add(location=loc);cam=bpy.context.object;cam.name='Preview_Camera';cam.data.type='ORTHO';cam.data.ortho_scale=scale
@@ -333,15 +333,20 @@ def render_preview(filename,target,scale,loc):
 def main():
     clear_scene();init_materials();setup_render()
     tr,tm=build_trainer();ze,zm=build_zephyra()
+    # The modelling helpers use a Y-up local convention; rotate both rigs into Blender's Z-up world.
+    # glTF export then performs Blender Z-up -> glTF Y-up conversion.
+    for rig in (tr,ze):
+        rig.rotation_mode='XYZ';rig.rotation_euler[0]=math.radians(90)
+        rig['wildhaven_axis_conversion']='local Y-up -> Blender Z-up (+90deg X); glTF exporter converts to Y-up'
     tr.location.x=-2.4;ze.location.x=2.0
     tr.location=(0,0,0);export_character(tr,tm,OUT/'wildhaven_trainer_v2.glb',(ze,));tr.location.x=-2.4
     ze.location=(0,0,0);export_character(ze,zm,OUT/'wildhaven_zephyra_v2.glb',(tr,));ze.location.x=2.0
     ze.hide_render=True;zm.hide_render=True;tr.location=(0,0,0)
-    render_preview('trainer_v2_preview.png',(0,.9,0),2.3,(3,2.8,5))
+    render_preview('trainer_v2_preview.png',(0,0,.9),2.3,(3,-5,2.8))
     ze.hide_render=False;zm.hide_render=False;tr.hide_render=True;tm.hide_render=True;tr.location.x=-2.4;ze.location=(0,0,0)
-    render_preview('zephyra_v2_preview.png',(0,.95,0),4.8,(4,2.7,6))
+    render_preview('zephyra_v2_preview.png',(0,0,.95),4.8,(4,-6,2.7))
     tr.hide_render=False;tm.hide_render=False;tr.location.x=-2.4;ze.location.x=2.0
-    camera_for((0,.95,0),7.6,(6,3.5,9));bpy.context.scene.render.filepath=str(OUT/'trainer_zephyra_hero_v2.png');bpy.ops.render.render(write_still=True)
+    camera_for((0,0,.95),7.6,(6,-9,3.5));bpy.context.scene.render.filepath=str(OUT/'trainer_zephyra_hero_v2.png');bpy.ops.render.render(write_still=True)
     bpy.ops.object.select_all(action='DESELECT');bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'WILDHAVEN_CHARACTER_ART_V2.blend'))
     ti=parse_glb(OUT/'wildhaven_trainer_v2.glb');zi=parse_glb(OUT/'wildhaven_zephyra_v2.glb')
     et={'WH_Trainer_Idle','WH_Trainer_Walk','WH_Trainer_Sprint','WH_Trainer_Bond'}
