@@ -465,9 +465,12 @@ def main():
     render_views(zephyra_coll,(0,.25,1.0),"zephyra",cam)
     # Restore both collections for a combined hero scene and save editable blend.
     for c in (trainer_coll,zephyra_coll): c.hide_render=False
+    # Separate the two characters for the hero review render; individual GLBs remain origin-centred.
+    trainer_arm.location.x=-0.92
+    zephyra_arm.location.x=0.98
     scene=bpy.context.scene
     scene.render.resolution_x=1800; scene.render.resolution_y=1200; scene.render.resolution_percentage=85
-    cam.location=(4.6,-7.0,3.4); look_at(cam,(0,0.1,1.0))
+    cam.location=(4.1,-7.6,3.25); look_at(cam,(0.0,0.05,1.0))
     scene.render.filepath=str(OUT/"trainer_zephyra_hero_review.png")
     bpy.ops.render.render(write_still=True)
     REPORT["outputs"]["trainer_zephyra_hero_review.png"]={"bytes":(OUT/"trainer_zephyra_hero_review.png").stat().st_size}
