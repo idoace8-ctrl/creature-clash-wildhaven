@@ -160,6 +160,68 @@ def tube_path(name, points, radii, bone_names, material, coll, arm):
     mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm; ob.parent=arm
     return ob
 
+
+def weighted_vertex_groups(ob, arm, weight_fn):
+    """Create normalized multi-bone weights from each mesh vertex's local position."""
+    bucket={}
+    for v in ob.data.vertices:
+        weights=weight_fn(v.co)
+        weights={k:max(0.0,float(w)) for k,w in weights.items() if w>1e-5}
+        total=sum(weights.values())
+        if total<=0: continue
+        for name,value in weights.items():
+            bucket.setdefault(name,[]).append((v.index,value/total))
+    for name,items in bucket.items():
+        if name not in arm.data.bones:
+            raise RuntimeError("Weight map references missing bone: "+name)
+        vg=ob.vertex_groups.new(name=name)
+        for idx,value in items: vg.add([idx],value,"REPLACE")
+    mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm
+    ob.parent=arm
+    return ob
+
+def organic_union(name, pieces, material, coll, arm, weight_fn, voxel=.035):
+    """Fuse overlapping anatomical volumes into one smooth, weighted organic surface."""
+    objs=[]
+    for i,(loc,scale) in enumerate(pieces):
+        ob=ellipsoid(name+"_volume_%02d"%i,loc,scale,material,coll,seg=28,rings=20)
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True); bpy.context.view_layer.objects.active=ob
+        bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+        objs.append(ob)
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in objs: ob.select_set(True)
+    active=objs[0]; bpy.context.view_layer.objects.active=active
+    bpy.ops.object.join()
+    active.name=name
+    active.data.remesh_voxel_size=voxel
+    bpy.ops.object.voxel_remesh()
+    smooth=active.modifiers.new("WH_Organic_Surface_Smooth","SMOOTH")
+    smooth.factor=1.15; smooth.iterations=4
+    bpy.context.view_layer.objects.active=active
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    for poly in active.data.polygons: poly.use_smooth=True
+    weighted_vertex_groups(active,arm,weight_fn)
+    return active
+
+def loft_torso(name, rings, material, coll, arm, weight_fn, sides=32):
+    """Create a continuous tailored torso shell from elliptical cross-section rings."""
+    verts=[]; faces=[]
+    for z,rx,ry in rings:
+        for j in range(sides):
+            a=2*pi*j/sides
+            verts.append((rx*cos(a),ry*sin(a),z))
+    for i in range(len(rings)-1):
+        for j in range(sides):
+            a=i*sides+j; b=i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.append(tuple(range(sides-1,-1,-1)))
+    faces.append(tuple((len(rings)-1)*sides+j for j in range(sides)))
+    ob=mesh_obj(name,verts,faces,material,coll,smooth=True)
+    sub=ob.modifiers.new("WH_Tunic_Subdivision","SUBSURF"); sub.levels=2; sub.render_levels=2
+    weighted_vertex_groups(ob,arm,weight_fn)
+    return ob
+
 def create_human_armature(coll):
     B=[
     ("root",(0,0,0),(0,0,.2),None),
@@ -188,10 +250,20 @@ def create_human_armature(coll):
 def build_trainer():
     coll=collection("WH_V2_TRAINER")
     arm=create_human_armature(coll)
-    # Core silhouette: tapered layered torso.
-    ellipsoid("Trainer_Tunic_Torso",(0,0,1.22),(.34,.23,.43),M["cream"],coll,arm,"spine")
-    ellipsoid("Trainer_Chest_Layer",(0,-.012,1.37),(.37,.235,.22),M["linen"],coll,arm,"chest")
-    ellipsoid("Trainer_Pelvis_Cloth",(0,.005,.91),(.30,.21,.22),M["pants"],coll,arm,"pelvis")
+    # Tailored torso: continuous elliptical garment shell instead of stacked round primitives.
+    def trainer_torso_weights(v):
+        z=v.z
+        if z<.98: return {"pelvis":1.0}
+        if z<1.13:
+            t=(z-.98)/.15; return {"pelvis":1.0-t,"spine":t}
+        if z<1.39:
+            t=(z-1.13)/.26; return {"spine":1.0-t,"chest":t}
+        t=min(1.0,max(0.0,(z-1.39)/.10)); return {"chest":1.0-t,"neck":t}
+    loft_torso("Trainer_Tunic_Torso",
+       [(.84,.23,.16),(.92,.27,.18),(1.02,.285,.19),(1.14,.31,.20),
+        (1.28,.35,.215),(1.38,.34,.19),(1.45,.24,.15),(1.49,.13,.11)],
+       M["cream"],coll,arm,trainer_torso_weights)
+    ellipsoid("Trainer_Linen_Yoke",(0,-.145,1.36),(.285,.062,.105),M["linen"],coll,arm,"chest",seg=28,rings=16)
     ellipsoid("Trainer_Neck",(0,-.015,1.49),(.115,.12,.15),M["skin"],coll,arm,"neck")
     ellipsoid("Trainer_Head",(0,-.035,1.66),(.225,.205,.265),M["skin"],coll,arm,"head",seg=32,rings=24)
     # Face toward -Y.
@@ -286,16 +358,33 @@ def create_zephyra_armature(coll):
 def build_zephyra():
     coll=collection("WH_V2_ZEPHYRA")
     arm=create_zephyra_armature(coll)
-    # Main anatomy, front points toward -Y.
-    ellipsoid("Zephyra_Main_Body",(0,.12,1.02),(.43,.78,.36),M["fur"],coll,arm,"spine",rotation=(0,0,0),seg=32,rings=20)
-    ellipsoid("Zephyra_Chest",(0,-.35,1.06),(.43,.49,.39),M["fur_light"],coll,arm,"chest",seg=32,rings=20)
-    ellipsoid("Zephyra_Haunch_L",(-.24,.55,.98),(.30,.39,.34),M["fur_warm"],coll,arm,"pelvis")
-    ellipsoid("Zephyra_Haunch_R",(.24,.55,.98),(.30,.39,.34),M["fur"],coll,arm,"pelvis")
-    ellipsoid("Zephyra_Neck",(0,-.64,1.20),(.32,.38,.36),M["fur_light"],coll,arm,"neck")
-    ellipsoid("Zephyra_Head",(0,-.91,1.31),(.38,.34,.32),M["fur_light"],coll,arm,"head",seg=32,rings=20)
+    # Fuse torso, chest, haunches, neck and skull into one smooth organic silhouette.
+    def zephyra_body_weights(v):
+        y=v.y
+        if y<-.78: return {"head":1.0}
+        if y<-.58:
+            t=(y+.78)/.20; return {"head":t,"neck":1.0-t}
+        if y<-.34:
+            t=(y+.58)/.24; return {"neck":1.0-t,"chest":t}
+        if y<-.02:
+            t=(y+.34)/.32; return {"chest":1.0-t,"spine":t}
+        if y<.40:
+            t=(y+.02)/.42; return {"spine":1.0-t,"pelvis":t}
+        return {"pelvis":1.0}
+    organic_union("Zephyra_Organic_Body",[
+      ((0,.12,1.02),(.43,.78,.36)),
+      ((0,-.35,1.06),(.43,.49,.39)),
+      ((-.24,.55,.98),(.30,.39,.34)),
+      ((.24,.55,.98),(.30,.39,.34)),
+      ((0,-.64,1.20),(.32,.38,.36)),
+      ((0,-.91,1.31),(.38,.34,.32))
+    ],M["fur"],coll,arm,zephyra_body_weights,voxel=.032)
+    ellipsoid("Zephyra_Chest_Bib",(0,-.70,1.00),(.27,.045,.22),M["fur_light"],coll,arm,"chest",seg=28,rings=18)
+    ellipsoid("Zephyra_Face_Cream",(0,-1.155,1.22),(.235,.045,.14),M["fur_light"],coll,arm,"head",seg=28,rings=18)
     ellipsoid("Zephyra_Forehead_Mask",(0,-1.12,1.36),(.30,.18,.17),M["mask"],coll,arm,"head")
-    ellipsoid("Zephyra_Muzzle",(0,-1.22,1.20),(.22,.19,.14),M["fur_light"],coll,arm,"head")
-    ellipsoid("Zephyra_Nose",(0,-1.385,1.22),(.075,.045,.055),M["mask"],coll,arm,"head")
+    ellipsoid("Zephyra_Muzzle",(0,-1.255,1.205),(.19,.105,.115),M["fur_light"],coll,arm,"head",seg=28,rings=18)
+    ellipsoid("Zephyra_Nose",(0,-1.355,1.235),(.055,.032,.040),M["mask"],coll,arm,"head",seg=16,rings=12)
+    ellipsoid("Zephyra_Chin",(0,-1.20,1.145),(.14,.085,.055),M["fur_light"],coll,arm,"head",seg=20,rings=12)
     # Eyes layered for readable expression.
     for side,label in [(-1,"L"),(1,"R")]:
         ellipsoid("Zephyra_EyeSocket_"+label,(side*.235,-1.105,1.34),(.095,.045,.095),M["mask"],coll,arm,"head",seg=20,rings=14)
@@ -306,14 +395,34 @@ def build_zephyra():
         ellipsoid("Zephyra_Cheek_"+label,(side*.30,-.98,1.18),(.15,.19,.16),M["fur"],coll,arm,"head")
         leaf_mesh("Zephyra_Ear_"+label,(side*.16,-.88,1.48),(side*.27,-.96,1.91),.13,M["fur_warm"],coll,arm,"ear."+label)
         leaf_mesh("Zephyra_Ear_Inner_"+label,(side*.17,-1.005,1.52),(side*.25,-1.045,1.82),.055,M["teal_fur"],coll,arm,"ear."+label)
-        # Front and hind leg segments, each weighted to its own articulated bone.
+        # Each leg is fused from overlapping anatomical volumes into one continuous weighted limb.
         fy=-.42; hy=.57
-        cylinder_between("Zephyra_Front_Upper_"+label,(side*.31,fy,.89),(side*.34,fy,.49),.13,.105,M["fur"],coll,arm,"front_upper."+label)
-        cylinder_between("Zephyra_Front_Lower_"+label,(side*.34,fy,.49),(side*.35,fy-.06,.18),.095,.075,M["fur_light"],coll,arm,"front_lower."+label)
-        ellipsoid("Zephyra_Front_Paw_"+label,(side*.35,fy-.12,.13),(.14,.19,.10),M["fur_light"],coll,arm,"front_paw."+label)
-        cylinder_between("Zephyra_Hind_Upper_"+label,(side*.31,hy,.88),(side*.35,hy+.06,.49),.15,.11,M["fur_warm"],coll,arm,"hind_upper."+label)
-        cylinder_between("Zephyra_Hind_Lower_"+label,(side*.35,hy+.06,.49),(side*.35,hy-.02,.18),.10,.075,M["fur"],coll,arm,"hind_lower."+label)
-        ellipsoid("Zephyra_Hind_Paw_"+label,(side*.35,hy-.10,.13),(.15,.19,.10),M["fur_light"],coll,arm,"hind_paw."+label)
+        def front_leg_weights(v):
+            z=v.z
+            if z>.58: return {"front_upper."+label:1.0}
+            if z>.28:
+                t=(.58-z)/.30; return {"front_upper."+label:1.0-t,"front_lower."+label:t}
+            if z>.16:
+                t=(.28-z)/.12; return {"front_lower."+label:1.0-t,"front_paw."+label:t}
+            return {"front_paw."+label:1.0}
+        organic_union("Zephyra_Front_Leg_"+label,[
+          ((side*.31,fy,.68),(.125,.16,.25)),
+          ((side*.34,fy-.025,.38),(.095,.125,.22)),
+          ((side*.35,fy-.13,.14),(.13,.18,.10))
+        ],M["fur_light"],coll,arm,front_leg_weights,voxel=.024)
+        def hind_leg_weights(v):
+            z=v.z
+            if z>.58: return {"hind_upper."+label:1.0}
+            if z>.28:
+                t=(.58-z)/.30; return {"hind_upper."+label:1.0-t,"hind_lower."+label:t}
+            if z>.16:
+                t=(.28-z)/.12; return {"hind_lower."+label:1.0-t,"hind_paw."+label:t}
+            return {"hind_paw."+label:1.0}
+        organic_union("Zephyra_Hind_Leg_"+label,[
+          ((side*.31,hy,.68),(.15,.22,.25)),
+          ((side*.35,hy+.025,.38),(.105,.13,.21)),
+          ((side*.35,hy-.10,.14),(.135,.18,.10))
+        ],M["fur"],coll,arm,hind_leg_weights,voxel=.024)
         # claws at the toe tips
         for j in (-1,0,1):
             ellipsoid("Zephyra_Claw_"+label,(side*.35+j*.065,fy-.28,.105),(.025,.055,.025),M["claw"],coll,arm,"front_paw."+label,seg=10,rings=6)
@@ -322,10 +431,10 @@ def build_zephyra():
         x=(-1 if i%2 else 1)*random.uniform(.18,.36)
         y=-.48+random.uniform(-.15,.25); z=1.22+random.uniform(-.05,.12)
         leaf_mesh("Zephyra_Mane_Tuft_%02d"%i,(x,y,z),(x*1.25,y-.18,z+random.uniform(.06,.22)),.09,M["fur_light"] if i%2 else M["fur"],coll,arm,"neck")
-    # Wind glider fins on both flanks, articulated to chest.
+    # Glider fins are rounded, tapered three-dimensional blades rather than paper-thin triangles.
     for side,label in [(-1,"L"),(1,"R")]:
-        leaf_mesh("Zephyra_Glider_Fin_"+label,(side*.32,.0,1.24),(side*.95,.34,1.53),.24,M["teal_fur"],coll,arm,"fin."+label)
-        leaf_mesh("Zephyra_Glider_Fin_Inlay_"+label,(side*.39,.0,1.28),(side*.87,.31,1.51),.045,M["cyan"],coll,arm,"fin."+label)
+        ellipsoid("Zephyra_Glider_Fin_"+label,(side*.61,.11,1.36),(.38,.095,.15),M["teal_fur"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=28,rings=16)
+        ellipsoid("Zephyra_Glider_Fin_Ridge_"+label,(side*.68,.025,1.40),(.27,.022,.035),M["cyan"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=20,rings=10)
     # Three volumetric plume tails with ring-weighted independent chains.
     tail_defs=[
       ("left", [(-.22,.73,1.02),(-.31,1.00,1.13),(-.42,1.35,1.28),(-.60,1.70,1.47),(-.73,1.98,1.62)], [.12,.17,.19,.21,.06],["tail_L_01","tail_L_01","tail_L_02","tail_L_03","tail_L_03"]),
@@ -416,6 +525,12 @@ def parse_glb(path):
     return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
 
 def export_character(arm, coll, name, expected):
+    # Mute every other armature's NLA tracks so this GLB receives only its own character clips.
+    muted=[]
+    for other in bpy.context.scene.objects:
+        if other.type=="ARMATURE" and other is not arm and other.animation_data:
+            for track in other.animation_data.nla_tracks:
+                muted.append((track,track.mute)); track.mute=True
     bpy.ops.object.select_all(action="DESELECT")
     selected=[]
     for ob in coll.objects:
@@ -429,6 +544,7 @@ def export_character(arm, coll, name, expected):
     for k,v in options.items():
         if k in props: kwargs[k]=v
     bpy.ops.export_scene.gltf(**kwargs)
+    for track,state in muted: track.mute=state
     info=parse_glb(path)
     missing=[x for x in expected if x not in info["animations"]]
     if info["skins"]<1: REPORT["errors"].append(name+": no glTF skin exported")
@@ -466,11 +582,12 @@ def main():
     # Restore both collections for a combined hero scene and save editable blend.
     for c in (trainer_coll,zephyra_coll): c.hide_render=False
     # Separate the two characters for the hero review render; individual GLBs remain origin-centred.
-    trainer_arm.location.x=-0.92
-    zephyra_arm.location.x=0.98
+    trainer_arm.location.x=-1.55
+    zephyra_arm.location.x=1.25
     scene=bpy.context.scene
     scene.render.resolution_x=1800; scene.render.resolution_y=1200; scene.render.resolution_percentage=85
-    cam.location=(4.1,-7.6,3.25); look_at(cam,(0.0,0.05,1.0))
+    cam.data.lens=38
+    cam.location=(4.1,-9.2,3.8); look_at(cam,(0.0,0.05,1.0))
     scene.render.filepath=str(OUT/"trainer_zephyra_hero_review.png")
     bpy.ops.render.render(write_still=True)
     REPORT["outputs"]["trainer_zephyra_hero_review.png"]={"bytes":(OUT/"trainer_zephyra_hero_review.png").stat().st_size}
