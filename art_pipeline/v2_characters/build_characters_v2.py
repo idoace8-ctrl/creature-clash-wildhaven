@@ -227,6 +227,34 @@ def loft_torso(name, rings, material, coll, arm, weight_fn, sides=32):
     weighted_vertex_groups(ob,arm,weight_fn)
     return ob
 
+
+def wing_blade(name, points, widths, thicknesses, material, coll, arm, bone, accent=None):
+    """Generate a tapered 3D glider blade with rounded cross-sections and real thickness."""
+    pts=[Vector(p) for p in points]; sides=12; verts=[]; faces=[]
+    for i,p in enumerate(pts):
+        tangent=(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]).normalized()
+        width_axis=Vector((0,0,1))-tangent*tangent.dot(Vector((0,0,1)))
+        if width_axis.length<.05: width_axis=Vector((0,1,0))
+        width_axis.normalize(); normal=tangent.cross(width_axis).normalized()
+        for j in range(sides):
+            a=2*pi*j/sides
+            q=p+width_axis*(cos(a)*widths[i])+normal*(sin(a)*thicknesses[i])
+            verts.append(tuple(q))
+    for i in range(len(pts)-1):
+        for j in range(sides):
+            a=i*sides+j; b=i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.extend([tuple(range(sides-1,-1,-1)),tuple((len(pts)-1)*sides+j for j in range(sides))])
+    ob=mesh_obj(name,verts,faces,material,coll)
+    if accent:
+        ob.data.materials.append(accent)
+        for poly in ob.data.polygons:
+            if poly.index//sides >= len(pts)-3: poly.material_index=1
+    vg=ob.vertex_groups.new(name=bone)
+    vg.add(list(range(len(ob.data.vertices))),1.0,"REPLACE")
+    mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm; ob.parent=arm
+    return ob
+
 def create_human_armature(coll):
     B=[
     ("root",(0,0,0),(0,0,.2),None),
@@ -436,10 +464,21 @@ def build_zephyra():
         x=(-1 if i%2 else 1)*random.uniform(.18,.36)
         y=-.48+random.uniform(-.15,.25); z=1.22+random.uniform(-.05,.12)
         leaf_mesh("Zephyra_Mane_Tuft_%02d"%i,(x,y,z),(x*1.25,y-.18,z+random.uniform(.06,.22)),.09,M["fur_light"] if i%2 else M["fur"],coll,arm,"neck")
-    # Glider fins are rounded, tapered three-dimensional blades rather than paper-thin triangles.
+    # Glider fins are shaped, tapered blades with thickness, a curved leading edge and a cyan vein.
     for side,label in [(-1,"L"),(1,"R")]:
-        ellipsoid("Zephyra_Glider_Fin_"+label,(side*.61,.11,1.36),(.38,.095,.15),M["teal_fur"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=28,rings=16)
-        ellipsoid("Zephyra_Glider_Fin_Ridge_"+label,(side*.68,.025,1.40),(.27,.022,.035),M["cyan"],coll,arm,"fin."+label,rotation=(.08,side*.12,side*.24),seg=20,rings=10)
+        fin_points=[
+          (side*.31,-.02,1.22),
+          (side*.48,.02,1.28),
+          (side*.68,.14,1.38),
+          (side*.88,.28,1.49),
+          (side*1.04,.40,1.58)
+        ]
+        wing_blade("Zephyra_Glider_Fin_"+label,fin_points,
+          [.035,.12,.17,.105,.006],[.018,.042,.047,.028,.004],
+          M["teal_fur"],coll,arm,"fin."+label,accent=M["cyan"])
+        tube_path("Zephyra_Glider_Fin_Vein_"+label,
+          [(side*.36,-.035,1.24),(side*.53,.0,1.31),(side*.71,.11,1.40),(side*.91,.27,1.51)],
+          [.018,.015,.011,.004],["fin."+label]*4,M["cyan"],coll,arm)
     # Three independently skinned, longer tapered plume tails with cyan distal colour.
     tail_defs=[
       ("left",
