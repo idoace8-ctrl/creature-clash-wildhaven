@@ -69,6 +69,9 @@ jobs:
             "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
             "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
             "zephyra_front.png","zephyra_three_quarter.png","zephyra_side.png","zephyra_back.png",
+            "trainer_pose_idle.png","trainer_pose_walk.png","trainer_pose_sprint.png","trainer_pose_bond.png",
+            "zephyra_pose_idle.png","zephyra_pose_walk.png","zephyra_pose_sprint.png","zephyra_pose_glide.png",
+            "zephyra_pose_bond.png","zephyra_pose_dangersense.png",
             "trainer_zephyra_hero_review.png"
           ]
           for name in required:
