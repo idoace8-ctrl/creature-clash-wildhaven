@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshBuilder,
   ParticleSystem,
+  PBRMaterial,
   Scene,
   ShadowGenerator,
   StandardMaterial,
@@ -82,6 +83,7 @@ export function createWildhavenWorld(scene: Scene): WildhavenWorld {
   const fallbackMeshes: Mesh[] = [];
   let ambientMotes: ParticleSystem | null = null;
   let motesTexture: Texture | null = null;
+  let waterAnimationObserver: ReturnType<typeof scene.onBeforeRenderObservable.add> | null = null;
   const ground = MeshBuilder.CreateGround('wildhaven-v2-fallback-ground', {
     width: 96, height: 96, subdivisions: 2,
   }, scene);
@@ -215,6 +217,7 @@ export function createWildhavenWorld(scene: Scene): WildhavenWorld {
       }
 
       container.addAllToScene();
+      let riverAlbedo: Texture | null = null;
       for (const mesh of container.meshes) {
         if (mesh.getTotalVertices() === 0) continue;
         mesh.isPickable = false;
@@ -222,6 +225,22 @@ export function createWildhavenWorld(scene: Scene): WildhavenWorld {
         if (/Tree_Clusters|Observatory_Ruins|Stone_Bridge|Rock_Outcrops|River_Details/.test(mesh.name)) {
           shadows.addShadowCaster(mesh);
         }
+        if (/Whispering_River/.test(mesh.name) && mesh.material instanceof PBRMaterial) {
+          riverAlbedo = mesh.material.albedoTexture;
+          mesh.material.roughness = 0.24;
+          mesh.material.metallic = 0.035;
+          if (riverAlbedo) {
+            riverAlbedo.wrapU = Texture.WRAP_ADDRESSMODE;
+            riverAlbedo.wrapV = Texture.WRAP_ADDRESSMODE;
+          }
+        }
+      }
+      if (riverAlbedo) {
+        const texture = riverAlbedo;
+        waterAnimationObserver = scene.onBeforeRenderObservable.add(() => {
+          const delta = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+          texture.vOffset = (texture.vOffset + delta * 0.012) % 1;
+        });
       }
 
       heightMap = map;
@@ -258,6 +277,10 @@ export function createWildhavenWorld(scene: Scene): WildhavenWorld {
       ambientMotes?.stop();
       ambientMotes?.dispose();
       ambientMotes = null;
+      if (waterAnimationObserver) {
+        scene.onBeforeRenderObservable.remove(waterAnimationObserver);
+        waterAnimationObserver = null;
+      }
       motesTexture?.dispose();
       motesTexture = null;
       obstacles.length = 0;
