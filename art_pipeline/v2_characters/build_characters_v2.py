@@ -765,6 +765,35 @@ def render_views(coll, focus, prefix, cam):
         bpy.ops.render.render(write_still=True)
         REPORT["outputs"][prefix+"_"+suffix+".png"]={"bytes":(OUT/(prefix+"_"+suffix+".png")).stat().st_size}
 
+
+def render_pose_previews(coll, arm, prefix, focus, cam):
+    """Render the middle key pose of every NLA clip with all other clips muted."""
+    scene=bpy.context.scene
+    for c in scene.collection.children:
+        if c.name.startswith("WH_V2_"): c.hide_render=(c!=coll)
+    old_pct=scene.render.resolution_percentage
+    old_frame=scene.frame_current
+    old_lens=cam.data.lens
+    states=[(track,track.mute) for track in arm.animation_data.nla_tracks]
+    scene.render.resolution_percentage=70
+    cam.data.lens=60
+    cam.location=(3.5,-4.8,2.05); look_at(cam,focus)
+    for selected_track,_ in states:
+        for track,_state in states:
+            track.mute=(track is not selected_track)
+        scene.frame_set(13)
+        bpy.context.view_layer.update()
+        suffix=selected_track.name.replace("WH_"+("Trainer_" if prefix=="trainer" else "Zephyra_"),"").lower()
+        filename=prefix+"_pose_"+suffix+".png"
+        scene.render.filepath=str(OUT/filename)
+        bpy.ops.render.render(write_still=True)
+        REPORT["outputs"][filename]={"bytes":(OUT/filename).stat().st_size,"pose_track":selected_track.name,"frame":13}
+    for track,state in states: track.mute=state
+    scene.frame_set(old_frame)
+    scene.render.resolution_percentage=old_pct
+    cam.data.lens=old_lens
+    bpy.context.view_layer.update()
+
 def main():
     # Clear default scene.
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
@@ -778,7 +807,9 @@ def main():
     tglb=export_character(trainer_arm,trainer_coll,"WH_Trainer_V2",EXPECTED["trainer"])
     zglb=export_character(zephyra_arm,zephyra_coll,"WH_Zephyra_V2",EXPECTED["zephyra"])
     render_views(trainer_coll,(0,0,1.0),"trainer",cam)
+    render_pose_previews(trainer_coll,trainer_arm,"trainer",(0,0,1.0),cam)
     render_views(zephyra_coll,(0,.25,1.0),"zephyra",cam)
+    render_pose_previews(zephyra_coll,zephyra_arm,"zephyra",(0,.25,1.0),cam)
     # Restore both collections for a combined hero scene and save editable blend.
     for c in (trainer_coll,zephyra_coll): c.hide_render=False
     # Separate the two characters for the hero review render; individual GLBs remain origin-centred.
