@@ -186,8 +186,10 @@ export class PlayerRig {
   }
 
   private async loadRiggedModel(scene: Scene, shadows: ShadowGenerator): Promise<void> {
+    let pendingContainer: Awaited<ReturnType<typeof LoadAssetContainerAsync>> | null = null;
     try {
       const container = await LoadAssetContainerAsync('assets/characters/wildhaven_explorer_v2.glb', scene);
+      pendingContainer = container;
       container.addAllToScene();
       for (const node of container.rootNodes) node.parent = this.root;
       for (const mesh of container.meshes) {
@@ -195,15 +197,26 @@ export class PlayerRig {
         mesh.receiveShadows = true;
         shadows.addShadowCaster(mesh);
       }
-      this.modelContainer = container;
       this.modelAnimations = container.animationGroups;
-      if (this.modelAnimations.length < 3) {
-        throw new Error('Explorer V2 GLB did not provide idle, walk and run animation groups.');
+      const actionNames = this.modelAnimations.map((group) => group.name);
+      if (
+        this.modelAnimations.length < 3 ||
+        !actionNames.some((name) => name.includes('Explorer_Idle')) ||
+        !actionNames.some((name) => name.includes('Explorer_Walk')) ||
+        !actionNames.some((name) => name.includes('Explorer_Run'))
+      ) {
+        throw new Error('Explorer V2 GLB is missing one or more idle/walk/run animation groups: ' + actionNames.join(', '));
       }
+      this.modelContainer = container;
+      pendingContainer = null;
       for (const fallback of this.fallbackNodes) fallback.setEnabled(false);
       this.playModelAnimation('idle');
       console.info('[WILDHAVEN] Rigged Explorer V2 loaded with', this.modelAnimations.length, 'animation groups.');
     } catch (error) {
+      if (pendingContainer) {
+        pendingContainer.removeAllFromScene();
+        pendingContainer.dispose();
+      }
       console.warn('[WILDHAVEN] Rigged Explorer V2 unavailable; using the procedural explorer fallback.', error);
     }
   }
