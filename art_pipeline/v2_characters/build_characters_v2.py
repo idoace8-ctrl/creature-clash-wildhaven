@@ -270,7 +270,7 @@ def build_trainer():
        M["cream"],coll,arm,trainer_torso_weights)
     ellipsoid("Trainer_Linen_Yoke",(0,-.145,1.36),(.285,.062,.105),M["linen"],coll,arm,"chest",seg=28,rings=16)
     ellipsoid("Trainer_Neck",(0,-.015,1.49),(.115,.12,.15),M["skin"],coll,arm,"neck")
-    ellipsoid("Trainer_Head",(0,-.035,1.66),(.225,.205,.265),M["skin"],coll,arm,"head",seg=32,rings=24)
+    ellipsoid("Trainer_Head",(0,-.035,1.66),(.207,.185,.245),M["skin"],coll,arm,"head",seg=32,rings=24)
     # Face toward -Y.
     for side in (-1,1):
         ellipsoid("Trainer_Eye_Sclera",(side*.082,-.224,1.69),(.045,.025,.055),M["white"],coll,arm,"head",seg=20,rings=12)
@@ -284,10 +284,10 @@ def build_trainer():
     for i in range(9):
         x=-.18+(i%5)*.085; y=-.105+(i//5)*.075
         z=1.86+random.uniform(-.025,.045)
-        lock=ellipsoid("Trainer_Hair_Lock_%02d"%i,(x,y,z),(.075,.095,.12),M["hair_hi"] if i%3==0 else M["hair"],coll,arm,"head",rotation=(random.uniform(-.4,.4),random.uniform(-.35,.35),random.uniform(-.4,.4)),seg=16,rings=12)
+        lock=ellipsoid("Trainer_Hair_Lock_%02d"%i,(x,y,z),(.055,.078,.09),M["hair_hi"] if i%3==0 else M["hair"],coll,arm,"head",rotation=(random.uniform(-.4,.4),random.uniform(-.35,.35),random.uniform(-.4,.4)),seg=16,rings=12)
     # Arms and segmented limbs.
     for side,label in [(-1,"L"),(1,"R")]:
-        ellipsoid("Trainer_Shoulder_"+label,(side*.29,0,1.35),(.15,.17,.16),M["teal"],coll,arm,"upper_arm."+label)
+        ellipsoid("Trainer_Shoulder_"+label,(side*.29,0,1.35),(.112,.135,.125),M["teal"],coll,arm,"upper_arm."+label)
         cylinder_between("Trainer_Upper_Arm_"+label,(side*.29,0,1.34),(side*.405,-.015,1.17),.095,.078,M["linen"],coll,arm,"upper_arm."+label)
         ellipsoid("Trainer_Elbow_"+label,(side*.405,-.015,1.17),(.078,.08,.08),M["cream"],coll,arm,"forearm."+label)
         cylinder_between("Trainer_Forearm_"+label,(side*.405,-.015,1.17),(side*.46,-.04,.98),.075,.062,M["skin"],coll,arm,"forearm."+label)
@@ -605,8 +605,8 @@ def main():
     # Restore both collections for a combined hero scene and save editable blend.
     for c in (trainer_coll,zephyra_coll): c.hide_render=False
     # Separate the two characters for the hero review render; individual GLBs remain origin-centred.
-    trainer_arm.location.x=-1.55
-    zephyra_arm.location.x=1.25
+    trainer_arm.location.x=-1.75
+    zephyra_arm.location.x=1.45
     scene=bpy.context.scene
     scene.render.resolution_x=1800; scene.render.resolution_y=1200; scene.render.resolution_percentage=85
     cam.data.lens=38
