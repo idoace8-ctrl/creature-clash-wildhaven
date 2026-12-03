@@ -50,6 +50,18 @@ def main() -> None:
         raise SystemExit("Visual V2 WildhavenWorld overlay is missing")
     shutil.copy2(world_overlay, root / "src/world/WildhavenWorld.ts")
 
+    index_file = root / "index.html"
+    replace_once(
+        index_file,
+        '<button id="aquoris-bond-button" type="button">BAĞ KUR</button>',
+        '<button id="aquoris-bond-button" type="button">AQUORIS BAĞI</button>',
+    )
+    replace_once(
+        index_file,
+        '<button id="zephyra-bond-button" type="button">BAĞ KUR</button>',
+        '<button id="zephyra-bond-button" type="button">RÜZGÂR BAĞI</button>',
+    )
+
     app = root / "src/app/GameApp.ts"
     replace_once(
         app,
