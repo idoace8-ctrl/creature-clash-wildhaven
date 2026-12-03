@@ -280,6 +280,45 @@ def wing_blade(name, points, widths, thicknesses, material, coll, arm, bone, acc
     mod=ob.modifiers.new("WH_Armature_Deform","ARMATURE"); mod.object=arm; ob.parent=arm
     return ob
 
+def plume_mesh(name, points, widths, thicknesses, material, accent, coll, arm, bone_names):
+    """Build a broad, softly rounded feather plume instead of a cylindrical tail tube."""
+    pts=[Vector(p) for p in points]
+    if not (len(pts)==len(widths)==len(thicknesses)==len(bone_names)):
+        raise ValueError("Plume profile arrays must have equal lengths")
+    sides=16; verts=[]; faces=[]; rings=len(pts)
+    for i,p in enumerate(pts):
+        tangent=(pts[min(i+1,rings-1)]-pts[max(i-1,0)]).normalized()
+        width_axis=Vector((1,0,0))
+        width_axis=width_axis-tangent*tangent.dot(width_axis)
+        if width_axis.length<.05:
+            width_axis=Vector((0,0,1))-tangent*tangent.dot(Vector((0,0,1)))
+        width_axis.normalize()
+        normal=tangent.cross(width_axis).normalized()
+        for j in range(sides):
+            a=2*pi*j/sides
+            q=p+width_axis*(cos(a)*widths[i])+normal*(sin(a)*thicknesses[i])
+            verts.append(tuple(q))
+    for i in range(rings-1):
+        for j in range(sides):
+            a=i*sides+j; b=i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.extend([tuple(range(sides-1,-1,-1)),tuple((rings-1)*sides+j for j in range(sides))])
+    ob=mesh_obj(name,verts,faces,material,coll,smooth=True)
+    ob.data.materials.append(accent)
+    # Cyan appears only as a restrained distal gradient band, not a stack of spikes.
+    for poly in ob.data.polygons:
+        ring_index=poly.index//sides
+        if ring_index>=rings-3: poly.material_index=1
+    groups={}
+    for i,bn in enumerate(bone_names):
+        groups.setdefault(bn,[]).extend(range(i*sides,(i+1)*sides))
+    for bn,indices in groups.items():
+        vg=ob.vertex_groups.new(name=bn); vg.add(indices,1.0,"REPLACE")
+    mod=ob.modifiers.new("WH_Plume_Armature_Deform","ARMATURE"); mod.object=arm
+    ob.parent=arm
+    for poly in ob.data.polygons: poly.use_smooth=True
+    return ob
+
 def create_human_armature(coll):
     B=[
     ("root",(0,0,0),(0,0,.2),None),
@@ -535,29 +574,27 @@ def build_zephyra():
         tube_path("Zephyra_Glider_Fin_Vein_"+label,
           [(side*.36,-.035,1.24),(side*.53,.0,1.31),(side*.71,.11,1.40),(side*.91,.27,1.51)],
           [.018,.015,.011,.004],["fin."+label]*4,M["cyan"],coll,arm)
-    # Three independently skinned, longer tapered plume tails with cyan distal colour.
+    # Three independently skinned feather-plume tails: broad, layered and swept backward.
     tail_defs=[
       ("left",
-       [(-.22,.73,1.02),(-.28,.94,1.10),(-.37,1.16,1.20),(-.48,1.42,1.33),(-.60,1.68,1.49),(-.72,1.94,1.66),(-.82,2.17,1.79)],
-       [.105,.145,.17,.19,.20,.16,.025],
+       [(-.22,.73,1.02),(-.28,.91,1.04),(-.39,1.13,1.10),(-.52,1.38,1.18),(-.67,1.62,1.29),(-.82,1.82,1.40),(-.92,1.98,1.47)],
+       [.045,.105,.17,.205,.19,.115,.004],
+       [.035,.075,.095,.105,.09,.055,.003],
        ["tail_L_01","tail_L_01","tail_L_02","tail_L_02","tail_L_03","tail_L_03","tail_L_03"]),
       ("center",
-       [(0,.78,1.04),(0,1.02,1.13),(0,1.27,1.25),(0,1.56,1.42),(0,1.86,1.61),(0,2.18,1.80),(0,2.48,1.96)],
-       [.11,.15,.185,.21,.22,.17,.02],
+       [(0,.78,1.04),(0,.98,1.08),(0,1.22,1.15),(0,1.49,1.25),(0,1.76,1.36),(0,2.02,1.45),(0,2.22,1.50)],
+       [.05,.12,.19,.235,.22,.13,.004],
+       [.035,.08,.105,.12,.10,.06,.003],
        ["tail_center_01","tail_center_01","tail_center_02","tail_center_02","tail_center_03","tail_center_03","tail_center_03"]),
       ("right",
-       [(.22,.73,1.02),(.28,.94,1.10),(.37,1.16,1.20),(.48,1.42,1.33),(.60,1.68,1.49),(.72,1.94,1.66),(.82,2.17,1.79)],
-       [.105,.145,.17,.19,.20,.16,.025],
+       [(.22,.73,1.02),(.28,.91,1.04),(.39,1.13,1.10),(.52,1.38,1.18),(.67,1.62,1.29),(.82,1.82,1.40),(.92,1.98,1.47)],
+       [.045,.105,.17,.205,.19,.115,.004],
+       [.035,.075,.095,.105,.09,.055,.003],
        ["tail_R_01","tail_R_01","tail_R_02","tail_R_02","tail_R_03","tail_R_03","tail_R_03"])
     ]
-    for name,pts,rad,bones in tail_defs:
-        tube_path("Zephyra_Tail_"+name,pts,rad,bones,M["fur_warm"],coll,arm,accent=M["cyan"])
-        for layer in range(3):
-            offset=(layer-1)*.055
-            leaf_mesh("Zephyra_Tail_Vane_"+name+"_%d"%layer,
-              (pts[-3][0]+offset,pts[-3][1],pts[-3][2]+.03),
-              (pts[-1][0]+offset*1.4,pts[-1][1]+.10,pts[-1][2]+.10+layer*.025),
-              .075,M["cyan"] if layer==1 else M["teal_fur"],coll,arm,bones[-1])
+    for name,pts,widths,thicknesses,bones in tail_defs:
+        plume_mesh("Zephyra_Tail_Plume_"+name,pts,widths,thicknesses,
+          M["fur_warm"],M["cyan"],coll,arm,bones)
     # Forehead crystal and collar mark.
     ellipsoid("Zephyra_Wind_Crystal",(0,-1.12,1.53),(.075,.075,.115),M["cyan"],coll,arm,"head",rotation=(.25,0,0),seg=16,rings=12)
     ellipsoid("Zephyra_Chest_Gem",(0,-.77,1.02),(.06,.035,.075),M["cyan"],coll,arm,"chest",seg=16,rings=12)
@@ -744,12 +781,13 @@ def main():
     # Restore both collections for a combined hero scene and save editable blend.
     for c in (trainer_coll,zephyra_coll): c.hide_render=False
     # Separate the two characters for the hero review render; individual GLBs remain origin-centred.
-    trainer_arm.location.x=-1.75
-    zephyra_arm.location.x=1.45
+    trainer_arm.location.x=-1.30
+    zephyra_arm.location.x=1.20
     scene=bpy.context.scene
     scene.render.resolution_x=1800; scene.render.resolution_y=1200; scene.render.resolution_percentage=85
-    cam.data.lens=38
-    cam.location=(4.1,-9.2,3.8); look_at(cam,(0.0,0.05,1.0))
+    cam.data.type="ORTHO"
+    cam.data.ortho_scale=5.15
+    cam.location=(0.0,-9.5,3.05); look_at(cam,(0.0,0.25,1.05))
     scene.render.filepath=str(OUT/"trainer_zephyra_hero_review.png")
     bpy.ops.render.render(write_still=True)
     REPORT["outputs"]["trainer_zephyra_hero_review.png"]={"bytes":(OUT/"trainer_zephyra_hero_review.png").stat().st_size}
