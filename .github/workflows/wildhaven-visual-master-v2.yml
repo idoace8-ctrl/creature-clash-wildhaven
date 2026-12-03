@@ -54,6 +54,8 @@ jobs:
           assert m["status"] == "created", m.get("errors")
           assert m["characters"]["WH_Trainer_V2"]["skins"] >= 1
           assert m["characters"]["WH_Zephyra_V2"]["skins"] >= 1
+          assert m["characters"]["WH_Trainer_V2"]["skinned_primitives"] >= 5
+          assert m["characters"]["WH_Zephyra_V2"]["skinned_primitives"] >= 5
           for key, expected in m["expected_animations"].items():
               glb = "WH_Trainer_V2.glb" if key == "trainer" else "WH_Zephyra_V2.glb"
               data=Path(glb).read_bytes()
@@ -63,10 +65,14 @@ jobs:
               doc=json.loads(data[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
               names={a.get("name","") for a in doc.get("animations",[])}
               missing=set(expected)-names
+              unexpected=names-set(expected)
               assert not missing, f"{glb}: missing animation clips: {sorted(missing)}"
+              assert not unexpected, f"{glb}: contains foreign animation clips: {sorted(unexpected)}"
               skins=doc.get("skins",[])
               assert skins, f"{glb}: missing glTF skins"
-              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"animations",sorted(names))
+              skinned=[pr for mesh in doc.get("meshes",[]) for pr in mesh.get("primitives",[]) if "JOINTS_0" in pr.get("attributes",{}) and "WEIGHTS_0" in pr.get("attributes",{})]
+              assert len(skinned)>=5, f"{glb}: JOINTS_0 / WEIGHTS_0 attributes missing"
+              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"skinned primitives",len(skinned),"animations",sorted(names))
           required=[
             "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
             "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
