@@ -380,11 +380,11 @@ def terrain(coll, ground_material):
             alt = max(0.0, min(1.0, (y+0.45)/4.0))
             shade = 0.035*math.sin(x*0.8+z*0.6)*math.cos(z*0.7)
             if path_d < 2.05:
-                c = (0.43+shade, 0.30+shade*0.7, 0.18+shade*0.45, 1)
+                c = (0.60+shade, 0.44+shade*0.7, 0.28+shade*0.45, 1)
             elif river_d < 4.0:
-                c = (0.28+shade, 0.42+shade, 0.28+shade*0.5, 1)
+                c = (0.36+shade, 0.50+shade, 0.34+shade*0.5, 1)
             else:
-                c = (0.29+alt*0.08+shade, 0.47+alt*0.10+shade, 0.22+shade*0.55, 1)
+                c = (0.42+alt*0.07+shade, 0.60+alt*0.08+shade, 0.30+shade*0.55, 1)
             colors.append(tuple(max(0.0, min(1.0, v)) for v in c))
     for iz in range(steps):
         for ix in range(steps):
@@ -1231,13 +1231,13 @@ def main():
     lights=collection("WILDHAVEN V2 | Preview Lighting")
 
     mats={
-        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.34,0.50,0.26)),
-        "path":mat("V2 Warm Sandstone Path",(0.62,0.44,0.28),0.94),
-        "path_edge":mat("V2 Path Pebble Edge",(0.72,0.61,0.43),0.86),
+        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.46,0.63,0.32)),
+        "path":mat("V2 Warm Sandstone Path",(0.69,0.53,0.35),0.94),
+        "path_edge":mat("V2 Path Pebble Edge",(0.76,0.66,0.49),0.86),
         "bark":mat("V2 Warm Tree Bark",(0.22,0.13,0.075),0.92),
-        "leaf_dark":mat("V2 Deep Canopy",(0.12,0.30,0.16),0.88),
-        "leaf_mid":mat("V2 Meadow Canopy",(0.20,0.44,0.22),0.84),
-        "leaf_light":mat("V2 Sunlit Canopy",(0.48,0.64,0.30),0.80),
+        "leaf_dark":mat("V2 Deep Canopy",(0.15,0.34,0.18),0.88),
+        "leaf_mid":mat("V2 Meadow Canopy",(0.25,0.50,0.25),0.84),
+        "leaf_light":mat("V2 Sunlit Canopy",(0.54,0.70,0.36),0.80),
         "grass_a":mat("V2 Grass Sage",(0.22,0.39,0.16),0.92),
         "grass_b":mat("V2 Grass Sunlit",(0.46,0.58,0.25),0.92),
         "grass_c":mat("V2 Grass Deep",(0.12,0.29,0.14),0.92),
@@ -1261,8 +1261,8 @@ def main():
 
     # Packed, seamless PBR albedo maps add tactile surface detail in Blender and GLB runtime.
     texture_specs = [
-        ("meadow_surface", (0.32,0.48,0.24), 0.26, mats["ground"], True, 0.13),
-        ("warm_path_surface", (0.57,0.41,0.27), 0.22, mats["path"], False, 0.09),
+        ("meadow_surface", (0.44,0.60,0.32), 0.22, mats["ground"], True, 0.12),
+        ("warm_path_surface", (0.68,0.54,0.37), 0.18, mats["path"], False, 0.08),
         ("weathered_bark", (0.25,0.145,0.085), 0.28, mats["bark"], False, 0.12),
         ("weathered_stone", (0.43,0.45,0.42), 0.24, mats["stone"], False, 0.13),
         ("deep_leaf_surface", (0.19,0.38,0.19), 0.22, mats["leaf_mid"], False, 0.07),
