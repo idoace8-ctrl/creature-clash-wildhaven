@@ -57,17 +57,17 @@ export interface WildhavenWorld {
  */
 export function createWildhavenWorld(scene: Scene): WildhavenWorld {
   const ambient = new HemisphericLight('wildhaven-v2-ambient', new Vector3(0, 1, 0), scene);
-  ambient.intensity = 0.78;
-  ambient.groundColor = new Color3(0.20, 0.27, 0.21);
+  ambient.intensity = 1.18;
+  ambient.groundColor = new Color3(0.34, 0.42, 0.32);
 
   const sun = new DirectionalLight('wildhaven-v2-sun', new Vector3(-0.42, -1, -0.32), scene);
   sun.position = new Vector3(18, 30, 14);
-  sun.intensity = 1.32;
+  sun.intensity = 1.82;
 
   const shadows = new ShadowGenerator(GAME_CONFIG.shadowMapSize, sun);
   shadows.useBlurExponentialShadowMap = true;
   shadows.blurKernel = 18;
-  shadows.setDarkness(0.24);
+  shadows.setDarkness(0.16);
 
   const fallbackMaterial = new StandardMaterial('wildhaven-v2-fallback-material', scene);
   fallbackMaterial.diffuseColor = new Color3(0.28, 0.43, 0.25);
