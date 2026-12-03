@@ -545,26 +545,68 @@ def parse_glb(path):
     return {"bytes":len(b),"version":version,"meshes":len(d.get("meshes",[])),"nodes":len(d.get("nodes",[])),"materials":len(d.get("materials",[])),"skins":len(d.get("skins",[])),"skin_joints":joints,"skinned_primitives":skinned,"animations":[x.get("name","") for x in d.get("animations",[])],"images":len(d.get("images",[])),"textures":len(d.get("textures",[]))}
 
 def export_character(arm, coll, name, expected):
-    # Mute every other armature's NLA tracks so this GLB receives only its own character clips.
-    muted=[]
-    for other in bpy.context.scene.objects:
+    # Blender's glTF exporter can collect NLA strips from every armature in a scene,
+    # even when use_selection=True. Remove other rigs' strips temporarily, then restore them.
+    removed=[]
+    for other in list(bpy.context.scene.objects):
         if other.type=="ARMATURE" and other is not arm and other.animation_data:
-            for track in other.animation_data.nla_tracks:
-                muted.append((track,track.mute)); track.mute=True
-    bpy.ops.object.select_all(action="DESELECT")
-    selected=[]
-    for ob in coll.objects:
-        if ob.type=="MESH" or ob.type=="ARMATURE":
-            ob.select_set(True); selected.append(ob)
-    arm.select_set(True); bpy.context.view_layer.objects.active=arm
-    path=OUT/(name+".glb")
-    props=bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
-    kwargs={"filepath":str(path),"export_format":"GLB","use_selection":True}
-    options={"export_animations":True,"export_skins":True,"export_nla_strips":True,"export_apply":False,"export_yup":True}
-    for k,v in options.items():
-        if k in props: kwargs[k]=v
-    bpy.ops.export_scene.gltf(**kwargs)
-    for track,state in muted: track.mute=state
+            ad=other.animation_data
+            specs=[]
+            for track in list(ad.nla_tracks):
+                strip_specs=[]
+                for strip in list(track.strips):
+                    strip_specs.append({
+                        "name":strip.name,
+                        "action":strip.action,
+                        "frame_start":strip.frame_start,
+                        "action_frame_start":strip.action_frame_start,
+                        "action_frame_end":strip.action_frame_end,
+                        "scale":strip.scale,
+                        "repeat":strip.repeat,
+                        "blend_type":strip.blend_type,
+                        "extrapolation":strip.extrapolation,
+                        "influence":strip.influence
+                    })
+                specs.append({"name":track.name,"strips":strip_specs})
+                ad.nla_tracks.remove(track)
+            removed.append((other,specs))
+
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob in coll.objects:
+            if ob.type=="MESH" or ob.type=="ARMATURE": ob.select_set(True)
+        arm.select_set(True); bpy.context.view_layer.objects.active=arm
+        path=OUT/(name+".glb")
+        props=bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+        kwargs={"filepath":str(path),"export_format":"GLB","use_selection":True}
+        options={
+            "export_animations":True,
+            "export_skins":True,
+            "export_nla_strips":True,
+            "export_animation_mode":"NLA_TRACKS",
+            "export_apply":False,
+            "export_yup":True
+        }
+        for k,v in options.items():
+            if k in props: kwargs[k]=v
+        bpy.ops.export_scene.gltf(**kwargs)
+    finally:
+        # Restore the other rig's exact action strips for its own subsequent export and .blend.
+        for other,specs in removed:
+            ad=other.animation_data_create()
+            for track_spec in specs:
+                track=ad.nla_tracks.new(); track.name=track_spec["name"]
+                for ss in track_spec["strips"]:
+                    if not ss["action"]: continue
+                    strip=track.strips.new(ss["name"],ss["frame_start"],ss["action"])
+                    strip.action_frame_start=ss["action_frame_start"]
+                    strip.action_frame_end=ss["action_frame_end"]
+                    strip.scale=ss["scale"]
+                    strip.repeat=ss["repeat"]
+                    strip.blend_type=ss["blend_type"]
+                    strip.extrapolation=ss["extrapolation"]
+                    strip.influence=ss["influence"]
+
     info=parse_glb(path)
     missing=[x for x in expected if x not in info["animations"]]
     unexpected=[x for x in info["animations"] if x not in expected]
