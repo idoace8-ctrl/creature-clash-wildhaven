@@ -43,6 +43,13 @@ jobs:
             --python art_pipeline/v2_characters/build_characters_v2.py -- \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/visual-master-v2"
 
+      - name: Reopen editable Blender scene and verify both rigs
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          blender --background cloud_output/visual-master-v2/WILDHAVEN_Trainer_Zephyra_V2.blend --python-expr 'import bpy; arms={o.name:o for o in bpy.context.scene.objects if o.type=="ARMATURE"}; assert "WH_Trainer_Rig" in arms; assert "WH_Zephyra_Rig" in arms; t=arms["WH_Trainer_Rig"]; z=arms["WH_Zephyra_Rig"]; assert len(t.data.bones)>=20; assert len(z.data.bones)>=30; assert len(t.animation_data.nla_tracks)==4; assert len(z.animation_data.nla_tracks)==6; assert all(len(tr.strips)==1 for tr in t.animation_data.nla_tracks); assert all(len(tr.strips)==1 for tr in z.animation_data.nla_tracks); print("Editable .blend verified: Trainer bones",len(t.data.bones),"clips",len(t.animation_data.nla_tracks),"Zephyra bones",len(z.data.bones),"clips",len(z.animation_data.nla_tracks))'
+
       - name: Strict GLB skin weights, animation and geometry QA
         run: |
           set -euo pipefail
