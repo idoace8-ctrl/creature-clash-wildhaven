@@ -1,0 +1,98 @@
+name: Wildhaven Visual Master V2 — Character Build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "art_pipeline/v2_characters/**"
+      - "scripts/tests/validate_character_glb_v2.py"
+      - "docs/VISUAL_MASTER_V2_*.md"
+      - ".github/workflows/wildhaven-visual-master-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: Build Trainer and Zephyra in Blender
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Blender and headless rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+          blender --version
+
+      - name: Static Python compilation
+        run: |
+          python3 -m py_compile art_pipeline/v2_characters/build_characters_v2.py scripts/tests/validate_character_glb_v2.py
+
+      - name: Generate editable Blender scene, rigged GLBs and previews
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/visual-master-v2
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python art_pipeline/v2_characters/build_characters_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/visual-master-v2"
+
+      - name: Reopen editable Blender scene and verify both rigs
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          blender --background cloud_output/visual-master-v2/WILDHAVEN_Trainer_Zephyra_V2.blend --python-expr 'import bpy; arms={o.name:o for o in bpy.context.scene.objects if o.type=="ARMATURE"}; assert "WH_Trainer_Rig" in arms; assert "WH_Zephyra_Rig" in arms; t=arms["WH_Trainer_Rig"]; z=arms["WH_Zephyra_Rig"]; assert len(t.data.bones)>=20; assert len(z.data.bones)>=30; assert len(t.animation_data.nla_tracks)==4; assert len(z.animation_data.nla_tracks)==6; assert all(len(tr.strips)==1 for tr in t.animation_data.nla_tracks); assert all(len(tr.strips)==1 for tr in z.animation_data.nla_tracks); print("Editable .blend verified: Trainer bones",len(t.data.bones),"clips",len(t.animation_data.nla_tracks),"Zephyra bones",len(z.data.bones),"clips",len(z.animation_data.nla_tracks))'
+
+      - name: Strict GLB skin weights, animation and geometry QA
+        run: |
+          set -euo pipefail
+          python3 scripts/tests/validate_character_glb_v2.py --directory cloud_output/visual-master-v2
+
+      - name: Validate manifest and required review outputs
+        run: |
+          set -euo pipefail
+          cd cloud_output/visual-master-v2
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path("wildhaven_visual_master_v2_manifest.json").read_text(encoding="utf-8"))
+          assert m["status"] == "created", m.get("errors")
+          assert not m.get("errors"), m.get("errors")
+          required=[
+            "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
+            "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
+            "zephyra_front.png","zephyra_three_quarter.png","zephyra_side.png","zephyra_back.png",
+            "trainer_pose_idle.png","trainer_pose_walk.png","trainer_pose_sprint.png","trainer_pose_bond.png",
+            "zephyra_pose_idle.png","zephyra_pose_walk.png","zephyra_pose_sprint.png","zephyra_pose_glide.png",
+            "zephyra_pose_bond.png","zephyra_pose_dangersense.png",
+            "trainer_zephyra_hero_review.png"
+          ]
+          for name in required:
+              f=Path(name); assert f.is_file() and f.stat().st_size>0, f"missing {name}"
+          print("Visual Master V2 review package outputs passed.")
+          PY
+
+      - name: Create review bundle and checksums
+        run: |
+          set -euo pipefail
+          cd cloud_output/visual-master-v2
+          sha256sum *.blend *.glb *.png *.json > SHA256SUMS.txt
+          zip -qr "$GITHUB_WORKSPACE/WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip" .
+          ls -lh "$GITHUB_WORKSPACE/WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip"
+
+      - name: Upload review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-visual-master-v2-characters
+          path: |
+            cloud_output/visual-master-v2/*
+            WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip
+          if-no-files-found: error
+          retention-days: 30
