@@ -150,7 +150,8 @@ def bind_parts(rig,parts):
 # ---------- animation helpers ----------
 def set_rot(rig,bone,frame,rot):
     pb=rig.pose.bones.get(bone)
-    if pb:pb.rotation_mode='XYZ';pb.rotation_euler=rot;pb.keyframe_insert(data_path='rotation_euler',frame=frame,group=bone)
+    if pb is None: raise ValueError('Animation references missing rig bone: '+bone+' on '+rig.name)
+    pb.rotation_mode='XYZ';pb.rotation_euler=rot;pb.keyframe_insert(data_path='rotation_euler',frame=frame,group=bone)
 def add_action(rig,name,frames,keys):
     action=bpy.data.actions.new(name);rig.animation_data_create();rig.animation_data.action=action
     for bone,values in keys:
@@ -310,10 +311,19 @@ def setup_render():
 def camera_for(target,scale,loc):
     bpy.ops.object.camera_add(location=loc);cam=bpy.context.object;cam.name='Preview_Camera';cam.data.type='ORTHO';cam.data.ortho_scale=scale
     cam.rotation_euler=(Vector(target)-cam.location).to_track_quat('-Z','Y').to_euler();bpy.context.scene.camera=cam;return cam
-def export_character(rig,body,path):
-    bpy.ops.object.select_all(action='DESELECT');rig.select_set(True);body.select_set(True);bpy.context.view_layer.objects.active=rig
-    bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',use_selection=True,export_apply=True,export_animations=True,export_skins=True,export_morph=True,export_nla_strips=True,export_anim_single_armature=True,export_current_frame=False)
-    bpy.ops.object.select_all(action='DESELECT')
+def export_character(rig,body,path,other_rigs=()):
+    # Keep the export deterministic: mute NLA tracks belonging to the other character.
+    muted=[]
+    for other in other_rigs:
+        if other == rig or not other.animation_data: continue
+        for track in other.animation_data.nla_tracks:
+            muted.append((track,track.mute));track.mute=True
+    try:
+        bpy.ops.object.select_all(action='DESELECT');rig.select_set(True);body.select_set(True);bpy.context.view_layer.objects.active=rig
+        bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',use_selection=True,export_apply=True,export_animations=True,export_skins=True,export_morph=True,export_nla_strips=True,export_anim_single_armature=False,export_current_frame=False)
+        bpy.ops.object.select_all(action='DESELECT')
+    finally:
+        for track,old_mute in muted: track.mute=old_mute
 def parse_glb(path):
     data=Path(path).read_bytes();magic,version,total=struct.unpack_from('<4sII',data,0);assert magic==b'glTF' and version==2 and total==len(data)
     jslen,typ=struct.unpack_from('<I4s',data,12);assert typ==b'JSON';j=json.loads(data[20:20+jslen].decode('utf8').rstrip(' \\t\\r\\n\\0'))
@@ -324,8 +334,8 @@ def main():
     clear_scene();init_materials();setup_render()
     tr,tm=build_trainer();ze,zm=build_zephyra()
     tr.location.x=-2.4;ze.location.x=2.0
-    tr.location=(0,0,0);export_character(tr,tm,OUT/'wildhaven_trainer_v2.glb');tr.location.x=-2.4
-    ze.location=(0,0,0);export_character(ze,zm,OUT/'wildhaven_zephyra_v2.glb');ze.location.x=2.0
+    tr.location=(0,0,0);export_character(tr,tm,OUT/'wildhaven_trainer_v2.glb',(ze,));tr.location.x=-2.4
+    ze.location=(0,0,0);export_character(ze,zm,OUT/'wildhaven_zephyra_v2.glb',(tr,));ze.location.x=2.0
     ze.hide_render=True;zm.hide_render=True;tr.location=(0,0,0)
     render_preview('trainer_v2_preview.png',(0,.9,0),2.3,(3,2.8,5))
     ze.hide_render=False;zm.hide_render=False;tr.hide_render=True;tm.hide_render=True;tr.location.x=-2.4;ze.location=(0,0,0)
