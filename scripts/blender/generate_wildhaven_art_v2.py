@@ -905,12 +905,12 @@ def aim(obj, target):
     # Blender Z-up default cannot introduce a 90-degree roll in previews.
     forward = (Vector(target) - obj.location).normalized()
     world_up = Vector((0, 1, 0))
-    right = world_up.cross(forward)
+    right = forward.cross(world_up)
     if right.length < 1e-6:
         world_up = Vector((0, 0, 1))
-        right = world_up.cross(forward)
+        right = forward.cross(world_up)
     right.normalize()
-    up = forward.cross(right).normalized()
+    up = right.cross(forward).normalized()
     rotation = Matrix((right, up, -forward)).transposed().to_4x4()
     obj.rotation_euler = rotation.to_euler()
 
