@@ -72,7 +72,12 @@ jobs:
               assert skins, f"{glb}: missing glTF skins"
               skinned=[pr for mesh in doc.get("meshes",[]) for pr in mesh.get("primitives",[]) if "JOINTS_0" in pr.get("attributes",{}) and "WEIGHTS_0" in pr.get("attributes",{})]
               assert len(skinned)>=5, f"{glb}: JOINTS_0 / WEIGHTS_0 attributes missing"
-              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"skinned primitives",len(skinned),"animations",sorted(names))
+              painted=[pr for mesh in doc.get("meshes",[]) for pr in mesh.get("primitives",[]) if "COLOR_0" in pr.get("attributes",{})]
+              if glb == "WH_Trainer_V2.glb":
+                  assert painted, f"{glb}: expected authored COLOR_0 cloth vertex paint"
+              if glb == "WH_Zephyra_V2.glb":
+                  assert painted, f"{glb}: expected authored COLOR_0 fur vertex paint"
+              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"skinned primitives",len(skinned),"painted primitives",len(painted),"animations",sorted(names))
           required=[
             "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
             "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
