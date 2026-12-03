@@ -64,17 +64,6 @@ def mat(name, color, rough=0.8, metallic=0.0, emission=None, strength=0.0):
     return m
 
 
-def vertex_colour_material(name, fallback):
-    m = mat(name, fallback, 0.92)
-    nodes = m.node_tree.nodes
-    links = m.node_tree.links
-    bsdf = nodes.get("Principled BSDF")
-    attr = nodes.new("ShaderNodeVertexColor")
-    attr.layer_name = "MeadowTint"
-    links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
-    return m
-
-
 def make_tileable_texture(out, name, base_rgb, strength=0.18, resolution=512, seed=1):
     """Generate a compact seamless colour texture using periodic multi-octave fields."""
     import numpy as np
@@ -393,9 +382,8 @@ def terrain(coll, ground_material):
             c = d+1
             faces.append((a, d, c, b))
     obj = mesh_object("EMV2_Terrain_96m", verts, faces, [ground_material], coll, smooth=True)
-    attr = obj.data.color_attributes.new(name="MeadowTint", type="FLOAT_COLOR", domain="POINT")
-    for i, color in enumerate(colors):
-        attr.data[i].color = color
+    # Surface color is supplied by the packed meadow albedo texture; do not
+    # export a second vertex tint that would multiply the same color again.
     return obj
 
 
@@ -1242,7 +1230,7 @@ def main():
     lights=collection("WILDHAVEN V2 | Preview Lighting")
 
     mats={
-        "ground":vertex_colour_material("V2 Meadow Vertex Color",(0.46,0.63,0.32)),
+        "ground":mat("V2 Meadow Textured Ground",(0.58,0.70,0.42),0.94),
         "path":mat("V2 Warm Sandstone Path",(0.69,0.53,0.35),0.94),
         "path_edge":mat("V2 Path Pebble Edge",(0.76,0.66,0.49),0.86),
         "bark":mat("V2 Warm Tree Bark",(0.22,0.13,0.075),0.92),
@@ -1272,7 +1260,7 @@ def main():
 
     # Packed, seamless PBR albedo maps add tactile surface detail in Blender and GLB runtime.
     texture_specs = [
-        ("meadow_surface", (0.44,0.60,0.32), 0.22, mats["ground"], True, 0.12),
+        ("meadow_surface", (0.62,0.76,0.44), 0.20, mats["ground"], False, 0.11),
         ("warm_path_surface", (0.68,0.54,0.37), 0.18, mats["path"], False, 0.08),
         ("weathered_bark", (0.25,0.145,0.085), 0.28, mats["bark"], False, 0.12),
         ("weathered_stone", (0.43,0.45,0.42), 0.24, mats["stone"], False, 0.13),
