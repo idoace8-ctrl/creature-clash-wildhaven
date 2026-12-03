@@ -1,0 +1,97 @@
+name: Wildhaven Visual Master V2 — Character Build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "art_pipeline/v2_characters/**"
+      - "docs/VISUAL_MASTER_V2_*.md"
+      - ".github/workflows/wildhaven-visual-master-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: Build Trainer and Zephyra in Blender
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Blender and headless rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+          blender --version
+
+      - name: Static Python compilation
+        run: |
+          python3 -m py_compile art_pipeline/v2_characters/build_characters_v2.py
+
+      - name: Generate editable Blender scene, rigged GLBs and previews
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/visual-master-v2
+          LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=llvmpipe \
+            blender --background --factory-startup --python-exit-code 1 \
+            --python art_pipeline/v2_characters/build_characters_v2.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/visual-master-v2"
+
+      - name: Validate manifest and GLB skin / animation contracts
+        run: |
+          set -euo pipefail
+          cd cloud_output/visual-master-v2
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p=Path("wildhaven_visual_master_v2_manifest.json")
+          m=json.loads(p.read_text(encoding="utf-8"))
+          assert m["status"] == "created", m.get("errors")
+          assert m["characters"]["WH_Trainer_V2"]["skins"] >= 1
+          assert m["characters"]["WH_Zephyra_V2"]["skins"] >= 1
+          for key, expected in m["expected_animations"].items():
+              glb = "WH_Trainer_V2.glb" if key == "trainer" else "WH_Zephyra_V2.glb"
+              data=Path(glb).read_bytes()
+              assert data[:4] == b"glTF"
+              jlen,jtype=struct.unpack_from("<II",data,12)
+              assert jtype == 0x4E4F534A
+              doc=json.loads(data[20:20+jlen].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+              names={a.get("name","") for a in doc.get("animations",[])}
+              missing=set(expected)-names
+              assert not missing, f"{glb}: missing animation clips: {sorted(missing)}"
+              skins=doc.get("skins",[])
+              assert skins, f"{glb}: missing glTF skins"
+              print(glb, "meshes",len(doc.get("meshes",[])),"skins",len(skins),"animations",sorted(names))
+          required=[
+            "WILDHAVEN_Trainer_Zephyra_V2.blend","WH_Trainer_V2.glb","WH_Zephyra_V2.glb",
+            "trainer_front.png","trainer_three_quarter.png","trainer_side.png","trainer_back.png",
+            "zephyra_front.png","zephyra_three_quarter.png","zephyra_side.png","zephyra_back.png",
+            "trainer_zephyra_hero_review.png"
+          ]
+          for name in required:
+              f=Path(name); assert f.is_file() and f.stat().st_size>0, f"missing {name}"
+          print("Visual Master V2 output contract passed.")
+          PY
+
+      - name: Create review bundle and checksums
+        run: |
+          set -euo pipefail
+          cd cloud_output/visual-master-v2
+          sha256sum *.blend *.glb *.png *.json > SHA256SUMS.txt
+          zip -qr "$GITHUB_WORKSPACE/WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip" .
+          ls -lh "$GITHUB_WORKSPACE/WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip"
+
+      - name: Upload review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-visual-master-v2-characters
+          path: |
+            cloud_output/visual-master-v2/*
+            WILDHAVEN_VISUAL_MASTER_V2_CHARACTER_REVIEW.zip
+          if-no-files-found: error
+          retention-days: 30
