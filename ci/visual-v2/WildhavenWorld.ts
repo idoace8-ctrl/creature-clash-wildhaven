@@ -226,7 +226,7 @@ export function createWildhavenWorld(scene: Scene): WildhavenWorld {
           shadows.addShadowCaster(mesh);
         }
         if (/Whispering_River/.test(mesh.name) && mesh.material instanceof PBRMaterial) {
-          riverAlbedo = mesh.material.albedoTexture;
+          riverAlbedo = mesh.material.albedoTexture as Texture | null;
           mesh.material.roughness = 0.24;
           mesh.material.metallic = 0.035;
           if (riverAlbedo) {
