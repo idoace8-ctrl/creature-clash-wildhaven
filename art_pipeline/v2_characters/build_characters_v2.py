@@ -228,6 +228,31 @@ def loft_torso(name, rings, material, coll, arm, weight_fn, sides=32):
     return ob
 
 
+
+def paint_vertex_colors(ob, template, material_name, layer_name, color_fn):
+    """Bake subtle hand-painted-style gradients and mottling into glTF vertex colors."""
+    m=template.copy(); m.name=material_name; m.use_nodes=True
+    nodes=m.node_tree.nodes; links=m.node_tree.links
+    bs=nodes.get("Principled BSDF")
+    if bs:
+        for link in list(bs.inputs["Base Color"].links): links.remove(link)
+        bs.inputs["Base Color"].default_value=(1,1,1,1)
+        vc=nodes.new("ShaderNodeVertexColor"); vc.layer_name=layer_name
+        vc.label="Wildhaven authored vertex paint"
+        links.new(vc.outputs["Color"],bs.inputs["Base Color"])
+    attr=ob.data.color_attributes.new(name=layer_name,type="FLOAT_COLOR",domain="POINT")
+    for v in ob.data.vertices:
+        rgb=color_fn(v.co)
+        attr.data[v.index].color=(max(0,min(1,rgb[0])),max(0,min(1,rgb[1])),max(0,min(1,rgb[2])),1.0)
+    ob.data.materials.clear(); ob.data.materials.append(m)
+    return ob
+
+def clamp01(x):
+    return max(0.0,min(1.0,float(x)))
+
+def smooth01(x):
+    x=clamp01(x); return x*x*(3.0-2.0*x)
+
 def wing_blade(name, points, widths, thicknesses, material, coll, arm, bone, accent=None):
     """Generate a tapered 3D glider blade with rounded cross-sections and real thickness."""
     pts=[Vector(p) for p in points]; sides=12; verts=[]; faces=[]
@@ -292,10 +317,16 @@ def build_trainer():
         if z<1.39:
             t=(z-1.13)/.26; return {"spine":1.0-t,"chest":t}
         t=min(1.0,max(0.0,(z-1.39)/.10)); return {"chest":1.0-t,"neck":t}
-    loft_torso("Trainer_Tunic_Torso",
+    trainer_torso=loft_torso("Trainer_Tunic_Torso",
        [(.84,.23,.16),(.92,.27,.18),(1.02,.285,.19),(1.14,.31,.20),
         (1.28,.35,.215),(1.38,.34,.19),(1.45,.24,.15),(1.49,.13,.11)],
        M["cream"],coll,arm,trainer_torso_weights)
+    def trainer_cloth_paint(v):
+        chest=smooth01((v.z-1.08)/.38)
+        noise=(sin(v.x*37+v.z*17)+sin(v.y*41-v.z*13))*.008
+        lower=(.46,.34,.22); upper=(.79,.71,.58)
+        return tuple(lower[i]*(1-chest)+upper[i]*chest+noise for i in range(3))
+    paint_vertex_colors(trainer_torso,M["cream"],"WH_MAT_Trainer_Tunic_HandPaint","WH_Paint",trainer_cloth_paint)
     ellipsoid("Trainer_Linen_Yoke",(0,-.145,1.36),(.285,.062,.105),M["linen"],coll,arm,"chest",seg=28,rings=16)
     ellipsoid("Trainer_Neck",(0,-.015,1.49),(.115,.12,.15),M["skin"],coll,arm,"neck")
     ellipsoid("Trainer_Head",(0,-.035,1.66),(.207,.185,.245),M["skin"],coll,arm,"head",seg=32,rings=24)
@@ -307,26 +338,42 @@ def build_trainer():
         ellipsoid("Trainer_Brow",(side*.084,-.228,1.76),(.055,.018,.018),M["hair"],coll,arm,"head",rotation=(0,side*.12,0))
         ellipsoid("Trainer_Ear",(side*.218,-.012,1.65),(.055,.07,.085),M["skin"],coll,arm,"head")
     ellipsoid("Trainer_Nose",(0,-.24,1.635),(.035,.025,.03),M["skin"],coll,arm,"head")
-    # Hair mass and layered locks.
-    ellipsoid("Trainer_Hair_Cap",(0,.005,1.83),(.235,.215,.16),M["hair"],coll,arm,"head")
-    for i in range(9):
-        x=-.18+(i%5)*.085; y=-.105+(i//5)*.075
-        z=1.86+random.uniform(-.025,.045)
-        lock=ellipsoid("Trainer_Hair_Lock_%02d"%i,(x,y,z),(.055,.078,.09),M["hair_hi"] if i%3==0 else M["hair"],coll,arm,"head",rotation=(random.uniform(-.4,.4),random.uniform(-.35,.35),random.uniform(-.4,.4)),seg=16,rings=12)
-    # Arms and segmented limbs.
+    # Hair cap plus tapered swept locks; no bead-like hair clumps.
+    ellipsoid("Trainer_Hair_Cap",(0,.005,1.83),(.215,.195,.145),M["hair"],coll,arm,"head")
+    for i in range(11):
+        x=-.19+(i%6)*.075
+        z=1.84+random.uniform(-.018,.035)
+        y=-.10+random.uniform(-.02,.08)
+        tipx=x+random.uniform(-.045,.045)
+        tipz=1.96+random.uniform(-.015,.05)
+        tube_path("Trainer_Hair_Tuft_%02d"%i,
+          [(x,y,z),(x*.92+tipx*.08,y-.075,z+.07),(tipx,y-.14,tipz)],
+          [.055,.038,.003],["head"]*3,M["hair_hi"] if i%3==0 else M["hair"],coll,arm)
+    # Continuous sleeves and trouser legs with blended bone weights; small caps remain as tailored accents.
     for side,label in [(-1,"L"),(1,"R")]:
-        ellipsoid("Trainer_Shoulder_"+label,(side*.29,0,1.35),(.112,.135,.125),M["teal"],coll,arm,"upper_arm."+label)
-        cylinder_between("Trainer_Upper_Arm_"+label,(side*.29,0,1.34),(side*.405,-.015,1.17),.095,.078,M["linen"],coll,arm,"upper_arm."+label)
-        ellipsoid("Trainer_Elbow_"+label,(side*.405,-.015,1.17),(.078,.08,.08),M["cream"],coll,arm,"forearm."+label)
-        cylinder_between("Trainer_Forearm_"+label,(side*.405,-.015,1.17),(side*.46,-.04,.98),.075,.062,M["skin"],coll,arm,"forearm."+label)
-        ellipsoid("Trainer_Glove_"+label,(side*.47,-.07,.94),(.085,.08,.075),M["leather"],coll,arm,"hand."+label)
-        cylinder_between("Trainer_Thigh_"+label,(side*.13,0,.9),(side*.14,0,.5),.13,.105,M["pants"],coll,arm,"thigh."+label)
-        ellipsoid("Trainer_Knee_"+label,(side*.14,-.005,.49),(.112,.115,.10),M["leather"],coll,arm,"shin."+label)
-        cylinder_between("Trainer_Shin_"+label,(side*.14,0,.48),(side*.14,-.02,.15),.085,.072,M["pants"],coll,arm,"shin."+label)
-        ellipsoid("Trainer_Boot_"+label,(side*.14,-.105,.105),(.105,.21,.12),M["boot"],coll,arm,"foot."+label)
-        ellipsoid("Trainer_Boot_Cuff_"+label,(side*.14,-.005,.20),(.11,.12,.08),M["leather_light"],coll,arm,"shin."+label)
-        # small bronze boot buckle
-        ellipsoid("Trainer_Boot_Buckle_"+label,(side*.14,-.122,.21),(.05,.018,.035),M["bronze"],coll,arm,"shin."+label,seg=12,rings=8)
+        def sleeve_weights(v):
+            if v.z>1.18: return {"upper_arm."+label:1.0}
+            t=clamp01((1.18-v.z)/.22); return {"upper_arm."+label:1.0-t,"forearm."+label:t}
+        organic_union("Trainer_Sleeve_"+label,[
+          ((side*.30,-.005,1.31),(.105,.13,.17)),
+          ((side*.37,-.02,1.18),(.09,.105,.17)),
+          ((side*.435,-.035,1.04),(.075,.09,.14))
+        ],M["linen"],coll,arm,sleeve_weights,voxel=.022)
+        ellipsoid("Trainer_Shoulder_Mantle_"+label,(side*.29,-.01,1.36),(.09,.11,.085),M["teal"],coll,arm,"upper_arm."+label)
+        ellipsoid("Trainer_Glove_"+label,(side*.47,-.07,.94),(.072,.067,.068),M["leather"],coll,arm,"hand."+label)
+        def trouser_weights(v):
+            if v.z>.51: return {"thigh."+label:1.0}
+            t=clamp01((.51-v.z)/.20); return {"thigh."+label:1.0-t,"shin."+label:t}
+        organic_union("Trainer_Trouser_Leg_"+label,[
+          ((side*.13,.0,.68),(.12,.14,.26)),
+          ((side*.14,-.015,.34),(.082,.105,.22))
+        ],M["pants"],coll,arm,trouser_weights,voxel=.022)
+        ellipsoid("Trainer_Boot_"+label,(side*.14,-.105,.105),(.095,.185,.105),M["boot"],coll,arm,"foot."+label)
+        ellipsoid("Trainer_Boot_Cuff_"+label,(side*.14,-.005,.20),(.095,.105,.065),M["leather_light"],coll,arm,"shin."+label)
+        ellipsoid("Trainer_Boot_Buckle_"+label,(side*.14,-.122,.21),(.043,.018,.030),M["bronze"],coll,arm,"shin."+label,seg=12,rings=8)
+        # Small stitch/strap details give the explorer outfit a functional read.
+        tube_path("Trainer_Glove_Cuff_"+label,[(side*.44,-.052,1.02),(side*.465,-.062,.99),(side*.48,-.07,.965)],
+          [.025,.025,.02],["forearm."+label]*3,M["leather_light"],coll,arm)
     # Belt and equipment.
     ellipsoid("Trainer_Belt",(0,-.205,.99),(.32,.045,.055),M["leather"],coll,arm,"pelvis")
     ellipsoid("Trainer_Buckle",(0,-.25,.99),(.075,.025,.06),M["bronze"],coll,arm,"pelvis")
@@ -404,14 +451,23 @@ def build_zephyra():
         if y<.40:
             t=(y+.02)/.42; return {"spine":1.0-t,"pelvis":t}
         return {"pelvis":1.0}
-    organic_union("Zephyra_Organic_Body",[
-      ((0,.12,1.02),(.43,.78,.36)),
-      ((0,-.35,1.06),(.43,.49,.39)),
-      ((-.24,.55,.98),(.30,.39,.34)),
-      ((.24,.55,.98),(.30,.39,.34)),
-      ((0,-.64,1.20),(.32,.38,.36)),
-      ((0,-.91,1.31),(.38,.34,.32))
-    ],M["fur"],coll,arm,zephyra_body_weights,voxel=.032)
+    zephyra_body=organic_union("Zephyra_Organic_Body",[
+      ((0,.12,1.02),(.395,.80,.315)),
+      ((0,-.35,1.06),(.365,.46,.335)),
+      ((-.21,.55,.98),(.265,.34,.30)),
+      ((.21,.55,.98),(.265,.34,.30)),
+      ((0,-.64,1.20),(.285,.34,.30)),
+      ((0,-.91,1.31),(.325,.31,.285))
+    ],M["fur"],coll,arm,zephyra_body_weights,voxel=.030)
+    def zephyra_fur_paint(v):
+        belly=smooth01((1.03-v.z)/.32)
+        face=smooth01((-v.y-.58)/.42)*.42
+        dorsal=smooth01((v.z-1.05)/.48)*.10
+        base=(.55,.39,.22); light=(.86,.77,.61)
+        n=(sin(v.x*29+v.y*17)+sin(v.z*23-v.y*11))*.009
+        c=[base[i]*(1-belly*.58-face)+light[i]*(belly*.58+face)+dorsal*(.14,.08,.025)[i] for i in range(3)]
+        return tuple(max(0,min(1,q+n)) for q in c)
+    paint_vertex_colors(zephyra_body,M["fur"],"WH_MAT_Zephyra_HandPainted_Fur","WH_Paint",zephyra_fur_paint)
     ellipsoid("Zephyra_Chest_Bib",(0,-.70,1.00),(.27,.045,.22),M["fur_light"],coll,arm,"chest",seg=28,rings=18)
     ellipsoid("Zephyra_Face_Cream",(0,-1.155,1.22),(.235,.045,.14),M["fur_light"],coll,arm,"head",seg=28,rings=18)
     ellipsoid("Zephyra_Forehead_Mask",(0,-1.225,1.36),(.27,.045,.095),M["mask"],coll,arm,"head",seg=28,rings=16)
