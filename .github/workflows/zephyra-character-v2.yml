@@ -20,9 +20,11 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
       - name: Generate Zephyra V2 source, GLB and previews
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
           mkdir -p cloud_output/zephyra-v2
