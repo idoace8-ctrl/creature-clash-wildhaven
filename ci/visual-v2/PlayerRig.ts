@@ -1,4 +1,5 @@
 import {
+  AnimationGroup,
   Color3,
   Mesh,
   MeshBuilder,
@@ -8,6 +9,7 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 
 /**
  * A more finished, stylized field-explorer avatar for the Visual V2 preview.
@@ -24,6 +26,11 @@ export class PlayerRig {
   private readonly rightLeg: TransformNode;
   private elapsed = 0;
   private readonly materials: StandardMaterial[] = [];
+  private readonly fallbackNodes: TransformNode[];
+  private modelContainer: Awaited<ReturnType<typeof LoadAssetContainerAsync>> | null = null;
+  private modelAnimations: AnimationGroup[] = [];
+  private activeModelAnimation: AnimationGroup | null = null;
+  private modelAnimationState: 'idle' | 'walk' | 'run' = 'idle';
 
   constructor(scene: Scene, shadows: ShadowGenerator) {
     this.root = new TransformNode('player-root', scene);
@@ -174,11 +181,53 @@ export class PlayerRig {
       sole.scaling.z = 1.12;
       this.attach(sole, shadows, pivot, leather, new Vector3(0, -0.77, 0.12));
     }
+    this.fallbackNodes = [this.bodyPivot, this.leftArm, this.rightArm, this.leftLeg, this.rightLeg];
+    void this.loadRiggedModel(scene, shadows);
+  }
+
+  private async loadRiggedModel(scene: Scene, shadows: ShadowGenerator): Promise<void> {
+    try {
+      const container = await LoadAssetContainerAsync('assets/characters/wildhaven_explorer_v2.glb', scene);
+      container.addAllToScene();
+      for (const node of container.rootNodes) node.parent = this.root;
+      for (const mesh of container.meshes) {
+        mesh.isPickable = false;
+        mesh.receiveShadows = true;
+        shadows.addShadowCaster(mesh);
+      }
+      this.modelContainer = container;
+      this.modelAnimations = container.animationGroups;
+      if (this.modelAnimations.length < 3) {
+        throw new Error('Explorer V2 GLB did not provide idle, walk and run animation groups.');
+      }
+      for (const fallback of this.fallbackNodes) fallback.setEnabled(false);
+      this.playModelAnimation('idle');
+      console.info('[WILDHAVEN] Rigged Explorer V2 loaded with', this.modelAnimations.length, 'animation groups.');
+    } catch (error) {
+      console.warn('[WILDHAVEN] Rigged Explorer V2 unavailable; using the procedural explorer fallback.', error);
+    }
+  }
+
+  private playModelAnimation(state: 'idle' | 'walk' | 'run'): void {
+    const targetName = state === 'idle' ? 'Explorer_Idle' : state === 'walk' ? 'Explorer_Walk' : 'Explorer_Run';
+    const next = this.modelAnimations.find((group) => group.name.includes(targetName));
+    if (!next || next === this.activeModelAnimation) return;
+    for (const group of this.modelAnimations) {
+      if (group !== next) group.stop();
+    }
+    next.start(true);
+    this.activeModelAnimation = next;
+    this.modelAnimationState = state;
   }
 
   updateAnimation(deltaSeconds: number, movementAmount: number): void {
     this.elapsed += deltaSeconds;
     const amount = Math.min(1, Math.max(0, movementAmount));
+    if (this.modelContainer) {
+      const nextState = amount > 0.72 ? 'run' : amount > 0.06 ? 'walk' : 'idle';
+      if (nextState !== this.modelAnimationState) this.playModelAnimation(nextState);
+      return;
+    }
     const gait = Math.sin(this.elapsed * 9.6) * amount;
     this.leftLeg.rotation.x = gait * 0.52;
     this.rightLeg.rotation.x = -gait * 0.52;
@@ -190,6 +239,12 @@ export class PlayerRig {
   }
 
   dispose(): void {
+    if (this.modelContainer) {
+      for (const group of this.modelAnimations) group.stop();
+      this.modelContainer.removeAllFromScene();
+      this.modelContainer.dispose();
+      this.modelContainer = null;
+    }
     this.root.dispose(false, true);
     for (const material of this.materials) material.dispose();
   }
