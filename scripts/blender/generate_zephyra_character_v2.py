@@ -288,7 +288,7 @@ def main():
         if o.type in {"MESH","ARMATURE"}: o.select_set(True)
     bpy.context.view_layer.objects.active=rig
     glb=out/"zephyra_character_v2.glb"
-    bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,export_animations=True,export_skins=True,export_materials="EXPORT",export_nla_strips=True,export_force_sampling=True)
+    bpy.ops.export_scene.gltf(filepath=str(glb),use_selection=True,export_animations=True,export_skins=True,export_materials="EXPORT",export_nla_strips=True,export_force_sampling=True)
     # Render four angles using the same neutral studio setup.
     renders=[]
     if a.render:
