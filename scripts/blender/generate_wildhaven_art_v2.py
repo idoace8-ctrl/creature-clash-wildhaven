@@ -1256,7 +1256,7 @@ def main():
 
     setup_render(scene, out, max(0.45, min(1.0, args.render_scale)))
     scene.camera = overview_camera
-    scene.render.filepath = str(out / "emerald_meadows_overview.png")
+    scene.render.filepath = str(out / "emerald_meadows_overview_v2.png")
     bpy.ops.render.render(write_still=True)
 
     # For the creature preview, temporarily hide the large environment from the camera render.
@@ -1278,7 +1278,7 @@ def main():
     scene.camera = overview_camera
     scene.render.resolution_x = int(1440 * max(0.45, min(1.0, args.render_scale)))
     scene.render.resolution_y = int(900 * max(0.45, min(1.0, args.render_scale)))
-    scene.render.filepath = str(out / "emerald_meadows_overview.png")
+    scene.render.filepath = str(out / "emerald_meadows_overview_v2.png")
     blend_path = out / "WILDHAVEN_Emerald_Meadows_Zephyra_Art_V2.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
@@ -1291,10 +1291,10 @@ def main():
 
     deliverables = {}
     for filename in [
-        "emerald_meadows_environment_v1.glb",
-        "zephyra_art_v1.glb",
-        "wind_glide_vfx_v1.glb",
-        "bond_vfx_v1.glb",
+        "emerald_meadows_environment_v2.glb",
+        "zephyra_art_v2.glb",
+        "wind_glide_vfx_v2.glb",
+        "bond_vfx_v2.glb",
     ]:
         path = out / filename
         gltf = read_glb_json(path)
@@ -1334,7 +1334,7 @@ def main():
     }
     # Fail closed: the environment contract is not satisfied if essential play-space meshes
     # are silently omitted by the GLB exporter.
-    env_info = deliverables["emerald_meadows_environment_v1.glb"]
+    env_info = deliverables["emerald_meadows_environment_v2.glb"]
     env_nodes = set(env_info["node_names"])
     required_environment_nodes = {
         "EmeraldMeadows_Terrain",
@@ -1344,7 +1344,7 @@ def main():
     }
     missing_environment_nodes = sorted(required_environment_nodes - env_nodes)
 
-    zephyra_info = deliverables["zephyra_art_v1.glb"]
+    zephyra_info = deliverables["zephyra_art_v2.glb"]
     required = set(manifest["character_contract"]["target_animations"])
     actual = set(zephyra_info["animations"])
     validation_warnings = {}
@@ -1364,10 +1364,10 @@ def main():
     if validation_warnings:
         manifest["status"] = "partial"
         manifest["validation_warning"] = validation_warnings
-    (out / "wildhaven_art_v1_manifest.json").write_text(
+    (out / "wildhaven_art_v2_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    print("WILDHAVEN_ART_V1_MANIFEST")
+    print("WILDHAVEN_ART_V2_MANIFEST")
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
     print("ART_OUTPUT_DIR=" + str(out))
 
