@@ -92,11 +92,11 @@ def create_tail_feather(side, collection, rig, mats):
     for i in range(rows+1):
         t=i/rows
         smooth=t*t*(3-2*t)
-        cx=side*(.025+.245*smooth)
-        cy=.145+.455*t
-        cz=.278+.145*t+.045*math.sin(math.pi*t)
-        width=.005 + .102*(math.sin(math.pi*t)**.78)
-        thick=.38*width
+        cx=side*(.035+.365*smooth)
+        cy=.155+.515*t
+        cz=.285+.235*t+.060*math.sin(math.pi*t)
+        width=.006 + .132*(math.sin(math.pi*t)**.78)
+        thick=.44*width
         for j in range(around):
             a=2*math.pi*j/around
             # Cross section is softly flattened so the plume has a feather-like leaf shape.
@@ -144,10 +144,10 @@ def create_wing(side, collection, rig, mats):
     for i in range(nu+1):
         u=i/nu
         # span from shoulder/back toward outer rear quarter
-        x=side*(.065+.42*u)
-        y=-.050+.165*u
+        x=side*(.055+.355*u)
+        y=-.005+.185*u
         z=.345+.085*u
-        breadth=.142*(math.sin(math.pi*u)**.88)
+        breadth=.112*(math.sin(math.pi*u)**.88)
         for j in range(nv+1):
             v=(j/nv)*2-1
             # Curved membrane, swept slightly upward at trailing edge.
@@ -286,7 +286,7 @@ def create_actions(rig):
         {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
          "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
          "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_R_Base":(-.12,0,.08)},
-        {"Zephyra_Glider_L_Base":(0,0,-.72),"Zephyra_Glider_R_Base":(0,0,.72),
+        {"Zephyra_Glider_L_Base":(0,0,-.82),"Zephyra_Glider_R_Base":(0,0,.72),
          "Zephyra_Glider_L_Tip":(0,0,-.25),"Zephyra_Glider_R_Tip":(0,0,.25),
          "Zephyra_Tail_L_Base":(.20,0,-.16),"Zephyra_Tail_R_Base":(-.20,0,.16)},
         {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
@@ -356,7 +356,7 @@ def render_setup(scene,studio,char):
     area("RIM | teal edge",target+Vector((.2,1.8,1.6))*span,520,1.6,(.22,.92,.88))
     area("TOP | soft warm",target+Vector((0,0,2.6))*span,240,2.8,(1.0,.92,.78))
 
-    distance=max(span*2.05,1.8)
+    distance=max(span*1.62,1.45)
     height=max(float(size.z),.5)
     def cam(name,offset,lens=68):
         d=bpy.data.cameras.new(name)
@@ -368,7 +368,7 @@ def render_setup(scene,studio,char):
         d.dof.use_dof=False
         return o
     cameras={
-      "three_quarter":cam("CAM | Zephyra Hero 3Q",Vector((.62*distance, -.86*distance, .28*height)),76),
+      "three_quarter":cam("CAM | Zephyra Hero 3Q",Vector((.62*distance, -.86*distance, .28*height)),88),
       "front":cam("CAM | Zephyra Front",Vector((0,-distance,.18*height)),72),
       "side":cam("CAM | Zephyra Side",Vector((distance,0,.18*height)),72),
       "back":cam("CAM | Zephyra Back",Vector((0,distance,.18*height)),72),
@@ -463,6 +463,15 @@ def main():
     custom.append(create_wing(1,char,rig,mats))
     add_curve("Zephyra | left glider gold vein",[(-.07,-.045,.365),(-.22,-.005,.395),(-.37,.065,.415),(-.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
     add_curve("Zephyra | right glider gold vein",[(.07,-.045,.365),(.22,-.005,.395),(.37,.065,.415),(.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
+    # Fine luminous rib lines give the glider membranes layered structure instead of a flat toy-like sheet.
+    for side in (-1,1):
+        bone="Zephyra_Glider_L_Base" if side<0 else "Zephyra_Glider_R_Base"
+        for k,offset in enumerate((-.48,-.12,.24,.52),1):
+            x0=side*(.095+.025*k)
+            x1=side*(.34+.018*k)
+            z0=.345+offset*.035
+            z1=.405+offset*.045
+            add_curve(f"Zephyra | glider rib {side} {k}",[(x0,.005,z0),(side*.22,.055,z0+.025),(x1,.155,z1)],.0018,mats["aqua"],char,rig,bone)
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
     # The source GLB has no Icosphere object. Remove any accidental default
@@ -551,6 +560,7 @@ def main():
       "glb_sha256":hashlib.sha256(raw).hexdigest(),
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base.",
+        "V4 visual pass enlarges and separates the two wind-tail plumes, refines the glider silhouette, adds four membrane ribs per side and tighter hero framing.",
         "Two new articulated side plumes make a three-tail silhouette with the original rear plume.",
         "Two new articulated wind-glider membranes, gold veins and forehead crystal establish Zephyra identity.",
         "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
