@@ -70,7 +70,7 @@ def patch_runtime(path: Path) -> None:
         changes += 1
 
     if "private overrideRemaining = 0;" in source:
-        source = source.replace("  private overrideRemaining = 0;\n", "")
+        source = source.replace("  private overrideRemaining = 0;\\n", "")
         changes += 1
 
     old_override = """    if (this.overrideClip) {
@@ -111,6 +111,43 @@ def patch_runtime(path: Path) -> None:
 
     if changes < 3:
         raise ValueError(f"Expected to apply the runtime compatibility changes, applied {changes}")
+    path.write_text(source, encoding="utf-8")
+
+
+def patch_foundation_zephyra_test(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    old_nodes = """  const requiredNodes = [
+    'Zephyra_Root', 'Body_Motion', 'Head_Pivot', 'Tail_Pivot',
+    'Front_L_Hip', 'Front_R_Hip', 'Rear_L_Hip', 'Rear_R_Hip',
+    'Wing_Pivot_L', 'Wing_Pivot_R',
+  ];"""
+    new_nodes = """  const requiredNodes = [
+    'Zephyra_Rig', 'Armature', 'hips', 'spine0', 'spine1', 'neck', 'head',
+    'earL', 'earR', 'thighL0', 'thighR0',
+    'Zephyra_Tail_L_Base', 'Zephyra_Tail_Center_Base', 'Zephyra_Tail_R_Base',
+    'Zephyra_Glider_L_Base', 'Zephyra_Glider_R_Base',
+  ];"""
+    if old_nodes in source:
+        source = source.replace(old_nodes, new_nodes)
+    elif new_nodes not in source:
+        raise ValueError("Foundation Zephyra test node contract changed; manual review required")
+
+    old_scene_root = "assert.equal(document.nodes[document.scenes[0].nodes[0]].name, 'Zephyra_Root');"
+    new_scene_root = "assert.equal(document.nodes[document.scenes[0].nodes[0]].name, 'Zephyra_Rig');"
+    if old_scene_root in source:
+        source = source.replace(old_scene_root, new_scene_root)
+    elif new_scene_root not in source:
+        raise ValueError("Foundation Zephyra scene-root assertion changed; manual review required")
+
+    # Keep the existing HD quality thresholds; do not weaken them just to admit V5.
+    for gate in (
+        "assert.ok(document.meshes.length >= 100, 'HD model should retain detailed mesh parts');",
+        "assert.ok(document.materials.length >= 12);",
+        "assert.ok(document.images.length >= 30, 'PBR images must be embedded in GLB');",
+    ):
+        if gate not in source:
+            raise ValueError(f"Existing visual-quality gate was changed or missing: {gate}")
+
     path.write_text(source, encoding="utf-8")
 
 
@@ -155,33 +192,77 @@ def main() -> None:
     if joints < 35:
         raise ValueError(f"Expected at least 35 skin joints; found {joints}")
 
-    destination = source_root / "public/assets/creatures/zephyra"
-    destination.mkdir(parents=True, exist_ok=True)
-    asset_destination = destination / "zephyra_blockout.glb"
-    shutil.copy2(asset_source, asset_destination)
-    shutil.copy2(manifest_source, destination / "zephyra_v5_manifest.json")
-    shutil.copy2(attribution_source, destination / "ATTRIBUTION.txt")
+    mesh_count = len(document.get("meshes", []))
+    material_count = len(document.get("materials", []))
+    image_count = len(document.get("images", []))
+    full_pbr_materials = sum(
+        1 for material in document.get("materials", [])
+        if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+        and material.get("pbrMetallicRoughness", {}).get("metallicRoughnessTexture")
+        and material.get("normalTexture")
+    )
+    uv_meshes = sum(
+        1 for mesh in document.get("meshes", [])
+        if all("TEXCOORD_0" in primitive.get("attributes", {})
+               for primitive in mesh.get("primitives", []))
+    )
 
-    runtime_file = source_root / "src/creatures/ZephyraCompanion.ts"
-    patch_runtime(runtime_file)
+    # These thresholds are preserved from the current Foundation Zephyra HD asset test.
+    thresholds = {"meshes": 100, "materials": 12, "embedded_images": 30}
+    quality_failures = []
+    if mesh_count < thresholds["meshes"]:
+        quality_failures.append(f"meshes {mesh_count}/{thresholds['meshes']}")
+    if material_count < thresholds["materials"]:
+        quality_failures.append(f"materials {material_count}/{thresholds['materials']}")
+    if image_count < thresholds["embedded_images"]:
+        quality_failures.append(f"embedded images {image_count}/{thresholds['embedded_images']}")
+    if full_pbr_materials != material_count:
+        quality_failures.append(f"full PBR maps on {full_pbr_materials}/{material_count} materials")
+    if uv_meshes != mesh_count:
+        quality_failures.append(f"UV coordinates on {uv_meshes}/{mesh_count} meshes")
+    quality_passed = not quality_failures
+
+    # Source and Vite public copies must match; the existing Foundation test reads both paths.
+    destinations = [
+        source_root / "assets/creatures/zephyra",
+        source_root / "public/assets/creatures/zephyra",
+    ]
+    for destination in destinations:
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(asset_source, destination / "zephyra_blockout.glb")
+        shutil.copy2(manifest_source, destination / "zephyra_v5_manifest.json")
+        if attribution_source.exists():
+            shutil.copy2(attribution_source, destination / "ATTRIBUTION.txt")
+
+    patch_runtime(source_root / "src/creatures/ZephyraCompanion.ts")
+    patch_foundation_zephyra_test(source_root / "tests/zephyra-glb.test.mjs")
 
     report = {
-        "status": "prepared",
+        "status": "prepared" if quality_passed else "prepared_but_rejected_by_existing_hd_quality_gate",
         "asset": "Zephyra V5",
         "root": root_name,
         "clip_names": clip_names,
         "required_clips": sorted(required_clips),
         "skin_count": len(document["skins"]),
         "joint_count": joints,
-        "mesh_count": len(document.get("meshes", [])),
-        "material_count": len(document.get("materials", [])),
+        "mesh_count": mesh_count,
+        "material_count": material_count,
+        "embedded_image_count": image_count,
+        "full_pbr_material_count": full_pbr_materials,
+        "uv_mesh_count": uv_meshes,
         "triangle_count": count_triangles(document),
         "glb_bytes": len(data),
         "glb_sha256": digest,
+        "existing_foundation_hd_quality_gate": {
+            "thresholds": thresholds,
+            "passed": quality_passed,
+            "failures": quality_failures,
+        },
         "runtime_changes": [
             "Accept Zephyra_Rig as the authored root while retaining Zephyra_Root compatibility",
             "End Glide/Bond overrides from Babylon animation completion instead of fixed timers",
         ],
+        "asset_copied_to_source_and_vite_public": True,
         "live_deployment": False,
     }
     args.output_report.parent.mkdir(parents=True, exist_ok=True)
