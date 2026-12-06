@@ -1,0 +1,95 @@
+name: Build and Validate PC Graphics Profiles
+
+on:
+  push:
+    branches:
+      - art/visual-master-v2
+    paths:
+      - ".github/workflows/pc-graphics-profile.yml"
+      - "scripts/apply_pc_graphics_patch.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Patch Foundation 0.8 and validate desktop/mobile profiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out isolated art branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+          cache: ""
+
+      - name: Download and verify the exact Foundation 0.8 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080 --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
+          echo "56306ce30aa875ba6df6db8779d95f818da790b13634e8b6b029a0305a305de2  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .pc-graphics-source
+
+      - name: Apply automatic PC/mobile graphics profiles
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_pc_graphics_patch.py \
+            --project .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+          test -s .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/graphics/GraphicsProfile.ts
+          test -s .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/tests/graphics-profile.test.mjs
+
+      - name: Install Foundation dependencies
+        working-directory: .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run all automated tests
+        working-directory: .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test
+
+      - name: Type-check the patched game
+        working-directory: .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run typecheck
+
+      - name: Build the browser game
+        working-directory: .pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Package the patched source and browser build
+        run: |
+          set -euo pipefail
+          SOURCE=".pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
+          mkdir -p pc-graphics-output
+          (cd .pc-graphics-source && zip -qr "$GITHUB_WORKSPACE/pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
+            CREATURE_CLASH_WILDHAVEN_Foundation_0.8 -x "*/node_modules/*" "*/dist/*")
+          cp -a "$SOURCE/dist" pc-graphics-output/browser-build
+          sha256sum pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip | tee pc-graphics-output/SHA256SUMS.txt
+          unzip -l pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip | head -20
+          du -h pc-graphics-output/*
+
+      - name: Publish a new, non-destructive graphics release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "v080-pc-graphics" \
+            pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip \
+            pc-graphics-output/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "Foundation 0.8 · PC Graphics" \
+            --notes "Foundation 0.8 with automatic phone/PC graphics profiles. Phone rendering defaults are preserved; desktop settings scale by detected capabilities. Source and build were validated before publication."
+
+      - name: Upload validated PC graphics package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-foundation-0.8-pc-graphics
+          path: pc-graphics-output/
+          if-no-files-found: error
+          retention-days: 30

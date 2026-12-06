@@ -1,0 +1,108 @@
+{
+  "status": "passed",
+  "asset": "Zephyra V5 — licensed organic base + Wildhaven redesign",
+  "fidelity_tier": "custom_stylized_character_pass_candidate_requires_visual_and_gameplay_review",
+  "source_asset": "Fox by Bake3D",
+  "source_url": "https://bake3d.ai",
+  "license": "CC BY 4.0",
+  "attribution": "Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
+  "source_triangles": 60000,
+  "mobile_decimate_ratio": [
+    0.5799999833106995
+  ],
+  "source_mesh_count": 1,
+  "source_mesh_details": [
+    {
+      "name": "model",
+      "parent": "Armature",
+      "dimensions": [
+        0.24471,
+        0.79925,
+        0.64799
+      ],
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "discarded_import_helpers": [
+    {
+      "name": "Icosphere",
+      "dimensions": [
+        1.90212,
+        2.0,
+        2.0
+      ],
+      "parent": null,
+      "reason": "not part of the skinned Bake3D character mesh"
+    }
+  ],
+  "custom_mesh_count": 29,
+  "bone_count": 42,
+  "custom_bones": [
+    "Zephyra_Tail_L_Base",
+    "Zephyra_Tail_Center_Base",
+    "Zephyra_Tail_R_Base",
+    "Zephyra_Glider_L_Base",
+    "Zephyra_Glider_R_Base"
+  ],
+  "skin_count": 1,
+  "gltf_animation_names": [
+    "Look around",
+    "Tail wag",
+    "Walk",
+    "Zephyra_Bond",
+    "Zephyra_Glide",
+    "Zephyra_Tail_Wag"
+  ],
+  "gltf_mesh_count": 30,
+  "gltf_material_count": 7,
+  "source_texture_grade": [
+    "fox"
+  ],
+  "render_previews": [
+    "zephyra_v5_three_quarter.png",
+    "zephyra_v5_front.png",
+    "zephyra_v5_side.png",
+    "zephyra_v5_back.png",
+    "zephyra_v5_portrait.png"
+  ],
+  "glb_bytes": 4503072,
+  "blend_bytes": 16005888,
+  "glb_sha256": "ba2b75ed20e02de9802bda59d42e2387699cd36883419097cc30524726b54f8b",
+  "notes": [
+    "The organic skinned Bake3D fox body and original texture are retained as the base.",
+    "V5.1 replaces the flat sail-like tail plumes with three volumetric, UV-mapped, smooth cross-section wind tails.",
+    "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
+    "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
+    "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
+    "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
+  ],
+  "runtime_glb_file": "zephyra_blockout.glb",
+  "runtime_glb_bytes": 4516328,
+  "runtime_glb_sha256": "b69a44cfb1a6a809ed47c2d2befedd7e7444c9b7250155b131533802ebb3df64",
+  "runtime_contract": "zephyra-v1"
+}

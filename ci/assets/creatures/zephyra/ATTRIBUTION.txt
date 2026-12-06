@@ -1,0 +1,3 @@
+Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0.
+Modified and adapted as Zephyra V5 for Creature Clash: Wildhaven.
+Source attribution and license details are also included in zephyra_v5_manifest.json.

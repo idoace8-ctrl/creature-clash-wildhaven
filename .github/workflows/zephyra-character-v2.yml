@@ -1,0 +1,155 @@
+name: Zephyra Character V5 Custom Production
+
+on:
+  push:
+    branches:
+      - art/visual-master-v2
+    paths:
+      - ".github/workflows/zephyra-character-v2.yml"
+      - "scripts/blender/generate_zephyra_v3.py"
+      - "scripts/blender/normalize_zephyra_glb.py"
+      - "ci/foundation-overlays/zephyra-glb.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-zephyra:
+    name: Build and validate custom Zephyra V5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out isolated art branch
+        uses: actions/checkout@v5
+
+      - name: Install Blender and headless render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
+
+      - name: Download licensed Bake3D fox source
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_input cloud_output/zephyra-v5
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://bake3d.ai/samples/free/bake3d-fox-animated.glb" \
+            --output cloud_input/bake3d-fox-animated.glb
+          test -s cloud_input/bake3d-fox-animated.glb
+          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v5/source_sha256.txt
+
+      - name: Compile-check and verify Blender dependencies
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          python3 -m py_compile scripts/blender/generate_zephyra_v3.py scripts/blender/normalize_zephyra_glb.py
+          blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
+
+      - name: Generate Zephyra V5 Blender source, GLB and renders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_zephyra_v3.py -- \
+            --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
+            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v5"
+      - name: Normalize model for the Babylon runtime
+        run: |
+          set -euo pipefail
+          python3 scripts/blender/normalize_zephyra_glb.py \
+            --input cloud_output/zephyra-v5/zephyra_character_v5.glb \
+            --output cloud_output/zephyra-v5/zephyra_blockout.glb
+          mkdir -p ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/public/assets/creatures/zephyra/zephyra_blockout.glb
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          manifest_path=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
+          runtime_path=Path("cloud_output/zephyra-v5/zephyra_blockout.glb")
+          manifest=json.loads(manifest_path.read_text())
+          runtime=runtime_path.read_bytes()
+          manifest["runtime_glb_file"]="zephyra_blockout.glb"
+          manifest["runtime_glb_bytes"]=len(runtime)
+          manifest["runtime_glb_sha256"]=hashlib.sha256(runtime).hexdigest()
+          manifest["runtime_contract"]="zephyra-v1"
+          manifest_path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+          PY
+          cp cloud_output/zephyra-v5/zephyra_v5_manifest.json ci/assets/creatures/zephyra/zephyra_v5_manifest.json
+          cat > ci/assets/creatures/zephyra/ATTRIBUTION.txt <<'EOF'
+          Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0.
+          Modified and adapted as Zephyra V5 for Creature Clash: Wildhaven.
+          Source attribution and license details are also included in zephyra_v5_manifest.json.
+          EOF
+          cp ci/assets/creatures/zephyra/ATTRIBUTION.txt ci/public/assets/creatures/zephyra/ATTRIBUTION.txt
+
+      - name: Validate Babylon runtime asset contract
+        run: |
+          set -euo pipefail
+          node --test ci/foundation-overlays/zephyra-glb.test.mjs
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p=Path("ci/assets/creatures/zephyra/zephyra_blockout.glb")
+          data=p.read_bytes()
+          assert data[:4] == b"glTF"
+          version,total=struct.unpack_from("<II",data,4)
+          assert version == 2 and total == len(data)
+          n=struct.unpack_from("<I",data,12)[0]
+          gltf=json.loads(data[20:20+n].decode("utf-8").rstrip(" \\0"))
+          assert gltf["scenes"][0]["nodes"] == [len(gltf["nodes"])-1]
+          assert gltf["nodes"][-1]["name"] == "Zephyra_Rig"
+          assert gltf["extras"]["wildhavenRuntimeContract"] == "zephyra-v1"
+          assert {"Idle","Walk","Sprint","Glide","Bond"} <= {a["name"] for a in gltf["animations"]}
+          assert len(gltf["skins"][0]["joints"]) >= 35
+          print("Babylon GLB contract passed:", p.stat().st_size, "bytes")
+          PY
+
+
+      - name: Validate deliverables and custom skeleton/animations
+        run: |
+          set -euo pipefail
+          test -s cloud_output/zephyra-v5/Zephyra_Character_V5.blend
+          test -s cloud_output/zephyra-v5/zephyra_character_v5.glb
+          test -s cloud_output/zephyra-v5/zephyra_v5_manifest.json
+          for view in three_quarter front side back portrait; do
+            test -s "cloud_output/zephyra-v5/zephyra_v5_${view}.png"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
+          d=json.loads(p.read_text())
+          assert d["status"]=="passed", d
+          assert d["bone_count"]>=35, d
+          assert d["skin_count"]>=1, d
+          assert d["custom_mesh_count"]>=6, d
+          assert any("Glide" in n for n in d["gltf_animation_names"]), d
+          assert d["license"]=="CC BY 4.0", d
+          assert d["glb_bytes"]>25000, d
+          assert len([n for n in d["custom_bones"] if "Tail" in n]) >= 3, d
+          assert "Zephyra_Tail_Center_Base" in d["custom_bones"], d
+          print(json.dumps(d,indent=2,ensure_ascii=False))
+          PY
+
+      - name: Commit V5 runtime asset to the isolated art branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          if ! git diff --cached --quiet; then
+            git commit -m "Add normalized Zephyra V5 runtime asset"
+            git push origin HEAD:art/visual-master-v2
+          fi
+
+      - name: Upload custom Zephyra V5 candidate package
+        uses: actions/upload-artifact@v5
+        with:
+          name: wildhaven-zephyra-character-v5
+          path: cloud_output/zephyra-v5/
+          if-no-files-found: error
+          retention-days: 30
