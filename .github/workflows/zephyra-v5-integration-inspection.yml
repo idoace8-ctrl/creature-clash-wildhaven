@@ -29,6 +29,11 @@ jobs:
           ref: art/visual-master-v2
           path: zephyra-art
 
+      - name: Set up the Foundation Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+
       - name: Download exact live PC Graphics source package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,6 +62,7 @@ jobs:
         run: npm install --no-audit --no-fund --no-progress
 
       - name: Run Foundation automated tests
+        timeout-minutes: 4
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm test
 
