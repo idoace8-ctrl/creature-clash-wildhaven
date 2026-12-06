@@ -39,8 +39,11 @@ test('Zephyra V5 exposes one Babylon root, its authored rig and truly skinned me
   const requiredNodes = [
     'Zephyra_Rig', 'Armature', 'hips', 'spine0', 'spine1', 'neck', 'head',
     'earL', 'earR', 'thighL0', 'thighR0',
-    'Zephyra_Tail_L_Base', 'Zephyra_Tail_Center_Base', 'Zephyra_Tail_R_Base',
-    'Zephyra_Glider_L_Base', 'Zephyra_Glider_R_Base',
+    'Zephyra_Tail_L_Base', 'Zephyra_Tail_L_Mid', 'Zephyra_Tail_L_Tip',
+    'Zephyra_Tail_Center_Base', 'Zephyra_Tail_Center_Mid', 'Zephyra_Tail_Center_Tip',
+    'Zephyra_Tail_R_Base', 'Zephyra_Tail_R_Mid', 'Zephyra_Tail_R_Tip',
+    'Zephyra_Glider_L_Base', 'Zephyra_Glider_L_Mid', 'Zephyra_Glider_L_Tip',
+    'Zephyra_Glider_R_Base', 'Zephyra_Glider_R_Mid', 'Zephyra_Glider_R_Tip',
   ];
   for (const name of requiredNodes) assert.ok(nodeNames.has(name), `missing node ${name}`);
 
@@ -62,6 +65,30 @@ test('Zephyra V5 exposes one Babylon root, its authored rig and truly skinned me
   for (const joint of skin.joints) {
     assert.ok(joint >= 0 && joint < document.nodes.length, 'skin joint index is valid');
   }
+});
+
+test('the Legendary Ascend clip drives the full articulated wind-feather wings', () => {
+  const { document } = readGlb(canonicalPath);
+  const nodeIndex = new Map(document.nodes.map((node, index) => [node.name, index]));
+  const skinJointIndices = new Set(document.skins[0].joints);
+  for (const name of [
+    'Zephyra_Glider_L_Base', 'Zephyra_Glider_L_Mid', 'Zephyra_Glider_L_Tip',
+    'Zephyra_Glider_R_Base', 'Zephyra_Glider_R_Mid', 'Zephyra_Glider_R_Tip',
+  ]) {
+    assert.ok(nodeIndex.has(name), `missing articulated wing bone ${name}`);
+    assert.ok(skinJointIndices.has(nodeIndex.get(name)), `${name} is not part of the exported skin`);
+  }
+  const wingMeshes = document.nodes.filter((node) =>
+    /layered wind-feather wing/.test(node.name ?? '')
+  );
+  assert.equal(wingMeshes.length, 2, 'both left and right layered wings must export');
+  const ascend = document.animations.find((clip) => clip.name === 'Zephyra_Legendary_Ascend');
+  assert.ok(ascend, 'missing Zephyra_Legendary_Ascend');
+  const targeted = new Set(ascend.channels.map((channel) => document.nodes[channel.target.node]?.name));
+  for (const name of [
+    'Zephyra_Glider_L_Base', 'Zephyra_Glider_L_Mid', 'Zephyra_Glider_L_Tip',
+    'Zephyra_Glider_R_Base', 'Zephyra_Glider_R_Mid', 'Zephyra_Glider_R_Tip',
+  ]) assert.ok(targeted.has(name), `Legendary Ascend does not animate ${name}`);
 });
 
 test('all five Babylon runtime clips target valid nodes and channels', () => {
