@@ -1378,7 +1378,6 @@ def main():
     # Copy original model and record attribution so source stays traceable.
     source_copy=out/"Bake3D_Fox_Source_CC_BY_4.0.glb"
     source_copy.write_bytes(source.read_bytes())
-    source_triangles=source_triangles
     report={
       "status":"passed",
       "asset":"Zephyra V5.5 — Fur, Signature Details and Optimized LODs",
@@ -1403,10 +1402,6 @@ def main():
         "pc_triangle_count":pc_report["triangle_count"],
         "mobile_triangle_count":mobile_report["triangle_count"]
       },
-      "source_asset":"Fox by Bake3D",
-      "source_url":"https://bake3d.ai",
-      "license":"CC BY 4.0",
-      "attribution":"Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
       "source_asset":"Fox by Bake3D",
       "source_url":"https://bake3d.ai",
       "license":"CC BY 4.0",
