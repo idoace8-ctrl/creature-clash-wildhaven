@@ -14,7 +14,7 @@ on:
       release_tag:
         description: "GitHub Release tag containing the Foundation 0.8 ZIP"
         required: true
-        default: "v080"
+        default: "v080-pc-graphics"
 
 permissions:
   contents: read
@@ -48,7 +48,7 @@ jobs:
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.release_tag }}"
           else
-            TAG="v080"
+            TAG="v080-pc-graphics"
           fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
           test -s CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
