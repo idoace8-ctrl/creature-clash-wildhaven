@@ -1,6 +1,9 @@
 name: Inspect Zephyra V5 Integration Contract
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - integration/zephyra-v5-inspection
@@ -40,13 +43,13 @@ jobs:
           report.extend(str(p.relative_to(root)) for p in files)
           tokens = ("Zephyra", "Companion", "AssetContainer", "LoadAssetContainerAsync",
                     "AnimationGroup", "PlayerRig", "companion")
-          report.append("\\n\\nMATCHING SOURCE CONTENT")
+          report.append("\n\nMATCHING SOURCE CONTENT")
           total = 0
           for p in files:
               text = p.read_text(errors="replace")
               if not any(token.lower() in text.lower() for token in tokens):
                   continue
-              block = f"\\n\\n===== {p.relative_to(root)} =====\\n{text}"
+              block = f"\n\n===== {p.relative_to(root)} =====\n{text}"
               if len(block) > 55000:
                   lines = text.splitlines()
                   hits = [i for i, line in enumerate(lines) if any(t.lower() in line.lower() for t in tokens)]
@@ -54,17 +57,17 @@ jobs:
                   for i in hits:
                       keep.update(range(max(0, i-35), min(len(lines), i+65)))
                   selected = [f"[line {i+1}] {lines[i]}" for i in sorted(keep)]
-                  block = f"\\n\\n===== {p.relative_to(root)} (relevant excerpts) =====\\n" + "\\n".join(selected)
+                  block = f"\n\n===== {p.relative_to(root)} (relevant excerpts) =====\n" + "\n".join(selected)
               if total + len(block) > 220000:
-                  report.append("\\n[report size cap reached]")
+                  report.append("\n[report size cap reached]")
                   break
               report.append(block)
               total += len(block)
           for rel in ("package.json", "vite.config.ts"):
               p = root / rel
               if p.exists():
-                  report.append(f"\\n\\n===== {rel} =====\\n{p.read_text(errors='replace')}")
-          Path("zephyra-integration-inspection.txt").write_text("\\n".join(report))
+                  report.append(f"\n\n===== {rel} =====\n{p.read_text(errors='replace')}")
+          Path("zephyra-integration-inspection.txt").write_text("\n".join(report))
           print("TypeScript files:", len(files))
           print("Report bytes:", Path("zephyra-integration-inspection.txt").stat().st_size)
           print("Relevant files:")
