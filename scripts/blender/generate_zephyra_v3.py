@@ -213,7 +213,6 @@ def add_crystal(collection, rig, mats):
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     crystal.data.materials.append(mats["crystal"])
     for p in crystal.data.polygons: p.use_smooth=False
-    collection.objects.link(crystal)
     for c in list(crystal.users_collection):
         if c!=collection: c.objects.unlink(crystal)
     vg=crystal.vertex_groups.new(name="head")
@@ -225,7 +224,6 @@ def add_crystal(collection, rig, mats):
     bezel=bpy.context.object
     bezel.name="Zephyra | crystal gold bezel"
     bezel.data.materials.append(mats["gold"])
-    collection.objects.link(bezel)
     for c in list(bezel.users_collection):
         if c!=collection: c.objects.unlink(bezel)
     vg=bezel.vertex_groups.new(name="head")
