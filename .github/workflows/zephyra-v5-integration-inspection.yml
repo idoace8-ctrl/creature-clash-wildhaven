@@ -1,4 +1,4 @@
-name: Inspect Zephyra V5 Integration Contract
+name: Validate Zephyra V5 Integration Candidate
 
 on:
   pull_request:
@@ -9,17 +9,25 @@ on:
       - integration/zephyra-v5-inspection
     paths:
       - ".github/workflows/zephyra-v5-integration-inspection.yml"
+      - "scripts/apply_zephyra_v5_candidate.py"
 
 permissions:
   contents: read
 
 jobs:
-  inspect:
+  candidate:
+    name: Patch, test and package Zephyra V5 candidate
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Check out isolated inspection branch
+      - name: Check out isolated integration branch
         uses: actions/checkout@v4
+
+      - name: Check out Zephyra V5 art candidate
+        uses: actions/checkout@v4
+        with:
+          ref: art/visual-master-v2
+          path: zephyra-art
 
       - name: Download exact live PC Graphics source package
         env:
@@ -31,56 +39,62 @@ jobs:
           echo "0d8bd4cea45083491f0f729ef55df08c80e669eb9bd7972ae1466ca7c8a90908  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
           unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d source
 
-      - name: Inspect source contracts
+      - name: Inject V5 model and adapt the existing companion loader
         run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_v5_candidate.py \
+            --source-root source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
+            --art-root zephyra-art \
+            --output-report candidate/integration-report.json
+
+      - name: Validate V5 GLB structure and runtime contract
+        run: |
+          set -euo pipefail
+          node --test zephyra-art/ci/foundation-overlays/zephyra-glb.test.mjs
+
+      - name: Install Foundation dependencies
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run Foundation automated tests
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test
+
+      - name: Run TypeScript check
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run typecheck
+
+      - name: Build browser production output
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Package source candidate without build caches
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
           python3 - <<'PY'
           from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
           root = Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8")
-          src = root / "src"
-          report = []
-          report.append("SOURCE TREE — TypeScript files")
-          files = sorted(src.rglob("*.ts"))
-          report.extend(str(p.relative_to(root)) for p in files)
-          tokens = ("Zephyra", "Companion", "AssetContainer", "LoadAssetContainerAsync",
-                    "AnimationGroup", "PlayerRig", "companion")
-          report.append("\n\nMATCHING SOURCE CONTENT")
-          total = 0
-          for p in files:
-              text = p.read_text(errors="replace")
-              if not any(token.lower() in text.lower() for token in tokens):
-                  continue
-              block = f"\n\n===== {p.relative_to(root)} =====\n{text}"
-              if len(block) > 55000:
-                  lines = text.splitlines()
-                  hits = [i for i, line in enumerate(lines) if any(t.lower() in line.lower() for t in tokens)]
-                  keep = set()
-                  for i in hits:
-                      keep.update(range(max(0, i-35), min(len(lines), i+65)))
-                  selected = [f"[line {i+1}] {lines[i]}" for i in sorted(keep)]
-                  block = f"\n\n===== {p.relative_to(root)} (relevant excerpts) =====\n" + "\n".join(selected)
-              if total + len(block) > 220000:
-                  report.append("\n[report size cap reached]")
-                  break
-              report.append(block)
-              total += len(block)
-          for rel in ("package.json", "vite.config.ts"):
-              p = root / rel
-              if p.exists():
-                  report.append(f"\n\n===== {rel} =====\n{p.read_text(errors='replace')}")
-          Path("zephyra-integration-inspection.txt").write_text("\n".join(report))
-          print("TypeScript files:", len(files))
-          print("Report bytes:", Path("zephyra-integration-inspection.txt").stat().st_size)
-          print("Relevant files:")
-          for p in files:
-              text = p.read_text(errors="replace")
-              if any(token.lower() in text.lower() for token in tokens):
-                  print(p.relative_to(root))
+          out = Path("candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip")
+          excluded = {"node_modules", "dist", ".git", ".vite"}
+          with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+              for path in root.rglob("*"):
+                  if not path.is_file() or any(part in excluded for part in path.relative_to(root).parts):
+                      continue
+                  archive.write(path, Path(root.name) / path.relative_to(root))
+          print("Candidate package:", out, "bytes:", out.stat().st_size)
           PY
+          sha256sum candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip | tee candidate/SHA256SUMS.txt
+          test -s source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/index.html
 
-      - name: Upload source inspection report
+      - name: Upload tested candidate package and report
         uses: actions/upload-artifact@v4
         with:
-          name: zephyra-v5-integration-inspection
-          path: zephyra-integration-inspection.txt
+          name: wildhaven-zephyra-v5-integration-candidate
+          path: |
+            candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip
+            candidate/SHA256SUMS.txt
+            candidate/integration-report.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
