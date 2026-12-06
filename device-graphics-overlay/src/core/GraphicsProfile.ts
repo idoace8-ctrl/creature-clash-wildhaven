@@ -142,8 +142,8 @@ export function readDeviceSignals(): DeviceSignals {
     coarsePointer,
     viewportWidth: browserWindow?.innerWidth ?? 1280,
     devicePixelRatio: browserWindow?.devicePixelRatio ?? 1,
-    hardwareConcurrency: Number.isFinite(nav?.hardwareConcurrency) ? nav!.hardwareConcurrency : null,
-    deviceMemory: Number.isFinite(nav?.deviceMemory) ? nav!.deviceMemory : null,
+    hardwareConcurrency: typeof nav?.hardwareConcurrency === 'number' && Number.isFinite(nav.hardwareConcurrency) ? nav.hardwareConcurrency : null,
+    deviceMemory: typeof nav?.deviceMemory === 'number' && Number.isFinite(nav.deviceMemory) ? nav.deviceMemory : null,
   };
 }
 
