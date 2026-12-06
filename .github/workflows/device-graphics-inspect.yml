@@ -1,4 +1,4 @@
-name: Inspect Foundation 0.8 Device Graphics Sources
+name: Build Foundation 0.8 Device-Adaptive Graphics
 
 on:
   push:
@@ -6,19 +6,29 @@ on:
       - feature/device-adaptive-graphics
     paths:
       - ".github/workflows/device-graphics-inspect.yml"
+      - "scripts/patch-foundation-device-graphics.mjs"
+      - "device-graphics-overlay/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  inspect:
+  build-and-test:
+    name: Patch, test and build the isolated Foundation 0.8 source
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Check out isolated feature branch
+      - name: Check out the isolated feature branch
         uses: actions/checkout@v4
 
-      - name: Download the exact Foundation 0.8 release source
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+
+      - name: Download and verify the exact Foundation 0.8 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -28,45 +38,77 @@ jobs:
             --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
             --dir .
           echo "56306ce30aa875ba6df6db8779d95f818da790b13634e8b6b029a0305a305de2  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum --check
-          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .inspect
-          test -s .inspect/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .publish-source
+          APP_DIR="$GITHUB_WORKSPACE/.publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
+          test -s "$APP_DIR/package.json"
+          test -s "$APP_DIR/index.html"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
 
-      - name: Inventory source and graphics configuration
+      - name: Apply device graphics, pause-menu selector and offline cache patch
         run: |
           set -euo pipefail
-          cd .inspect/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
-          python3 - <<'PY'
-          from pathlib import Path
-          root=Path(".")
-          print("=== PROJECT FILES ===")
-          for p in sorted(root.glob("src/**/*")):
-              if p.is_file() and p.suffix in {".ts",".tsx",".js",".css",".html"}:
-                  print(p)
-          print("\\n=== GRAPHICS / DEVICE REFERENCES ===")
-          needles=("new Engine","new WebGPUEngine","setHardwareScalingLevel","hardwareScaling",
-                   "deviceMemory","userAgentData","maxZ","ShadowGenerator","shadow",
-                   "renderingGroup","particle","lod","quality","performance","antialias",
-                   "samples","adaptToDeviceRatio")
-          for p in sorted(root.glob("src/**/*")):
-              if not p.is_file() or p.suffix not in {".ts",".tsx",".js",".css",".html"}:
-                  continue
-              try: lines=p.read_text(encoding="utf-8").splitlines()
-              except UnicodeDecodeError: continue
-              matches=[(i,line.strip()) for i,line in enumerate(lines,1)
-                       if any(n.lower() in line.lower() for n in needles)]
-              if matches:
-                  print(f"--- {p} ---")
-                  for i,line in matches:
-                      print(f"{i}: {line[:240]}")
-          PY
-          tar -czf "$GITHUB_WORKSPACE/device-graphics-source-inspection.tgz" \
-            package.json index.html src tests docs tsconfig.json tsconfig.app.json vite.config.ts 2>/dev/null || true
-          test -s "$GITHUB_WORKSPACE/device-graphics-source-inspection.tgz"
+          node scripts/patch-foundation-device-graphics.mjs "$APP_DIR"
+          test -s "$APP_DIR/src/core/GraphicsProfile.ts"
+          test -s "$APP_DIR/public/manifest.webmanifest"
+          test -s "$APP_DIR/public/sw.js"
 
-      - name: Upload source inspection package
+      - name: Install the original project dependencies
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run the complete automated test suite
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test
+
+      - name: Type-check and build the patched browser game
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Verify desktop/mobile profile and offline production output
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/sw.js
+          test -s dist/manifest.webmanifest
+          test -s dist/icons/wildhaven.svg
+          grep -q "wildhaven-offline-0.8-device-graphics-v1" dist/sw.js
+          grep -q "graphics-profile-select" dist/index.html
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          profile=Path("src/core/GraphicsProfile.ts").read_text()
+          worker=Path("dist/sw.js").read_text()
+          html=Path("dist/index.html").read_text()
+          manifest=json.loads(Path("dist/manifest.webmanifest").read_text())
+          assert "shadowMapSize: 1024" in profile
+          assert "shadowMapSize: 2048" in profile
+          assert "shadowMapSize: 3072" in profile
+          assert "extraEnvironmentDetail: false" in profile
+          assert "graphics-profile-select" in html
+          assert "PRECACHE_URLS" in worker
+          assert manifest["scope"] == "./"
+          assert manifest["start_url"] == "./"
+          print("Production checks passed.")
+          print("Offline precache entries:", worker.count('"./'))
+          PY
+
+      - name: Package the patched source and production build
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          zip -qr "$GITHUB_WORKSPACE/wildhaven-foundation-0.8-device-graphics.zip" . \
+            -x "node_modules/*" "dist/*"
+          cd "$GITHUB_WORKSPACE"
+          test -s wildhaven-foundation-0.8-device-graphics.zip
+          zip -qr wildhaven-device-graphics-build.zip .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist
+
+      - name: Upload the tested source and browser build
         uses: actions/upload-artifact@v4
         with:
-          name: foundation-08-device-graphics-source
-          path: device-graphics-source-inspection.tgz
+          name: wildhaven-device-adaptive-graphics-tested
+          path: |
+            wildhaven-foundation-0.8-device-graphics.zip
+            wildhaven-device-graphics-build.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
