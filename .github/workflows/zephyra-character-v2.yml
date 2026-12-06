@@ -1,4 +1,4 @@
-name: Zephyra Character V4 Custom Production
+name: Zephyra Character V5 Custom Production
 
 on:
   push:
@@ -14,12 +14,12 @@ permissions:
 
 jobs:
   build-zephyra:
-    name: Build and validate custom Zephyra V4
+    name: Build and validate custom Zephyra V5
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Check out isolated art branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Blender and headless render dependencies
         run: |
@@ -29,12 +29,12 @@ jobs:
       - name: Download licensed Bake3D fox source
         run: |
           set -euo pipefail
-          mkdir -p cloud_input cloud_output/zephyra-v4
+          mkdir -p cloud_input cloud_output/zephyra-v5
           curl --fail --location --retry 3 --retry-delay 2 \
             "https://bake3d.ai/samples/free/bake3d-fox-animated.glb" \
             --output cloud_input/bake3d-fox-animated.glb
           test -s cloud_input/bake3d-fox-animated.glb
-          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v4/source_sha256.txt
+          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v5/source_sha256.txt
 
       - name: Compile-check and verify Blender dependencies
         env:
@@ -43,7 +43,7 @@ jobs:
           python3 -m py_compile scripts/blender/generate_zephyra_v3.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
-      - name: Generate Zephyra V4 Blender source, GLB and renders
+      - name: Generate Zephyra V5 Blender source, GLB and renders
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -53,21 +53,21 @@ jobs:
           blender --background --factory-startup --python-exit-code 1 \
             --python scripts/blender/generate_zephyra_v3.py -- \
             --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
-            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v4"
+            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v5"
 
       - name: Validate deliverables and custom skeleton/animations
         run: |
           set -euo pipefail
-          test -s cloud_output/zephyra-v4/Zephyra_Character_V3.blend
-          test -s cloud_output/zephyra-v4/zephyra_character_v3.glb
-          test -s cloud_output/zephyra-v4/zephyra_v3_manifest.json
+          test -s cloud_output/zephyra-v5/Zephyra_Character_V3.blend
+          test -s cloud_output/zephyra-v5/zephyra_character_v3.glb
+          test -s cloud_output/zephyra-v5/zephyra_v3_manifest.json
           for view in three_quarter front side back portrait; do
-            test -s "cloud_output/zephyra-v4/zephyra_v3_${view}.png"
+            test -s "cloud_output/zephyra-v5/zephyra_v3_${view}.png"
           done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=Path("cloud_output/zephyra-v4/zephyra_v3_manifest.json")
+          p=Path("cloud_output/zephyra-v5/zephyra_v3_manifest.json")
           d=json.loads(p.read_text())
           assert d["status"]=="passed", d
           assert d["bone_count"]>=35, d
@@ -76,14 +76,15 @@ jobs:
           assert any("Glide" in n for n in d["gltf_animation_names"]), d
           assert d["license"]=="CC BY 4.0", d
           assert d["glb_bytes"]>25000, d
-          assert len([n for n in d["custom_bones"] if "Tail" in n]) >= 2, d
+          assert len([n for n in d["custom_bones"] if "Tail" in n]) >= 3, d
+          assert "Zephyra_Tail_Center_Base" in d["custom_bones"], d
           print(json.dumps(d,indent=2,ensure_ascii=False))
           PY
 
-      - name: Upload custom Zephyra V4 candidate package
-        uses: actions/upload-artifact@v4
+      - name: Upload custom Zephyra V5 candidate package
+        uses: actions/upload-artifact@v5
         with:
-          name: wildhaven-zephyra-character-v4
-          path: cloud_output/zephyra-v4/
+          name: wildhaven-zephyra-character-v5
+          path: cloud_output/zephyra-v5/
           if-no-files-found: error
           retention-days: 30
