@@ -1,0 +1,72 @@
+name: Inspect Foundation 0.8 Device Graphics Sources
+
+on:
+  push:
+    branches:
+      - feature/device-adaptive-graphics
+    paths:
+      - ".github/workflows/device-graphics-inspect.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated feature branch
+        uses: actions/checkout@v4
+
+      - name: Download the exact Foundation 0.8 release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
+            --dir .
+          echo "56306ce30aa875ba6df6db8779d95f818da790b13634e8b6b029a0305a305de2  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum --check
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d .inspect
+          test -s .inspect/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
+
+      - name: Inventory source and graphics configuration
+        run: |
+          set -euo pipefail
+          cd .inspect/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path(".")
+          print("=== PROJECT FILES ===")
+          for p in sorted(root.glob("src/**/*")):
+              if p.is_file() and p.suffix in {".ts",".tsx",".js",".css",".html"}:
+                  print(p)
+          print("\\n=== GRAPHICS / DEVICE REFERENCES ===")
+          needles=("new Engine","new WebGPUEngine","setHardwareScalingLevel","hardwareScaling",
+                   "deviceMemory","userAgentData","maxZ","ShadowGenerator","shadow",
+                   "renderingGroup","particle","lod","quality","performance","antialias",
+                   "samples","adaptToDeviceRatio")
+          for p in sorted(root.glob("src/**/*")):
+              if not p.is_file() or p.suffix not in {".ts",".tsx",".js",".css",".html"}:
+                  continue
+              try: lines=p.read_text(encoding="utf-8").splitlines()
+              except UnicodeDecodeError: continue
+              matches=[(i,line.strip()) for i,line in enumerate(lines,1)
+                       if any(n.lower() in line.lower() for n in needles)]
+              if matches:
+                  print(f"--- {p} ---")
+                  for i,line in matches:
+                      print(f"{i}: {line[:240]}")
+          PY
+          tar -czf "$GITHUB_WORKSPACE/device-graphics-source-inspection.tgz" \
+            package.json index.html src tests docs tsconfig.json tsconfig.app.json vite.config.ts 2>/dev/null || true
+          test -s "$GITHUB_WORKSPACE/device-graphics-source-inspection.tgz"
+
+      - name: Upload source inspection package
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-08-device-graphics-source
+          path: device-graphics-source-inspection.tgz
+          if-no-files-found: error
+          retention-days: 7
