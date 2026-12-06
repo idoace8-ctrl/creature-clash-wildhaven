@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Creature Clash: Wildhaven",
+  "short_name": "Wildhaven",
+  "description": "Wildhaven açık dünya yaratık macerası",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101b18",
+  "theme_color": "#101b18",
+  "icons": [
+    {
+      "src": "./icons/wildhaven.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
