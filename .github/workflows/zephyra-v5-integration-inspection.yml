@@ -1,0 +1,136 @@
+name: Validate Zephyra V5 Integration Candidate
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - integration/zephyra-v5-inspection
+    paths:
+      - ".github/workflows/zephyra-v5-integration-inspection.yml"
+      - "scripts/apply_zephyra_v5_candidate.py"
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Patch, test and package Zephyra V5 candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out isolated integration branch
+        uses: actions/checkout@v4
+
+      - name: Check out Zephyra V5 art candidate
+        uses: actions/checkout@v4
+        with:
+          ref: art/visual-master-v2
+          path: zephyra-art
+
+      - name: Set up the Foundation Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+
+      - name: Download exact live PC Graphics source package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080-pc-graphics --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
+          echo "0d8bd4cea45083491f0f729ef55df08c80e669eb9bd7972ae1466ca7c8a90908  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d source
+
+      - name: Inject V5 model and adapt the existing companion loader
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_v5_candidate.py \
+            --source-root source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
+            --art-root zephyra-art \
+            --output-report candidate/integration-report.json
+
+      - name: Validate V5 GLB structure and runtime contract
+        run: |
+          set -euo pipefail
+          node --test zephyra-art/ci/foundation-overlays/zephyra-glb.test.mjs
+
+      - name: Install Foundation dependencies
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Inspect failing Zephyra test and runner memory
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: |
+          set -euo pipefail
+          free -h
+          npm pkg get scripts.test
+          wc -c tests/zephyra-glb.test.mjs public/assets/creatures/zephyra/zephyra_blockout.glb
+          sed -n '1,280p' tests/zephyra-glb.test.mjs
+
+      - name: Run Foundation automated tests
+        id: foundation_tests
+        continue-on-error: true
+        timeout-minutes: 6
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test -- --test-concurrency=1
+
+      - name: Run TypeScript check
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run typecheck
+
+      - name: Build browser production output
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Enforce existing Foundation Zephyra HD quality gate
+        id: acceptance_gate
+        if: always()
+        run: |
+          if [ "${{ steps.foundation_tests.outcome }}" != "success" ]; then
+            echo "::error::Zephyra V5 does not pass the existing Foundation HD asset tests. Do not publish or replace the current companion asset."
+            exit 1
+          fi
+
+      - name: Package source candidate without build caches
+        if: steps.acceptance_gate.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          root = Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8")
+          out = Path("candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip")
+          excluded = {"node_modules", "dist", ".git", ".vite"}
+          with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+              for path in root.rglob("*"):
+                  if not path.is_file() or any(part in excluded for part in path.relative_to(root).parts):
+                      continue
+                  archive.write(path, Path(root.name) / path.relative_to(root))
+          print("Candidate package:", out, "bytes:", out.stat().st_size)
+          PY
+          sha256sum candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip | tee candidate/SHA256SUMS.txt
+          test -s source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/index.html
+
+      - name: Upload Zephyra V5 quality-gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-v5-quality-gate-report
+          path: candidate/integration-report.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload accepted Zephyra V5 candidate package
+        if: steps.acceptance_gate.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-v5-integration-candidate
+          path: |
+            candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip
+            candidate/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
