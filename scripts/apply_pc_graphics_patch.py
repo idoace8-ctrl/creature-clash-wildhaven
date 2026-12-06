@@ -65,7 +65,7 @@ export function resolveGraphicsProfile(mode: GraphicsMode = 'auto', probe: Graph
   const uaMobile = probe.userAgentMobile ?? /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
   const coarsePointer = probe.coarsePointer ?? readCoarsePointer();
   const minViewportDimension = probe.minViewportDimension ?? readMinViewportDimension();
-  const detectedMobile = uaMobile || (coarsePointer && minViewportDimension > 0 && minViewportDimension <= 900);
+  const detectedMobile = uaMobile || (coarsePointer && minViewportDimension > 0 && minViewportDimension <= 700);
   const platform: GraphicsPlatform = mode === 'mobile'
     ? 'mobile'
     : mode === 'desktop'
