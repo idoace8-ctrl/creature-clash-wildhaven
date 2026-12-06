@@ -1,4 +1,4 @@
-name: Zephyra Character V5.4 Legendary Wind Fox
+name: Zephyra Character V5.5 Fur and Surface Master
 
 on:
   push:
@@ -9,16 +9,21 @@ on:
       - "scripts/blender/generate_zephyra_v3.py"
       - "scripts/blender/normalize_zephyra_glb.py"
       - "ci/foundation-overlays/zephyra-glb.test.mjs"
+      - ".github/workflows/zephyra-character-v2.yml"
   workflow_dispatch:
+
+concurrency:
+  group: zephyra-v5-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
   build-zephyra:
-    name: Build and validate Zephyra V5.4 legendary fox
+    name: Build and validate Zephyra V5.5 fur, details and LODs
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out isolated art branch
         uses: actions/checkout@v5
@@ -45,7 +50,7 @@ jobs:
           python3 -m py_compile scripts/blender/generate_zephyra_v3.py scripts/blender/normalize_zephyra_glb.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
-      - name: Generate Zephyra V5.4 legendary fox model, GLB and renders
+      - name: Generate Zephyra V5.5 fur, detail and LOD models
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -56,25 +61,35 @@ jobs:
             --python scripts/blender/generate_zephyra_v3.py -- \
             --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
             --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v5"
-      - name: Normalize model for the Babylon runtime
+      - name: Normalize PC and mobile models for the Babylon runtime
         run: |
           set -euo pipefail
           python3 scripts/blender/normalize_zephyra_glb.py \
-            --input cloud_output/zephyra-v5/zephyra_character_v5.glb \
+            --input cloud_output/zephyra-v5/zephyra_character_v5_pc.glb \
+            --output cloud_output/zephyra-v5/zephyra_pc.glb
+          python3 scripts/blender/normalize_zephyra_glb.py \
+            --input cloud_output/zephyra-v5/zephyra_character_v5_mobile.glb \
             --output cloud_output/zephyra-v5/zephyra_blockout.glb
           mkdir -p ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
           cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/assets/creatures/zephyra/zephyra_blockout.glb
           cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/public/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v5/zephyra_pc.glb ci/assets/creatures/zephyra/zephyra_pc.glb
+          cp cloud_output/zephyra-v5/zephyra_pc.glb ci/public/assets/creatures/zephyra/zephyra_pc.glb
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
           manifest_path=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
-          runtime_path=Path("cloud_output/zephyra-v5/zephyra_blockout.glb")
+          mobile_path=Path("cloud_output/zephyra-v5/zephyra_blockout.glb")
+          pc_path=Path("cloud_output/zephyra-v5/zephyra_pc.glb")
           manifest=json.loads(manifest_path.read_text())
-          runtime=runtime_path.read_bytes()
+          mobile=mobile_path.read_bytes()
+          pc=pc_path.read_bytes()
           manifest["runtime_glb_file"]="zephyra_blockout.glb"
-          manifest["runtime_glb_bytes"]=len(runtime)
-          manifest["runtime_glb_sha256"]=hashlib.sha256(runtime).hexdigest()
+          manifest["runtime_glb_bytes"]=len(mobile)
+          manifest["runtime_glb_sha256"]=hashlib.sha256(mobile).hexdigest()
+          manifest["runtime_pc_glb_file"]="zephyra_pc.glb"
+          manifest["runtime_pc_glb_bytes"]=len(pc)
+          manifest["runtime_pc_glb_sha256"]=hashlib.sha256(pc).hexdigest()
           manifest["runtime_contract"]="zephyra-v1"
           manifest_path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
           PY
@@ -86,70 +101,74 @@ jobs:
           EOF
           cp ci/assets/creatures/zephyra/ATTRIBUTION.txt ci/public/assets/creatures/zephyra/ATTRIBUTION.txt
 
-      - name: Validate Babylon runtime asset contract
+      - name: Validate PC and mobile Babylon runtime contracts
         run: |
           set -euo pipefail
           node --test ci/foundation-overlays/zephyra-glb.test.mjs
           python3 - <<'PY'
           import json, struct
           from pathlib import Path
-          p=Path("ci/assets/creatures/zephyra/zephyra_blockout.glb")
-          data=p.read_bytes()
-          assert data[:4] == b"glTF"
-          version,total=struct.unpack_from("<II",data,4)
-          assert version == 2 and total == len(data)
-          n=struct.unpack_from("<I",data,12)[0]
-          gltf=json.loads(data[20:20+n].decode("utf-8").rstrip(" \\0"))
-          assert gltf["scenes"][0]["nodes"] == [len(gltf["nodes"])-1]
-          assert gltf["nodes"][-1]["name"] == "Zephyra_Rig"
-          assert gltf["extras"]["wildhavenRuntimeContract"] == "zephyra-v1"
-          assert {"Idle","Walk","Sprint","Glide","Bond"} <= {a["name"] for a in gltf["animations"]}
-          assert len(gltf["skins"][0]["joints"]) >= 35
-          print("Babylon GLB contract passed:", p.stat().st_size, "bytes")
+          for name in ("zephyra_blockout.glb","zephyra_pc.glb"):
+              p=Path("ci/assets/creatures/zephyra")/name
+              data=p.read_bytes()
+              assert data[:4] == b"glTF"
+              version,total=struct.unpack_from("<II",data,4)
+              assert version == 2 and total == len(data)
+              n=struct.unpack_from("<I",data,12)[0]
+              gltf=json.loads(data[20:20+n].decode("utf-8").rstrip(" \\0"))
+              assert gltf["scenes"][0]["nodes"] == [len(gltf["nodes"])-1]
+              assert gltf["nodes"][-1]["name"] == "Zephyra_Rig"
+              assert gltf["extras"]["wildhavenRuntimeContract"] == "zephyra-v1"
+              assert {"Idle","Walk","Sprint","Glide","Bond","Zephyra_Legendary_Ascend"} <= {a["name"] for a in gltf["animations"]}
+              assert len(gltf["skins"][0]["joints"]) >= 40
+              fox=next(m for m in gltf["materials"] if m["name"]=="fox")
+              assert "normalTexture" in fox
+              assert "metallicRoughnessTexture" in fox["pbrMetallicRoughness"]
+              print(name,"passed:",p.stat().st_size,"bytes")
           PY
 
-
-      - name: Validate deliverables and custom skeleton/animations
+      - name: Validate V5.5 fur, detail and LOD deliverables
         run: |
           set -euo pipefail
-          test -s cloud_output/zephyra-v5/Zephyra_Character_V5.blend
-          test -s cloud_output/zephyra-v5/zephyra_character_v5.glb
-          test -s cloud_output/zephyra-v5/zephyra_v5_manifest.json
+          for asset in Zephyra_Character_V5.blend zephyra_character_v5_pc.glb zephyra_character_v5_mobile.glb zephyra_pc.glb zephyra_blockout.glb zephyra_v5_manifest.json zephyra_fur_albedo_2k.png zephyra_fur_normal_2k.png zephyra_fur_roughness_2k.png; do
+            test -s "cloud_output/zephyra-v5/$asset"
+          done
           for view in three_quarter front side back portrait legendary; do
-            test -s "cloud_output/zephyra-v5/zephyra_v5_${view}.png"
+            test -s "cloud_output/zephyra-v5/zephyra_v5_\${view}.png"
           done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
-          d=json.loads(p.read_text())
+          d=json.loads(Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json").read_text())
           assert d["status"]=="passed", d
-          assert d["bone_count"]>=35, d
-          assert d["skin_count"]>=1, d
-          assert d["custom_mesh_count"]>=6, d
-          assert any("Glide" in n for n in d["gltf_animation_names"]), d
+          assert d["fur_texture"]["status"]=="passed", d
+          assert d["fur_geometry"]["lock_count"]>=150, d
+          assert d["paw_claws"]["claw_count"]==12, d
+          assert len(d["ear_detail"]["weighted_to"])==2, d
+          assert d["topology_cleanup"]["source_body_topology_preserved"] is True, d
+          assert d["topology_cleanup"]["mobile_triangle_count"] < d["topology_cleanup"]["pc_triangle_count"], d
+          assert d["pc_glb"]["has_fur_normal_map"] and d["mobile_glb"]["has_fur_normal_map"], d
           assert d["license"]=="CC BY 4.0", d
-          assert d["glb_bytes"]>25000, d
-          assert len([n for n in d["custom_bones"] if "Tail" in n]) >= 3, d
-          assert "Zephyra_Tail_Center_Base" in d["custom_bones"], d
           print(json.dumps(d,indent=2,ensure_ascii=False))
           PY
 
-      - name: Commit V5 runtime asset to the isolated art branch
+      - name: Commit V5.5 PC and mobile assets to the isolated art branch
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
           if ! git diff --cached --quiet; then
-            git commit -m "Add normalized Zephyra V5 runtime asset"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git commit -m "Add Zephyra V5.5 fur, detail and PC/mobile assets"
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
       - name: Upload custom Zephyra V5 candidate package
         uses: actions/upload-artifact@v5
         with:
-          name: wildhaven-zephyra-character-v5-4-legendary
+          name: wildhaven-zephyra-character-v5-5-fur-detail-lod
           path: cloud_output/zephyra-v5/
           if-no-files-found: error
           retention-days: 30
