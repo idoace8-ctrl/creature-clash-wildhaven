@@ -61,10 +61,21 @@ jobs:
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm install --no-audit --no-fund --no-progress
 
-      - name: Run Foundation automated tests
-        timeout-minutes: 4
+      - name: Inspect failing Zephyra test and runner memory
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
-        run: npm test
+        run: |
+          set -euo pipefail
+          free -h
+          npm pkg get scripts.test
+          wc -c tests/zephyra-glb.test.mjs public/assets/creatures/zephyra/zephyra_blockout.glb
+          sed -n '1,280p' tests/zephyra-glb.test.mjs
+
+      - name: Run Foundation automated tests
+        timeout-minutes: 6
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test -- --test-concurrency=1
 
       - name: Run TypeScript check
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
