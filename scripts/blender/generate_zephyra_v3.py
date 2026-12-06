@@ -271,26 +271,6 @@ def add_curve(name, points, radius, material, collection, rig, bone_name):
     return obj
 
 
-def add_facial_contours(collection,rig,mats):
-    """Add restrained raised orbital ridges around the authored textured eyes."""
-    created=[]
-    for side,label in [(-1,"Left"),(1,"Right")]:
-        upper=[
-            (side*.029,-.279,.520),(side*.043,-.287,.534),
-            (side*.061,-.284,.538),(side*.079,-.271,.524)
-        ]
-        lower=[
-            (side*.032,-.279,.494),(side*.049,-.287,.486),
-            (side*.068,-.278,.491)
-        ]
-        created.append(add_curve(
-            "Zephyra | "+label+" sculpted upper orbital ridge",
-            upper,.0038,mats["eye_ridge"],collection,rig,"head"))
-        created.append(add_curve(
-            "Zephyra | "+label+" soft lower eyelid contour",
-            lower,.0022,mats["eye_lid"],collection,rig,"head"))
-    return created
-
 def add_crystal(collection, rig, mats):
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=(0,-.258,.512))
@@ -321,11 +301,11 @@ def add_crystal(collection, rig, mats):
 
 
 def gaussian3(x,y,z,cx,cy,cz,rx,ry,rz):
-    """Elliptical, smooth falloff used for restrained anatomical sculpting."""
+    """Elliptical smooth falloff used for controlled large-form sculpting."""
     return math.exp(-0.5*(((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2))
 
 def refine_source_anatomy(body_obj):
-    """Reshape the skinned source body in its bind pose without touching its UVs or weights."""
+    """Sculpt primary body, shoulder, haunch and facial forms while preserving UVs/skin weights."""
     matrix=body_obj.matrix_world.copy()
     inverse=matrix.inverted_safe()
     mesh=body_obj.data
@@ -333,44 +313,87 @@ def refine_source_anatomy(body_obj):
     for vertex in mesh.vertices:
         p=matrix @ vertex.co
         original.append((float(p.x),float(p.y),float(p.z)))
+
     before_min=[min(p[i] for p in original) for i in range(3)]
     before_max=[max(p[i] for p in original) for i in range(3)]
     max_displacement=0.0
     displacement_sum=0.0
+
     for vertex,(ox,oy,oz) in zip(mesh.vertices,original):
         x,y,z=ox,oy,oz
-        chest=gaussian3(ox,oy,oz,0.0,-.135,.305,.125,.135,.155)
-        haunch=gaussian3(ox,oy,oz,0.0,.105,.292,.125,.145,.150)
-        waist=gaussian3(ox,oy,oz,0.0,-.015,.292,.115,.095,.115)
-        neck_root=gaussian3(ox,oy,oz,0.0,-.205,.378,.082,.085,.125)
-        torso_scale=1.0 + .145*chest + .155*haunch - .075*waist + .035*neck_root
+
+        # PRIMARY MASSES — stronger rib cage / pelvis with a visible waist pinch.
+        chest=gaussian3(ox,oy,oz,0.0,-.135,.305,.130,.145,.160)
+        haunch=gaussian3(ox,oy,oz,0.0,.105,.292,.132,.155,.155)
+        waist=gaussian3(ox,oy,oz,0.0,-.012,.292,.105,.100,.105)
+        neck_root=gaussian3(ox,oy,oz,0.0,-.205,.378,.090,.090,.130)
+
+        torso_scale=1.0 + .255*chest + .235*haunch - .125*waist + .045*neck_root
         x *= torso_scale
-        z += .0065*chest + .0060*haunch + .0035*neck_root
-        y -= .0045*chest
+        z += .012*chest + .010*haunch + .006*neck_root - .003*waist
+        y -= .008*chest
+        y += .004*haunch
 
-        shoulder_weight=0.0
-        thigh_weight=0.0
-        for side in (-1.0,1.0):
-            shoulder_weight=max(shoulder_weight,gaussian3(
-                ox,oy,oz,side*.060,-.145,.205,.052,.075,.095))
-            thigh_weight=max(thigh_weight,gaussian3(
-                ox,oy,oz,side*.060,.125,.205,.058,.085,.105))
-        x *= (1.0+.17*shoulder_weight+.19*thigh_weight)
-        y += (y+.145)*.10*shoulder_weight + (y-.125)*.11*thigh_weight
-        z += .0025*shoulder_weight + .0030*thigh_weight
+        # SHOULDER / SCAPULA — distinct forequarter muscle blending into the chest.
+        shoulder_l=gaussian3(ox,oy,oz,-.070,-.145,.215,.043,.078,.092)
+        shoulder_r=gaussian3(ox,oy,oz,.070,-.145,.215,.043,.078,.092)
+        shoulder=max(shoulder_l,shoulder_r)
+        shoulder_side=-1.0 if ox<0 else 1.0
+        x += shoulder_side*.0105*shoulder
+        z += .0075*shoulder
+        y -= .0025*shoulder
 
-        belly_tuck=gaussian3(ox,oy,oz,0.0,.005,.155,.10,.155,.070)
-        z+=.007*belly_tuck
+        # UPPER FORELIMBS — a controlled biceps/triceps volume, tapering before elbow.
+        forearm_l=gaussian3(ox,oy,oz,-.071,-.150,.145,.034,.060,.075)
+        forearm_r=gaussian3(ox,oy,oz,.071,-.150,.145,.034,.060,.075)
+        forearm=max(forearm_l,forearm_r)
+        x += shoulder_side*.0065*forearm
+        z += .0045*forearm
 
-        cheek_l=gaussian3(ox,oy,oz,-.057,-.285,.452,.052,.070,.060)
-        cheek_r=gaussian3(ox,oy,oz,.057,-.285,.452,.052,.070,.060)
-        x += -.0055*cheek_l + .0055*cheek_r
-        z += .0025*(cheek_l+cheek_r)
-        muzzle=gaussian3(ox,oy,oz,0.0,-.345,.438,.064,.060,.068)
-        y -= .0115*muzzle
-        orbit_l=gaussian3(ox,oy,oz,-.055,-.278,.512,.036,.038,.030)
-        orbit_r=gaussian3(ox,oy,oz,.055,-.278,.512,.036,.038,.030)
-        y += .0022*(orbit_l+orbit_r)
+        # PELVIC / GLUTEAL MASS — stronger rear haunches, not a spherical rump.
+        hip_l=gaussian3(ox,oy,oz,-.073,.125,.215,.046,.085,.100)
+        hip_r=gaussian3(ox,oy,oz,.073,.125,.215,.046,.085,.100)
+        hip=max(hip_l,hip_r)
+        x += shoulder_side*.0115*hip
+        z += .0080*hip
+        y += .0020*hip
+
+        # UPPER HINDLIMBS — smooth thigh mass and a clear taper toward the knee.
+        thigh_l=gaussian3(ox,oy,oz,-.074,.145,.135,.036,.070,.080)
+        thigh_r=gaussian3(ox,oy,oz,.074,.145,.135,.036,.070,.080)
+        thigh=max(thigh_l,thigh_r)
+        x += shoulder_side*.0070*thigh
+        z += .0040*thigh
+
+        # BELLY LINE — a restrained tuck between chest and pelvis.
+        belly=gaussian3(ox,oy,oz,0.0,.005,.155,.100,.170,.070)
+        z += .009*belly
+
+        # FACE — integrated sculpting only; no floating eye-ridge tubes.
+        cheek_l=gaussian3(ox,oy,oz,-.057,-.285,.452,.052,.072,.064)
+        cheek_r=gaussian3(ox,oy,oz,.057,-.285,.452,.052,.072,.064)
+        cheek=cheek_l+cheek_r
+        x += -.0080*cheek_l + .0080*cheek_r
+        z += .0055*cheek
+
+        muzzle_bridge=gaussian3(ox,oy,oz,0.0,-.345,.438,.060,.068,.075)
+        y -= .0180*muzzle_bridge
+        z += .0025*muzzle_bridge
+
+        # Shallow orbital recess with a soft brow ridge above the painted eyes.
+        orbit_l=gaussian3(ox,oy,oz,-.055,-.278,.512,.037,.044,.034)
+        orbit_r=gaussian3(ox,oy,oz,.055,-.278,.512,.037,.044,.034)
+        brow_l=gaussian3(ox,oy,oz,-.055,-.276,.548,.043,.040,.020)
+        brow_r=gaussian3(ox,oy,oz,.055,-.276,.548,.043,.040,.020)
+        orbit=orbit_l+orbit_r
+        brow=brow_l+brow_r
+        y += .0048*orbit
+        y -= .0038*brow
+        z += .0025*brow
+
+        # Subtle lower-jaw volume supports the muzzle without changing its texture.
+        jaw=gaussian3(ox,oy,oz,0.0,-.325,.405,.075,.065,.035)
+        z -= .0035*jaw
 
         updated=Vector((x,y,z))
         displacement=(updated-Vector((ox,oy,oz))).length
@@ -386,18 +409,23 @@ def refine_source_anatomy(body_obj):
         refined.append((float(p.x),float(p.y),float(p.z)))
     after_min=[min(p[i] for p in refined) for i in range(3)]
     after_max=[max(p[i] for p in refined) for i in range(3)]
-    if max_displacement < .001:
+    if max_displacement < .002:
         raise RuntimeError("Anatomy deformation was unexpectedly negligible")
+
     return {
         "vertex_count":len(mesh.vertices),
         "max_displacement_mm":round(max_displacement*1000.0,2),
         "mean_displacement_mm":round(displacement_sum/max(1,len(original))*1000.0,3),
         "bbox_before_m":[round(v,5) for v in before_min+before_max],
         "bbox_after_m":[round(v,5) for v in after_min+after_max],
-        "areas":["ribcage","waist taper","pelvis and haunches","shoulder transitions",
-                 "upper forelimbs","upper hindlimbs","neck root","cheeks","muzzle bridge","eye sockets"],
+        "sculpt_profile":"V5.3_primary_masses_face_and_limb_transitions",
+        "areas":["ribcage expansion","waist taper","pelvis and gluteal mass",
+                 "scapula and shoulder cap","upper forelimb muscle",
+                 "upper hindlimb muscle","belly tuck","neck root",
+                 "cheek pads","muzzle bridge","orbital recess","upper brow ridge","lower jaw"],
         "uvs_and_skin_weights_preserved":True
     }
+
 
 def color_grade_source():
     """Warm, slightly desaturate the orange fox coat without replacing its 2K texture."""
@@ -664,12 +692,8 @@ def main():
       "membrane":mat("ZEPHYRA | glider jade membrane",(.025,.26,.28),.42,.08),
       "crystal":mat("ZEPHYRA | heart of the gale",(.11,.72,.78),.18,.2,(.05,.42,.48),1.1),
       "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56),
-      "eye_ridge":mat("ZEPHYRA | warm orbital ridge",(.40,.19,.12),.68,.0),
-      "eye_lid":mat("ZEPHYRA | soft lower eyelid",(.73,.49,.34),.72,.0)
     }
     custom=[]
-    facial_contours=add_facial_contours(char,rig,mats)
-    custom.extend(facial_contours)
     for tail_side in (-1,0,1):
         custom.append(create_tail_feather(tail_side,char,rig,mats))
         custom.extend(add_tail_filaments(tail_side,char,rig,mats))
@@ -757,15 +781,16 @@ def main():
     source_copy.write_bytes(source.read_bytes())
     report={
       "status":"passed",
-      "asset":"Zephyra V5.2 — anatomy, face and limb-transition refinement",
-      "version":"V5.2 Anatomy Pass",
-      "fidelity_tier":"anatomy_and_face_pass_candidate_requires_visual_and_gameplay_review",
+      "asset":"Zephyra V5.3 — enhanced anatomy, integrated facial shaping and limb transitions",
+      "version":"V5.3 Anatomical Sculpt Pass",
+      "fidelity_tier":"enhanced_anatomy_candidate_requires_visual_and_gameplay_review",
       "anatomy_refinement":anatomy_report,
       "face_refinement":{
-        "upper_orbital_ridges":2,
-        "lower_eyelid_contours":2,
-        "existing_authored_eye_texture_preserved":True,
-        "new_eye_geometry_added":False
+        "integrated_orbital_recess":True,
+        "integrated_brow_transition":True,
+        "integrated_cheek_and_muzzle_bridge":True,
+        "floating_eye_contour_meshes":False,
+        "existing_authored_eye_texture_preserved":True
       },
       "source_asset":"Fox by Bake3D",
       "source_url":"https://bake3d.ai",
