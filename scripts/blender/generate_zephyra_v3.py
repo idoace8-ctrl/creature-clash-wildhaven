@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zephyra V3 — custom character art pass using the licensed Bake3D fox rig.
+"""Zephyra V5 — custom character art pass using the licensed Bake3D fox rig.
 
 Keeps the organic skinned source body and authored source texture. Adds a
 recognizable Wildhaven identity: two articulated wind tails (three-tail read
@@ -80,59 +80,49 @@ def create_mesh_object(name, verts, faces, materials, collection, weights=None, 
     return obj
 
 def create_tail_feather(side, collection, rig, mats):
-    """A sculptural leaf/feather plume, weighted across two new tail bones."""
-    # Character points +Y to rear, -Y to muzzle, Z up.
-    # Sweep the pair outwards and upward from either side of the existing tail.
-    rows=24
-    around=16
+    """Three sculptural, articulated wind plumes fanning from the fox's rump."""
+    rows=32
+    around=20
     verts=[]
     weights_base=[]
     weights_tip=[]
-    face_mats=[]
+    if side==0:
+        base_name="Zephyra_Tail_Center_Base"; tip_name="Zephyra_Tail_Center_Tip"; label="Center"
+    elif side<0:
+        base_name="Zephyra_Tail_L_Base"; tip_name="Zephyra_Tail_L_Tip"; label="Left"
+    else:
+        base_name="Zephyra_Tail_R_Base"; tip_name="Zephyra_Tail_R_Tip"; label="Right"
     for i in range(rows+1):
         t=i/rows
         smooth=t*t*(3-2*t)
-        cx=side*(.035+.365*smooth)
-        cy=.155+.515*t
-        cz=.285+.235*t+.060*math.sin(math.pi*t)
-        width=.006 + .132*(math.sin(math.pi*t)**.78)
-        thick=.44*width
+        if side==0:
+            cx=0.0; cy=.205+.69*t; cz=.305+.365*t+.045*math.sin(math.pi*t)
+            width=.008+.142*(math.sin(math.pi*t)**.78)
+        else:
+            cx=side*(.025+.405*smooth); cy=.185+.66*t
+            cz=.305+.285*t+.055*math.sin(math.pi*t)
+            width=.008+.132*(math.sin(math.pi*t)**.78)
+        thick=.36*width
         for j in range(around):
-            a=2*math.pi*j/around
-            # Cross section is softly flattened so the plume has a feather-like leaf shape.
-            x=cx+math.cos(a)*width
-            z=cz+math.sin(a)*thick
-            y=cy + math.sin(a)*.010
-            verts.append((x,y,z))
+            angle=2*math.pi*j/around
+            verts.append((cx+math.cos(angle)*width,cy+math.sin(angle)*.008,cz+math.sin(angle)*thick))
             idx=len(verts)-1
-            tipw=max(0.0,min(1.0,(t-.36)/.44))
-            weights_base.append((idx,1-tipw))
-            weights_tip.append((idx,tipw))
-    faces=[]
+            tipw=max(0.0,min(1.0,(t-.34)/.48))
+            weights_base.append((idx,1-tipw)); weights_tip.append((idx,tipw))
+    faces=[]; face_mats=[]
     for i in range(rows):
         for j in range(around):
-            a=i*around+j
-            b=i*around+(j+1)%around
-            c=(i+1)*around+(j+1)%around
-            d=(i+1)*around+j
-            faces.append((a,b,c,d))
-            # tips shift toward luminous cyan; roots remain deep teal.
-            tt=(i+.5)/rows
-            face_mats.append(0 if tt<.56 else 1)
-    # End caps close the plume.
+            v0=i*around+j; v1=i*around+(j+1)%around
+            v2=(i+1)*around+(j+1)%around; v5=(i+1)*around+j
+            faces.append((v0,v1,v2,v5)); face_mats.append(0 if i/rows<.55 else 1)
     faces.append(tuple(range(around-1,-1,-1))); face_mats.append(0)
-    base=(rows)*around
-    faces.append(tuple(base+j for j in range(around))); face_mats.append(1)
-    obj=create_mesh_object(
-        "Zephyra | "+("Left" if side<0 else "Right")+" wind-tail plume",
-        verts,faces,[mats["tail"],mats["aqua"]],collection,
-        {"Zephyra_Tail_L_Base" if side<0 else "Zephyra_Tail_R_Base":weights_base,
-         "Zephyra_Tail_L_Tip" if side<0 else "Zephyra_Tail_R_Tip":weights_tip},
-        rig,face_mats
-    )
-    sub=obj.modifiers.new("Soft feather silhouette","SUBSURF")
-    sub.levels=1
-    sub.render_levels=1
+    last=rows*around
+    faces.append(tuple(last+j for j in range(around))); face_mats.append(1)
+    obj=create_mesh_object("Zephyra | "+label+" gale-tail plume",verts,faces,
+        [mats["tail"],mats["aqua"]],collection,
+        {base_name:weights_base,tip_name:weights_tip},rig,face_mats)
+    sub=obj.modifiers.new("Soft sculpted plume","SUBSURF")
+    sub.levels=1; sub.render_levels=1
     return obj
 
 def create_wing(side, collection, rig, mats):
@@ -144,10 +134,10 @@ def create_wing(side, collection, rig, mats):
     for i in range(nu+1):
         u=i/nu
         # span from shoulder/back toward outer rear quarter
-        x=side*(.055+.355*u)
-        y=-.005+.185*u
-        z=.345+.085*u
-        breadth=.112*(math.sin(math.pi*u)**.88)
+        x=side*(.035+.205*u)
+        y=.105+.125*u
+        z=.345+.045*u
+        breadth=.052*(math.sin(math.pi*u)**.88)
         for j in range(nv+1):
             v=(j/nv)*2-1
             # Curved membrane, swept slightly upward at trailing edge.
@@ -285,17 +275,17 @@ def create_actions(rig):
     make("Zephyra_Glide",[1,12,24],[
         {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
          "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
-         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_R_Base":(-.12,0,.08)},
+         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_Center_Base":(.05,0,0),"Zephyra_Tail_R_Base":(-.12,0,.08)},
         {"Zephyra_Glider_L_Base":(0,0,-.82),"Zephyra_Glider_R_Base":(0,0,.72),
          "Zephyra_Glider_L_Tip":(0,0,-.25),"Zephyra_Glider_R_Tip":(0,0,.25),
-         "Zephyra_Tail_L_Base":(.20,0,-.16),"Zephyra_Tail_R_Base":(-.20,0,.16)},
+         "Zephyra_Tail_L_Base":(.20,0,-.16),"Zephyra_Tail_Center_Base":(.10,0,0),"Zephyra_Tail_R_Base":(-.20,0,.16)},
         {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
          "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
          "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_R_Base":(-.12,0,.08)}
     ])
     make("Zephyra_Bond",[1,10,20,30],[
-        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_R_Base":(0,0,.08)},
-        {"head":(-.10,0,.10),"Zephyra_Tail_L_Base":(.10,0,-.16),"Zephyra_Tail_R_Base":(-.10,0,.16)},
+        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_R_Base":(0,0,.08)},
+        {"head":(-.10,0,.10),"Zephyra_Tail_L_Base":(.10,0,-.16),"Zephyra_Tail_Center_Base":(.08,0,.04),"Zephyra_Tail_R_Base":(-.10,0,.16)},
         {"head":(.04,0,-.04),"Zephyra_Tail_L_Base":(-.10,0,-.08),"Zephyra_Tail_R_Base":(.10,0,.08)},
         {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_R_Base":(0,0,.08)}
     ])
@@ -383,7 +373,7 @@ def main():
     if not source.exists(): raise FileNotFoundError(source)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
-    char=bpy.data.collections.new("ZEPHYRA V3 | Character")
+    char=bpy.data.collections.new("ZEPHYRA V5 | Character")
     scene.collection.children.link(char)
     studio=bpy.data.collections.new("STUDIO ONLY | Never export")
     scene.collection.children.link(studio)
@@ -441,14 +431,16 @@ def main():
             bpy.data.objects.remove(obj,do_unlink=True)
     texture_grade=color_grade_source()
     # New appendage bones use world-space coordinates converted to armature local.
-    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.12,.278),(-.13,.34,.34),"hips")
-    add_bone(rig,"Zephyra_Tail_L_Tip",(-.13,.34,.34),(-.275,.61,.465),"Zephyra_Tail_L_Base")
-    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.12,.278),(.13,.34,.34),"hips")
-    add_bone(rig,"Zephyra_Tail_R_Tip",(.13,.34,.34),(.275,.61,.465),"Zephyra_Tail_R_Base")
-    add_bone(rig,"Zephyra_Glider_L_Base",(-.065,-.050,.345),(-.30,.025,.385),"chest")
-    add_bone(rig,"Zephyra_Glider_L_Tip",(-.30,.025,.385),(-.485,.115,.43),"Zephyra_Glider_L_Base")
-    add_bone(rig,"Zephyra_Glider_R_Base",(.065,-.050,.345),(.30,.025,.385),"chest")
-    add_bone(rig,"Zephyra_Glider_R_Tip",(.30,.025,.385),(.485,.115,.43),"Zephyra_Glider_R_Base")
+    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.12,.278),(-.15,.40,.39),"hips")
+    add_bone(rig,"Zephyra_Tail_L_Tip",(-.15,.40,.39),(-.43,.82,.59),"Zephyra_Tail_L_Base")
+    add_bone(rig,"Zephyra_Tail_Center_Base",(0,.12,.292),(0,.48,.47),"hips")
+    add_bone(rig,"Zephyra_Tail_Center_Tip",(0,.48,.47),(0,.90,.68),"Zephyra_Tail_Center_Base")
+    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.12,.278),(.15,.40,.39),"hips")
+    add_bone(rig,"Zephyra_Tail_R_Tip",(.15,.40,.39),(.43,.82,.59),"Zephyra_Tail_R_Base")
+    add_bone(rig,"Zephyra_Glider_L_Base",(-.045,.10,.345),(-.13,.18,.375),"chest")
+    add_bone(rig,"Zephyra_Glider_L_Tip",(-.13,.18,.375),(-.25,.24,.40),"Zephyra_Glider_L_Base")
+    add_bone(rig,"Zephyra_Glider_R_Base",(.045,.10,.345),(.13,.18,.375),"chest")
+    add_bone(rig,"Zephyra_Glider_R_Tip",(.13,.18,.375),(.25,.24,.40),"Zephyra_Glider_R_Base")
     mats={
       "tail":mat("ZEPHYRA | deep wind-jade",(.018,.20,.22),.39,.10),
       "aqua":mat("ZEPHYRA | luminous airstream",(.12,.63,.67),.28,.12,(.035,.24,.26),.26),
@@ -458,20 +450,23 @@ def main():
     }
     custom=[]
     custom.append(create_tail_feather(-1,char,rig,mats))
+    custom.append(create_tail_feather(0,char,rig,mats))
     custom.append(create_tail_feather(1,char,rig,mats))
     custom.append(create_wing(-1,char,rig,mats))
     custom.append(create_wing(1,char,rig,mats))
-    add_curve("Zephyra | left glider gold vein",[(-.07,-.045,.365),(-.22,-.005,.395),(-.37,.065,.415),(-.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
-    add_curve("Zephyra | right glider gold vein",[(.07,-.045,.365),(.22,-.005,.395),(.37,.065,.415),(.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
-    # Fine luminous rib lines give the glider membranes layered structure instead of a flat toy-like sheet.
+    add_curve("Zephyra | left glider gold vein",[(-.045,.105,.35),(-.11,.16,.37),(-.20,.21,.39),(-.245,.24,.40)],.0024,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
+    add_curve("Zephyra | right glider gold vein",[(.045,.105,.35),(.11,.16,.37),(.20,.21,.39),(.245,.24,.40)],.0024,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
+    # Luminous spines make the three individual tail plumes read clearly.
+    add_curve("Zephyra | center tail spine",[(0,.22,.315),(0,.52,.49),(0,.90,.67)],.0028,mats["aqua"],char,rig,"Zephyra_Tail_Center_Base")
+    add_curve("Zephyra | left tail spine",[(-.03,.21,.315),(-.19,.49,.46),(-.43,.82,.59)],.0025,mats["aqua"],char,rig,"Zephyra_Tail_L_Base")
+    add_curve("Zephyra | right tail spine",[(.03,.21,.315),(.19,.49,.46),(.43,.82,.59)],.0025,mats["aqua"],char,rig,"Zephyra_Tail_R_Base")
+    # Two subtle rib accents per compact shoulder fin.
     for side in (-1,1):
         bone="Zephyra_Glider_L_Base" if side<0 else "Zephyra_Glider_R_Base"
-        for k,offset in enumerate((-.48,-.12,.24,.52),1):
-            x0=side*(.095+.025*k)
-            x1=side*(.34+.018*k)
-            z0=.345+offset*.035
-            z1=.405+offset*.045
-            add_curve(f"Zephyra | glider rib {side} {k}",[(x0,.005,z0),(side*.22,.055,z0+.025),(x1,.155,z1)],.0018,mats["aqua"],char,rig,bone)
+        for k,offset in enumerate((-.3,.3),1):
+            x0=side*(.07+.025*k); x1=side*(.19+.025*k)
+            z0=.345+offset*.018; z1=.385+offset*.022
+            add_curve(f"Zephyra | compact glider rib {side} {k}",[(x0,.13,z0),(side*.14,.18,z0+.012),(x1,.23,z1)],.0012,mats["aqua"],char,rig,bone)
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
     # The source GLB has no Icosphere object. Remove any accidental default
@@ -501,10 +496,10 @@ def main():
     renders=[]
     for name,cam in cams.items():
         scene.camera=cam
-        scene.render.filepath=str(out/f"zephyra_v3_{name}.png")
+        scene.render.filepath=str(out/f"zephyra_v5_{name}.png")
         bpy.ops.render.render(write_still=True)
-        renders.append(f"zephyra_v3_{name}.png")
-    blend=out/"Zephyra_Character_V3.blend"
+        renders.append(f"zephyra_v5_{name}.png")
+    blend=out/"Zephyra_Character_V5.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     # Export only character mesh + rig; exclude floor, cameras and studio lights.
     bpy.ops.object.select_all(action="DESELECT")
@@ -512,7 +507,7 @@ def main():
         if obj.type in {"MESH","ARMATURE"}:
             obj.select_set(True)
     bpy.context.view_layer.objects.active=rig
-    glb=out/"zephyra_character_v3.glb"
+    glb=out/"zephyra_character_v5.glb"
     bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,
         export_animations=True,export_skins=True,export_materials="EXPORT",
         export_nla_strips=True,export_force_sampling=True)
@@ -525,7 +520,7 @@ def main():
     gltf=json.loads(raw[20:20+jlen].decode("utf-8"))
     animation_names=[a.get("name","<unnamed>") for a in gltf.get("animations",[])]
     node_names=[n.get("name","") for n in gltf.get("nodes",[])]
-    required=["Zephyra_Tail_L_Base","Zephyra_Tail_R_Base","Zephyra_Glider_L_Base","Zephyra_Glider_R_Base"]
+    required=["Zephyra_Tail_L_Base","Zephyra_Tail_Center_Base","Zephyra_Tail_R_Base","Zephyra_Glider_L_Base","Zephyra_Glider_R_Base"]
     missing=[n for n in required if n not in node_names]
     if missing: raise RuntimeError(f"GLB lost custom bones: {missing}")
     if len(gltf.get("skins",[]))<1: raise RuntimeError("GLB contains no skins")
@@ -535,7 +530,7 @@ def main():
     source_copy.write_bytes(source.read_bytes())
     report={
       "status":"passed",
-      "asset":"Zephyra V3 — licensed organic base + Wildhaven redesign",
+      "asset":"Zephyra V5 — licensed organic base + Wildhaven redesign",
       "fidelity_tier":"custom_stylized_character_pass_candidate_requires_visual_and_gameplay_review",
       "source_asset":"Fox by Bake3D",
       "source_url":"https://bake3d.ai",
@@ -561,12 +556,12 @@ def main():
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base.",
         "V4 visual pass enlarges and separates the two wind-tail plumes, refines the glider silhouette, adds four membrane ribs per side and tighter hero framing.",
-        "Two new articulated side plumes make a three-tail silhouette with the original rear plume.",
-        "Two new articulated wind-glider membranes, gold veins and forehead crystal establish Zephyra identity.",
+        "Three separately articulated wind plumes form a visible fan behind the fox.",
+        "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
         "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
       ]
     }
-    (out/"zephyra_v3_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    (out/"zephyra_v5_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     print(json.dumps(report,indent=2,ensure_ascii=False))
 if __name__=="__main__":
     main()
