@@ -1,12 +1,12 @@
 {
   "status": "passed",
-  "asset": "Zephyra V5.2 — anatomy, face and limb-transition refinement",
-  "version": "V5.2 Anatomy Pass",
-  "fidelity_tier": "anatomy_and_face_pass_candidate_requires_visual_and_gameplay_review",
+  "asset": "Zephyra V5.3 — enhanced anatomy, integrated facial shaping and limb transitions",
+  "version": "V5.3 Anatomical Sculpt Pass",
+  "fidelity_tier": "enhanced_anatomy_candidate_requires_visual_and_gameplay_review",
   "anatomy_refinement": {
     "vertex_count": 41822,
-    "max_displacement_mm": 25.76,
-    "mean_displacement_mm": 10.21,
+    "max_displacement_mm": 38.98,
+    "mean_displacement_mm": 17.514,
     "bbox_before_m": [
       -0.12236,
       -0.39883,
@@ -16,32 +16,37 @@
       0.65
     ],
     "bbox_after_m": [
-      -0.12468,
-      -0.40677,
-      0.00176,
-      0.12463,
-      0.39889,
-      0.65045
+      -0.12716,
+      -0.41272,
+      0.00368,
+      0.12724,
+      0.39948,
+      0.65107
     ],
+    "sculpt_profile": "V5.3.1_symmetrical_primary_masses_face_and_limb_transitions",
     "areas": [
-      "ribcage",
+      "ribcage expansion",
       "waist taper",
-      "pelvis and haunches",
-      "shoulder transitions",
-      "upper forelimbs",
-      "upper hindlimbs",
+      "pelvis and gluteal mass",
+      "scapula and shoulder cap",
+      "upper forelimb muscle",
+      "upper hindlimb muscle",
+      "belly tuck",
       "neck root",
-      "cheeks",
+      "cheek pads",
       "muzzle bridge",
-      "eye sockets"
+      "orbital recess",
+      "upper brow ridge",
+      "lower jaw"
     ],
     "uvs_and_skin_weights_preserved": true
   },
   "face_refinement": {
-    "upper_orbital_ridges": 2,
-    "lower_eyelid_contours": 2,
-    "existing_authored_eye_texture_preserved": true,
-    "new_eye_geometry_added": false
+    "integrated_orbital_recess": true,
+    "integrated_brow_transition": true,
+    "integrated_cheek_and_muzzle_bridge": true,
+    "floating_eye_contour_meshes": false,
+    "existing_authored_eye_texture_preserved": true
   },
   "source_asset": "Fox by Bake3D",
   "source_url": "https://bake3d.ai",
@@ -101,7 +106,7 @@
       "reason": "not part of the skinned Bake3D character mesh"
     }
   ],
-  "custom_mesh_count": 33,
+  "custom_mesh_count": 29,
   "bone_count": 42,
   "custom_bones": [
     "Zephyra_Tail_L_Base",
@@ -127,8 +132,8 @@
     "Zephyra_Glide",
     "Zephyra_Tail_Wag"
   ],
-  "gltf_mesh_count": 34,
-  "gltf_material_count": 9,
+  "gltf_mesh_count": 30,
+  "gltf_material_count": 7,
   "source_texture_grade": [
     "fox"
   ],
@@ -139,9 +144,9 @@
     "zephyra_v5_back.png",
     "zephyra_v5_portrait.png"
   ],
-  "glb_bytes": 4651100,
-  "blend_bytes": 16431216,
-  "glb_sha256": "59fbfb7483b1714698d8ef52698d8797d6ca7d86617858a6482d0b819cfbd013",
+  "glb_bytes": 4508476,
+  "blend_bytes": 16005888,
+  "glb_sha256": "db72745c08312fd217c75f5127f31f7ae5b6244102b034a26f4d34930e8d7919",
   "notes": [
     "The organic skinned Bake3D fox body and original texture are retained as the base.",
     "V5.2 reshapes the ribcage, waist, pelvis, shoulders and upper limbs while preserving UVs and skin weights.",
@@ -154,7 +159,7 @@
     "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
-  "runtime_glb_bytes": 4664352,
-  "runtime_glb_sha256": "afd32ecb9585a595c5d8d06ef2269cf3e009fb0ccf7af657de4cd3119c9ef6cf",
+  "runtime_glb_bytes": 4521732,
+  "runtime_glb_sha256": "4b8fb3e3e359da3c13afdc2c01bc6b52fcb7b0ec5f1a9bacd58c3f516e792452",
   "runtime_contract": "zephyra-v1"
 }
