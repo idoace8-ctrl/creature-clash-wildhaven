@@ -4,8 +4,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-PROFILE = r''''''
-
 def replace_once(path: Path, source: str, old: str, new: str) -> str:
     count = source.count(old)
     if count != 1:
@@ -27,7 +25,179 @@ def main() -> None:
     if (root / "src/graphics/GraphicsProfile.ts").exists():
         raise SystemExit("Graphics profile patch already exists; refusing to apply it twice.")
 
-    graphics_source = r''''''
+    graphics_source = r'''export type GraphicsMode = 'auto' | 'mobile' | 'desktop';
+export type GraphicsPlatform = 'mobile' | 'desktop';
+export type GraphicsTier = 'mobile' | 'performance' | 'balanced' | 'quality';
+
+export interface GraphicsProbe {
+  userAgent?: string;
+  userAgentMobile?: boolean;
+  coarsePointer?: boolean;
+  minViewportDimension?: number;
+  cpuCores?: number;
+  deviceMemoryGb?: number;
+  maxTextureSize?: number;
+}
+
+export interface GraphicsProfile {
+  mode: GraphicsMode;
+  platform: GraphicsPlatform;
+  tier: GraphicsTier;
+  badge: string;
+  description: string;
+  hardwareScalingLevel: number | null;
+  shadowMapSize: number;
+  shadowBlurKernel: number;
+  cameraRadius: number;
+  cameraMinRadius: number;
+  cameraMaxRadius: number;
+  renderDistance: number | null;
+  fogDensity: number;
+  fxaaEnabled: boolean;
+  bloomEnabled: boolean;
+  environmentDensity: number;
+}
+
+const STORAGE_KEY = 'wildhaven.graphics.mode';
+
+export function resolveGraphicsProfile(mode: GraphicsMode = 'auto', probe: GraphicsProbe = {}): GraphicsProfile {
+  const userAgent = probe.userAgent ?? readUserAgent();
+  const uaMobile = probe.userAgentMobile ?? /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
+  const coarsePointer = probe.coarsePointer ?? readCoarsePointer();
+  const minViewportDimension = probe.minViewportDimension ?? readMinViewportDimension();
+  const detectedMobile = uaMobile || (coarsePointer && minViewportDimension > 0 && minViewportDimension <= 900);
+  const platform: GraphicsPlatform = mode === 'mobile'
+    ? 'mobile'
+    : mode === 'desktop'
+      ? 'desktop'
+      : detectedMobile ? 'mobile' : 'desktop';
+
+  if (platform === 'mobile') {
+    return {
+      mode, platform, tier: 'mobile',
+      badge: 'TELEFON · STANDART',
+      description: 'Telefon profili: mevcut çizim kalitesi ve performans ayarları korunur.',
+      hardwareScalingLevel: null,
+      shadowMapSize: 1024,
+      shadowBlurKernel: 20,
+      cameraRadius: 11.5,
+      cameraMinRadius: 8,
+      cameraMaxRadius: 16,
+      renderDistance: null,
+      fogDensity: 0,
+      fxaaEnabled: false,
+      bloomEnabled: false,
+      environmentDensity: 0,
+    };
+  }
+
+  const cpuCores = Math.max(1, probe.cpuCores ?? readCpuCores());
+  const memoryGb = Math.max(1, probe.deviceMemoryGb ?? readDeviceMemory());
+  const maxTextureSize = Math.max(1024, probe.maxTextureSize ?? 4096);
+  const tier: Exclude<GraphicsTier, 'mobile'> = cpuCores <= 2 || memoryGb <= 2 || maxTextureSize < 4096
+    ? 'performance'
+    : cpuCores >= 8 && memoryGb >= 8 && maxTextureSize >= 8192
+      ? 'quality'
+      : 'balanced';
+
+  if (tier === 'performance') {
+    return {
+      mode, platform, tier,
+      badge: 'BİLGİSAYAR · PERFORMANS',
+      description: 'Daha mütevazı bilgisayarlar için güvenli profil: temel kalite korunur, çizim mesafesi telefondan biraz uzundur.',
+      hardwareScalingLevel: 1.05,
+      shadowMapSize: 1024,
+      shadowBlurKernel: 20,
+      cameraRadius: 12,
+      cameraMinRadius: 8,
+      cameraMaxRadius: 17,
+      renderDistance: 125,
+      fogDensity: 0,
+      fxaaEnabled: false,
+      bloomEnabled: false,
+      environmentDensity: 0.5,
+    };
+  }
+
+  if (tier === 'balanced') {
+    return {
+      mode, platform, tier,
+      badge: 'BİLGİSAYAR · DENGELİ',
+      description: 'Bilgisayar profili: daha uzak görüş, yüksek çözünürlüklü gölgeler, daha yoğun çevre ve kenar yumuşatma.',
+      hardwareScalingLevel: 0.94,
+      shadowMapSize: 2048,
+      shadowBlurKernel: 24,
+      cameraRadius: 13.2,
+      cameraMinRadius: 8,
+      cameraMaxRadius: 19,
+      renderDistance: 185,
+      fogDensity: 0.0011,
+      fxaaEnabled: true,
+      bloomEnabled: false,
+      environmentDensity: 1,
+    };
+  }
+
+  return {
+    mode, platform, tier,
+    badge: 'BİLGİSAYAR · KALİTE',
+    description: 'Güçlü bilgisayar profili: daha net görüntü, yumuşak gölgeler, daha uzak görüş, sinematik ışık parlaması ve daha zengin çevre.',
+    hardwareScalingLevel: 0.84,
+    shadowMapSize: 2048,
+    shadowBlurKernel: 32,
+    cameraRadius: 14,
+    cameraMinRadius: 8,
+    cameraMaxRadius: 22,
+    renderDistance: 240,
+    fogDensity: 0.00085,
+    fxaaEnabled: true,
+    bloomEnabled: true,
+    environmentDensity: 2,
+  };
+}
+
+export function readGraphicsMode(): GraphicsMode {
+  try {
+    const value = window.localStorage.getItem(STORAGE_KEY);
+    return value === 'mobile' || value === 'desktop' || value === 'auto' ? value : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveGraphicsMode(mode: GraphicsMode): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+    // Private browsing or storage restrictions should never prevent the game from starting.
+  }
+}
+
+function readUserAgent(): string {
+  return typeof navigator === 'undefined' ? '' : navigator.userAgent;
+}
+
+function readCoarsePointer(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(pointer: coarse)').matches
+    : false;
+}
+
+function readMinViewportDimension(): number {
+  if (typeof window === 'undefined') return 0;
+  return Math.min(window.innerWidth || 0, window.innerHeight || 0);
+}
+
+function readCpuCores(): number {
+  return typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4;
+}
+
+function readDeviceMemory(): number {
+  if (typeof navigator === 'undefined') return 4;
+  const extendedNavigator = navigator as Navigator & { deviceMemory?: number };
+  return extendedNavigator.deviceMemory || 4;
+}
+'''
     (root / "src/graphics").mkdir(parents=True, exist_ok=True)
     (root / "src/graphics/GraphicsProfile.ts").write_text(graphics_source, encoding="utf-8")
 
