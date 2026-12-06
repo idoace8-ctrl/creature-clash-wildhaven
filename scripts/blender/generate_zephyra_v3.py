@@ -417,7 +417,8 @@ def add_crystal(collection, rig, mats):
     bezel.data.materials.append(mats["gold"])
     for c in list(bezel.users_collection):
         if c!=collection: c.objects.unlink(bezel)
-    collection.objects.link(bezel)
+    if collection not in bezel.users_collection:
+        collection.objects.link(bezel)
     vg=bezel.vertex_groups.new(name="head")
     vg.add(list(range(len(bezel.data.vertices))),1,"REPLACE")
     mod=bezel.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
