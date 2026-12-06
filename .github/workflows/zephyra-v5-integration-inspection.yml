@@ -1,0 +1,83 @@
+name: Inspect Zephyra V5 Integration Contract
+
+on:
+  push:
+    branches:
+      - integration/zephyra-v5-inspection
+    paths:
+      - ".github/workflows/zephyra-v5-integration-inspection.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out isolated inspection branch
+        uses: actions/checkout@v4
+
+      - name: Download exact live PC Graphics source package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080-pc-graphics --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
+          echo "0d8bd4cea45083491f0f729ef55df08c80e669eb9bd7972ae1466ca7c8a90908  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d source
+
+      - name: Inspect source contracts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8")
+          src = root / "src"
+          report = []
+          report.append("SOURCE TREE — TypeScript files")
+          files = sorted(src.rglob("*.ts"))
+          report.extend(str(p.relative_to(root)) for p in files)
+          tokens = ("Zephyra", "Companion", "AssetContainer", "LoadAssetContainerAsync",
+                    "AnimationGroup", "PlayerRig", "companion")
+          report.append("\\n\\nMATCHING SOURCE CONTENT")
+          total = 0
+          for p in files:
+              text = p.read_text(errors="replace")
+              if not any(token.lower() in text.lower() for token in tokens):
+                  continue
+              block = f"\\n\\n===== {p.relative_to(root)} =====\\n{text}"
+              if len(block) > 55000:
+                  lines = text.splitlines()
+                  hits = [i for i, line in enumerate(lines) if any(t.lower() in line.lower() for t in tokens)]
+                  keep = set()
+                  for i in hits:
+                      keep.update(range(max(0, i-35), min(len(lines), i+65)))
+                  selected = [f"[line {i+1}] {lines[i]}" for i in sorted(keep)]
+                  block = f"\\n\\n===== {p.relative_to(root)} (relevant excerpts) =====\\n" + "\\n".join(selected)
+              if total + len(block) > 220000:
+                  report.append("\\n[report size cap reached]")
+                  break
+              report.append(block)
+              total += len(block)
+          for rel in ("package.json", "vite.config.ts"):
+              p = root / rel
+              if p.exists():
+                  report.append(f"\\n\\n===== {rel} =====\\n{p.read_text(errors='replace')}")
+          Path("zephyra-integration-inspection.txt").write_text("\\n".join(report))
+          print("TypeScript files:", len(files))
+          print("Report bytes:", Path("zephyra-integration-inspection.txt").stat().st_size)
+          print("Relevant files:")
+          for p in files:
+              text = p.read_text(errors="replace")
+              if any(token.lower() in text.lower() for token in tokens):
+                  print(p.relative_to(root))
+          PY
+
+      - name: Upload source inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: zephyra-v5-integration-inspection
+          path: zephyra-integration-inspection.txt
+          if-no-files-found: error
+          retention-days: 7
