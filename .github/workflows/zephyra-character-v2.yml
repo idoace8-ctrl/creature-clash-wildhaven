@@ -6,7 +6,7 @@ on:
       - art/visual-master-v2
     paths:
       - ".github/workflows/zephyra-character-v2.yml"
-      - "scripts/blender/generate_zephyra_v3.py"
+      - "scripts/blender/generate_zephyra_v5.py"
   workflow_dispatch:
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
         env:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
-          python3 -m py_compile scripts/blender/generate_zephyra_v3.py
+          python3 -m py_compile scripts/blender/generate_zephyra_v5.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
       - name: Generate Zephyra V5 Blender source, GLB and renders
@@ -51,23 +51,23 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           blender --background --factory-startup --python-exit-code 1 \
-            --python scripts/blender/generate_zephyra_v3.py -- \
+            --python scripts/blender/generate_zephyra_v5.py -- \
             --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
             --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v5"
 
       - name: Validate deliverables and custom skeleton/animations
         run: |
           set -euo pipefail
-          test -s cloud_output/zephyra-v5/Zephyra_Character_V3.blend
-          test -s cloud_output/zephyra-v5/zephyra_character_v3.glb
-          test -s cloud_output/zephyra-v5/zephyra_v3_manifest.json
+          test -s cloud_output/zephyra-v5/Zephyra_Character_V5.blend
+          test -s cloud_output/zephyra-v5/zephyra_character_v5.glb
+          test -s cloud_output/zephyra-v5/zephyra_v5_manifest.json
           for view in three_quarter front side back portrait; do
-            test -s "cloud_output/zephyra-v5/zephyra_v3_${view}.png"
+            test -s "cloud_output/zephyra-v5/zephyra_v5_${view}.png"
           done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=Path("cloud_output/zephyra-v5/zephyra_v3_manifest.json")
+          p=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
           d=json.loads(p.read_text())
           assert d["status"]=="passed", d
           assert d["bone_count"]>=35, d
