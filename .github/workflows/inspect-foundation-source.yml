@@ -1,0 +1,39 @@
+name: Inspect Foundation 0.8 Game Source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - art/visual-master-v2
+    paths:
+      - ".github/workflows/inspect-foundation-source.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out isolated art branch
+        uses: actions/checkout@v4
+
+      - name: Download exact published Foundation 0.8 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080 --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" --dir .
+          echo "56306ce30aa875ba6df6db8779d95f818da790b13634e8b6b029a0305a305de2  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
+          unzip -t CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d source
+          find source -maxdepth 3 -type f | head -80
+
+      - name: Upload source for isolated inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-foundation-0.8-source-inspection
+          path: CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip
+          if-no-files-found: error
+          retention-days: 3
