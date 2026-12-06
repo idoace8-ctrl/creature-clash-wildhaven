@@ -1,4 +1,4 @@
-name: Zephyra Character V5.2 Anatomy Pass
+name: Zephyra Character V5.3 Enhanced Anatomy
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build-zephyra:
-    name: Build and validate Zephyra V5.2 anatomy pass
+    name: Build and validate Zephyra V5.3 enhanced anatomy
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -46,7 +46,7 @@ jobs:
           python3 -m py_compile scripts/blender/generate_zephyra_v3.py scripts/blender/normalize_zephyra_glb.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
-      - name: Generate Zephyra V5 Blender source, GLB and renders
+      - name: Generate Zephyra V5.3 anatomical model, GLB and renders
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -150,7 +150,7 @@ jobs:
       - name: Upload custom Zephyra V5 candidate package
         uses: actions/upload-artifact@v5
         with:
-          name: wildhaven-zephyra-character-v5-2-anatomy
+          name: wildhaven-zephyra-character-v5-3-anatomy
           path: cloud_output/zephyra-v5/
           if-no-files-found: error
           retention-days: 30
