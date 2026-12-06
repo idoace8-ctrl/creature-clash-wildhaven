@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 from pathlib import Path
@@ -69,9 +70,13 @@ def patch_runtime(path: Path) -> None:
         source = source.replace(old_clip_constants, "")
         changes += 1
 
-    if "private overrideRemaining = 0;" in source:
-        source = source.replace("  private overrideRemaining = 0;\\n", "")
-        changes += 1
+    source, removed_timer_field = re.subn(
+        r"^\\s*private\\s+overrideRemaining\\s*=\\s*0;\\s*$",
+        "",
+        source,
+        flags=re.MULTILINE,
+    )
+    changes += removed_timer_field
 
     old_override = """    if (this.overrideClip) {
       this.overrideRemaining -= deltaSeconds;
