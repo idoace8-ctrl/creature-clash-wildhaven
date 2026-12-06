@@ -700,7 +700,12 @@ def create_fur_material_maps(output_dir):
         for link in list(bs.inputs["Roughness"].links):
             links.remove(link)
         links.new(rough_tex.outputs["Color"],bs.inputs["Roughness"])
-        bs.inputs["Sheen Weight"].default_value=.22 if "Sheen Weight" in bs.inputs else 0.0
+        if "Sheen Weight" in bs.inputs:
+            bs.inputs["Sheen Weight"].default_value=.22
+        elif "Sheen" in bs.inputs:
+            bs.inputs["Sheen"].default_value=.22
+        if "Coat Weight" in bs.inputs:
+            bs.inputs["Coat Weight"].default_value=.06
         report["status"]="passed"
         report["source_materials"].append(material.name)
         report["maps"].extend([
@@ -889,6 +894,7 @@ def add_inner_ears(collection,rig,mats):
 
 def add_paw_claws(collection,rig,mats):
     """Add three small curved horn claws to each source toe, each following its own toe bone."""
+    import random
     verts=[]
     faces=[]
     material_ids=[]
@@ -1192,8 +1198,6 @@ def main():
     anatomy_report=refine_source_anatomy(meshes[0])
     texture_grade=color_grade_source()
     fur_texture_report=create_fur_material_maps(out)
-    fur_object,fur_geometry_report=add_fur_clumps(meshes[0],char,rig,mats)
-    custom_fur_objects=[fur_object]
     # New appendage bones use world-space coordinates converted to armature local.
     # Each tail has three deform segments so its silhouette bends as a living appendage.
     add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.11,.278),(-.12,.34,.36),"hips")
@@ -1231,6 +1235,8 @@ def main():
       "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56),
     }
     custom=[]
+    fur_object,fur_geometry_report=add_fur_clumps(meshes[0],char,rig,mats)
+    custom.append(fur_object)
     for tail_side in (-1,0,1):
         custom.append(create_tail_feather(tail_side,char,rig,mats))
         custom.extend(add_tail_filaments(tail_side,char,rig,mats))
@@ -1256,7 +1262,9 @@ def main():
     # must not be deleted. Only operator-created extras are eligible for cleanup.
     create_actions(rig)
     # Clean only generated details. The original skinned master, UVs and weights stay intact.
-    topology_report=cleanup_custom_meshes(custom+[claw_object,fur_object,*ear_objects],meshes[0])
+    generated_meshes=[o for o in char.objects
+                      if o.type=="MESH" and o.as_pointer() not in source_mesh_ids]
+    topology_report=cleanup_custom_meshes(generated_meshes,meshes[0])
     live_source_meshes=[o for o in char.objects if o.type=="MESH" and o.as_pointer() in source_mesh_ids]
     if len(live_source_meshes)!=len(source_mesh_ids):
         raise RuntimeError(f"Source mesh hierarchy changed unexpectedly: expected {len(source_mesh_ids)}, found {len(live_source_meshes)}")
@@ -1321,13 +1329,21 @@ def main():
         doc=json.loads(raw[20:20+jlen].decode("utf-8"))
         names=[node.get("name","") for node in doc.get("nodes",[])]
         animations=[clip.get("name","<unnamed>") for clip in doc.get("animations",[])]
-        required=[
-          "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
-          "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
-          "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
-          "Zephyra_Glider_L_Base","Zephyra_Glider_L_Mid","Zephyra_Glider_L_Tip",
-          "Zephyra_Glider_R_Base","Zephyra_Glider_R_Mid","Zephyra_Glider_R_Tip"
-        ]
+    required_bones=[
+      "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
+      "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
+      "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
+      "Zephyra_Glider_L_Base","Zephyra_Glider_L_Mid","Zephyra_Glider_L_Tip",
+      "Zephyra_Glider_R_Base","Zephyra_Glider_R_Mid","Zephyra_Glider_R_Tip"
+    ]
+    def inspect_glb(path):
+        raw=path.read_bytes()
+        if raw[:4]!=b"glTF": raise RuntimeError("Exported file is not a GLB: "+str(path))
+        jlen=int.from_bytes(raw[12:16],"little")
+        doc=json.loads(raw[20:20+jlen].decode("utf-8"))
+        names=[node.get("name","") for node in doc.get("nodes",[])]
+        animations=[clip.get("name","<unnamed>") for clip in doc.get("animations",[])]
+        required=required_bones
         missing=[name for name in required if name not in names]
         if missing: raise RuntimeError(f"{path.name} lost custom bones: {missing}")
         if len(doc.get("skins",[]))<1: raise RuntimeError(f"{path.name} contains no skin")
@@ -1351,6 +1367,12 @@ def main():
 
     pc_report=inspect_glb(pc_glb)
     mobile_report=inspect_glb(mobile_glb)
+    if fur_geometry_report["lock_count"]<150:
+        raise RuntimeError(f"Too few skinned fur locks were generated: {fur_geometry_report}")
+    if claw_report["claw_count"]!=12:
+        raise RuntimeError(f"Expected 12 articulated paw claws, got {claw_report}")
+    if not topology_report:
+        raise RuntimeError("Generated-mesh topology validation did not inspect any meshes")
     if mobile_report["triangle_count"]>=pc_report["triangle_count"]:
         raise RuntimeError("Mobile LOD must contain fewer triangles than PC LOD")
     # Copy original model and record attribution so source stays traceable.
@@ -1391,7 +1413,7 @@ def main():
       "discarded_import_helpers":discarded_import_helpers,
       "custom_mesh_count":sum(1 for o in char.objects if o.type=="MESH")-len(meshes),
       "bone_count":len(rig.data.bones),
-      "custom_bones":required,
+      "custom_bones":required_bones,
       "pc_glb":pc_report,
       "mobile_glb":mobile_report,
       "gltf_animation_names":pc_report["animations"],
