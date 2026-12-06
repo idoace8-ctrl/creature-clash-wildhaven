@@ -21,19 +21,26 @@ jobs:
       - name: Check out V2 branch
         uses: actions/checkout@v4
 
-      - name: Install Blender and headless rendering libraries
+      - name: Install Blender, NumPy and headless rendering libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1
+          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
 
       - name: Compile-check production script
         run: python3 -m py_compile scripts/blender/generate_zephyra_character_v2.py
+
+      - name: Verify NumPy is available inside Blender Python
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          blender --background --factory-startup --python-expr "import numpy; print('Blender NumPy:', numpy.__version__)"
 
       - name: Generate editable Blender source, GLB and renders
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
           MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           mkdir -p cloud_output/zephyra-v2
           blender --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_zephyra_character_v2.py -- --output-dir "$GITHUB_WORKSPACE/cloud_output/zephyra-v2" --render
