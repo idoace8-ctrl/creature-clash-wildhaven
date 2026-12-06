@@ -201,6 +201,21 @@ function readDeviceMemory(): number {
     (root / "src/graphics").mkdir(parents=True, exist_ok=True)
     (root / "src/graphics/GraphicsProfile.ts").write_text(graphics_source, encoding="utf-8")
 
+    # Mirror the small Babylon.js 9.38 / Vite 8 compatibility fixes used by the official Pages build.
+    loader_old = "SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)"
+    loader_new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
+    for relative in (
+        "src/creatures/AquorisAsset.ts",
+        "src/creatures/PyroclawAsset.ts",
+        "src/creatures/ZephyraCompanion.ts",
+    ):
+        loader_path = root / relative
+        loader_source = loader_path.read_text(encoding="utf-8")
+        if loader_source.count(loader_old) != 1:
+            raise SystemExit(f"{relative}: expected one legacy Babylon loader call")
+        loader_path.write_text(loader_source.replace(loader_old, loader_new, 1), encoding="utf-8")
+    (root / "src/vite-env.d.ts").write_text('/// <reference types="vite/client" />\\n', encoding="utf-8")
+
     patch_file(root, "src/app/GameApp.ts", [
         ("  Color4,\n  Engine,", "  Color3,\n  Color4,\n  Engine,"),
         ("} from '@babylonjs/core';\nimport { GAME_CONFIG }", "} from '@babylonjs/core';\nimport { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';\nimport { GAME_CONFIG }"),
