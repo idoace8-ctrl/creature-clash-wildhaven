@@ -92,17 +92,17 @@ def create_tail_feather(side, collection, rig, mats):
     for i in range(rows+1):
         t=i/rows
         smooth=t*t*(3-2*t)
-        cx=side*(.018+.275*smooth)
-        cy=.115+.49*t
-        cz=.278+.175*t+.065*math.sin(math.pi*t)
-        width=.006 + .126*(math.sin(math.pi*t)**.72)
-        thick=.42*width
+        cx=side*(.025+.245*smooth)
+        cy=.145+.455*t
+        cz=.278+.145*t+.045*math.sin(math.pi*t)
+        width=.005 + .102*(math.sin(math.pi*t)**.78)
+        thick=.38*width
         for j in range(around):
             a=2*math.pi*j/around
             # Cross section is softly flattened so the plume has a feather-like leaf shape.
             x=cx+math.cos(a)*width
             z=cz+math.sin(a)*thick
-            y=cy + math.sin(a)*.014
+            y=cy + math.sin(a)*.010
             verts.append((x,y,z))
             idx=len(verts)-1
             tipw=max(0.0,min(1.0,(t-.36)/.44))
@@ -144,15 +144,15 @@ def create_wing(side, collection, rig, mats):
     for i in range(nu+1):
         u=i/nu
         # span from shoulder/back toward outer rear quarter
-        x=side*(.065+.49*u)
-        y=-.035+.205*u
-        z=.345+.105*u
-        breadth=.205*(math.sin(math.pi*u)**.82)
+        x=side*(.065+.42*u)
+        y=-.050+.165*u
+        z=.345+.085*u
+        breadth=.142*(math.sin(math.pi*u)**.88)
         for j in range(nv+1):
             v=(j/nv)*2-1
             # Curved membrane, swept slightly upward at trailing edge.
             zz=z + v*breadth
-            yy=y + .045*(1-v*v) + .014*v
+            yy=y + .030*(1-v*v) + .010*v
             xx=x + side*.018*math.sin(math.pi*u)*(1-v*v)
             verts.append((xx,yy,zz))
             idx=len(verts)-1
@@ -368,11 +368,11 @@ def render_setup(scene,studio,char):
         d.dof.use_dof=False
         return o
     cameras={
-      "three_quarter":cam("CAM | Zephyra Hero 3Q",Vector((.62*distance, .86*distance, .28*height)),76),
-      "front":cam("CAM | Zephyra Front",Vector((0,distance,.18*height)),72),
+      "three_quarter":cam("CAM | Zephyra Hero 3Q",Vector((.62*distance, -.86*distance, .28*height)),76),
+      "front":cam("CAM | Zephyra Front",Vector((0,-distance,.18*height)),72),
       "side":cam("CAM | Zephyra Side",Vector((distance,0,.18*height)),72),
-      "back":cam("CAM | Zephyra Back",Vector((0,-distance,.18*height)),72),
-      "portrait":cam("CAM | Zephyra Portrait",Vector((.48*distance,.72*distance,.32*height)),84)
+      "back":cam("CAM | Zephyra Back",Vector((0,distance,.18*height)),72),
+      "portrait":cam("CAM | Zephyra Portrait",Vector((.48*distance,-.72*distance,.32*height)),84)
     }
     return cameras
 
@@ -445,10 +445,10 @@ def main():
     add_bone(rig,"Zephyra_Tail_L_Tip",(-.13,.34,.34),(-.275,.61,.465),"Zephyra_Tail_L_Base")
     add_bone(rig,"Zephyra_Tail_R_Base",(.015,.12,.278),(.13,.34,.34),"hips")
     add_bone(rig,"Zephyra_Tail_R_Tip",(.13,.34,.34),(.275,.61,.465),"Zephyra_Tail_R_Base")
-    add_bone(rig,"Zephyra_Glider_L_Base",(-.065,-.045,.345),(-.34,.06,.405),"chest")
-    add_bone(rig,"Zephyra_Glider_L_Tip",(-.34,.06,.405),(-.555,.17,.45),"Zephyra_Glider_L_Base")
-    add_bone(rig,"Zephyra_Glider_R_Base",(.065,-.045,.345),(.34,.06,.405),"chest")
-    add_bone(rig,"Zephyra_Glider_R_Tip",(.34,.06,.405),(.555,.17,.45),"Zephyra_Glider_R_Base")
+    add_bone(rig,"Zephyra_Glider_L_Base",(-.065,-.050,.345),(-.30,.025,.385),"chest")
+    add_bone(rig,"Zephyra_Glider_L_Tip",(-.30,.025,.385),(-.485,.115,.43),"Zephyra_Glider_L_Base")
+    add_bone(rig,"Zephyra_Glider_R_Base",(.065,-.050,.345),(.30,.025,.385),"chest")
+    add_bone(rig,"Zephyra_Glider_R_Tip",(.30,.025,.385),(.485,.115,.43),"Zephyra_Glider_R_Base")
     mats={
       "tail":mat("ZEPHYRA | deep wind-jade",(.018,.20,.22),.39,.10),
       "aqua":mat("ZEPHYRA | luminous airstream",(.12,.63,.67),.28,.12,(.035,.24,.26),.26),
@@ -461,8 +461,8 @@ def main():
     custom.append(create_tail_feather(1,char,rig,mats))
     custom.append(create_wing(-1,char,rig,mats))
     custom.append(create_wing(1,char,rig,mats))
-    add_curve("Zephyra | left glider gold vein",[(-.07,-.04,.37),(-.25,.015,.43),(-.43,.105,.47),(-.54,.17,.45)],.004,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
-    add_curve("Zephyra | right glider gold vein",[(.07,-.04,.37),(.25,.015,.43),(.43,.105,.47),(.54,.17,.45)],.004,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
+    add_curve("Zephyra | left glider gold vein",[(-.07,-.045,.365),(-.22,-.005,.395),(-.37,.065,.415),(-.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
+    add_curve("Zephyra | right glider gold vein",[(.07,-.045,.365),(.22,-.005,.395),(.37,.065,.415),(.475,.11,.425)],.0035,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
     # The source GLB has no Icosphere object. Remove any accidental default
