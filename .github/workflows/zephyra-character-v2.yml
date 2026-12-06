@@ -42,7 +42,7 @@ jobs:
         env:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
-          python3 -m py_compile scripts/blender/generate_zephyra_v3.py
+          python3 -m py_compile scripts/blender/generate_zephyra_v3.py scripts/blender/normalize_zephyra_glb.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
       - name: Generate Zephyra V5 Blender source, GLB and renders
@@ -65,6 +65,19 @@ jobs:
           mkdir -p ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
           cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/assets/creatures/zephyra/zephyra_blockout.glb
           cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/public/assets/creatures/zephyra/zephyra_blockout.glb
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          manifest_path=Path("cloud_output/zephyra-v5/zephyra_v5_manifest.json")
+          runtime_path=Path("cloud_output/zephyra-v5/zephyra_blockout.glb")
+          manifest=json.loads(manifest_path.read_text())
+          runtime=runtime_path.read_bytes()
+          manifest["runtime_glb_file"]="zephyra_blockout.glb"
+          manifest["runtime_glb_bytes"]=len(runtime)
+          manifest["runtime_glb_sha256"]=hashlib.sha256(runtime).hexdigest()
+          manifest["runtime_contract"]="zephyra-v1"
+          manifest_path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+          PY
           cp cloud_output/zephyra-v5/zephyra_v5_manifest.json ci/assets/creatures/zephyra/zephyra_v5_manifest.json
           cat > ci/assets/creatures/zephyra/ATTRIBUTION.txt <<'EOF'
           Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0.
