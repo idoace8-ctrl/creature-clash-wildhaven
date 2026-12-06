@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -66,11 +66,25 @@ jobs:
           set -euo pipefail
           SOURCE=".pc-graphics-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8"
           mkdir -p pc-graphics-output
-          zip -qr pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_PC_Graphics.zip "$SOURCE" \
-            -x "*/node_modules/*" "*/dist/*"
+          (cd .pc-graphics-source && zip -qr "$GITHUB_WORKSPACE/pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
+            CREATURE_CLASH_WILDHAVEN_Foundation_0.8 -x "*/node_modules/*" "*/dist/*")
           cp -a "$SOURCE/dist" pc-graphics-output/browser-build
-          sha256sum pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_PC_Graphics.zip | tee pc-graphics-output/SHA256SUMS.txt
+          sha256sum pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip | tee pc-graphics-output/SHA256SUMS.txt
+          unzip -l pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip | head -20
           du -h pc-graphics-output/*
+
+      - name: Publish a new, non-destructive graphics release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "v080-pc-graphics" \
+            pc-graphics-output/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip \
+            pc-graphics-output/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "Foundation 0.8 · PC Graphics" \
+            --notes "Foundation 0.8 with automatic phone/PC graphics profiles. Phone rendering defaults are preserved; desktop settings scale by detected capabilities. Source and build were validated before publication."
 
       - name: Upload validated PC graphics package
         uses: actions/upload-artifact@v4
