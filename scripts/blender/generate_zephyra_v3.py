@@ -192,6 +192,7 @@ def add_curve(name, points, radius, material, collection, rig, bone_name):
     obj=bpy.data.objects.new(name,cu)
     collection.objects.link(obj)
     obj.data.materials.append(material)
+    bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active=obj
     obj.select_set(True)
     bpy.ops.object.convert(target="MESH")
@@ -206,6 +207,7 @@ def add_curve(name, points, radius, material, collection, rig, bone_name):
     return obj
 
 def add_crystal(collection, rig, mats):
+    bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=(0,-.258,.512))
     crystal=bpy.context.object
     crystal.name="Zephyra | Heart of the Gale"
@@ -219,6 +221,7 @@ def add_crystal(collection, rig, mats):
     vg.add(list(range(len(crystal.data.vertices))),1,"REPLACE")
     mod=crystal.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
     # A small aged-gold bezel behind the crystal.
+    bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.mesh.primitive_torus_add(major_radius=.035,minor_radius=.004,major_segments=32,minor_segments=8,
                                      location=(0,-.251,.508),rotation=(math.radians(90),0,0))
     bezel=bpy.context.object
@@ -429,6 +432,13 @@ def main():
     add_curve("Zephyra | right glider gold vein",[(.07,-.04,.37),(.25,.015,.43),(.43,.105,.47),(.54,.17,.45)],.004,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
+    # The source GLB has no Icosphere object. Remove any accidental default
+    # primitive left behind by Blender operator selection/context.
+    stray=[o for o in list(char.objects) if o.type=="MESH" and o.name=="Icosphere"]
+    for obj in stray:
+        bpy.data.objects.remove(obj,do_unlink=True)
+    if any(o.type=="MESH" and o.name=="Icosphere" for o in char.objects):
+        raise RuntimeError("Unexpected unscaled Icosphere remains in Zephyra scene")
     create_actions(rig)
     # Non-destructive export LOD on the imported skinned body; source .blend retains
     # the untouched high-quality master and modifier is evaluated for GLB output.
