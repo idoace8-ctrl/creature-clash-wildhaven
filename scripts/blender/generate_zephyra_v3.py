@@ -301,48 +301,77 @@ def create_actions(rig):
         track.mute=False
     bpy.context.scene.frame_set(1)
 
-def render_setup(scene,studio):
-    scene.render.engine="BLENDER_EEVEE"
+def render_setup(scene,studio,char):
+    # Compute the actual imported character bounds from object-space bounds
+    # transformed through the full parent hierarchy. Do not delete glTF empties:
+    # they can carry axis/scale transforms for the original skinned mesh.
+    points=[]
+    for obj in char.objects:
+        if obj.type=="MESH":
+            for corner in obj.bound_box:
+                points.append(obj.matrix_world @ Vector(corner))
+    if not points:
+        raise RuntimeError("Cannot frame Zephyra: no mesh bounds found")
+    mins=Vector((min(p[i] for p in points) for i in range(3)))
+    maxs=Vector((max(p[i] for p in points) for i in range(3)))
+    size=maxs-mins
+    center=(mins+maxs)*.5
+    target=center+Vector((0,0,max(.015,float(size.z)*.08)))
+
     engines={e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-    if "BLENDER_EEVEE_NEXT" in engines: scene.render.engine="BLENDER_EEVEE_NEXT"
-    scene.render.resolution_x=1400; scene.render.resolution_y=1400; scene.render.resolution_percentage=100
+    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    scene.render.resolution_x=1400
+    scene.render.resolution_y=1400
+    scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.image_settings.color_mode="RGBA"
     scene.render.image_settings.compression=18
     scene.view_settings.view_transform="AgX"
     scene.render.film_transparent=False
-    scene.camera=None
     world=scene.world or bpy.data.worlds.new("Wildhaven | Zephyra portrait studio")
-    scene.world=world; world.use_nodes=True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value=(.028,.055,.082,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.38
-    floor_mat=mat("Studio | deep forest slate",(.025,.055,.067),.84)
-    bpy.ops.mesh.primitive_plane_add(size=8,location=(0,0,-.012))
-    floor=bpy.context.object; floor.name="STUDIO_ONLY | Ground"
-    floor.data.materials.append(floor_mat); studio.objects.link(floor)
-    for c in list(floor.users_collection):
-        if c!=studio:c.objects.unlink(floor)
-    def area(name,loc,power,size,color,target):
-        d=bpy.data.lights.new(name,"AREA"); d.energy=power; d.shape="DISK"; d.size=size; d.color=color
-        o=bpy.data.objects.new(name,d); studio.objects.link(o); o.location=loc
-        o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
-    target=(0,.13,.30)
-    area("KEY | warm sculpting softbox",(2.0,-2.2,2.2),650,1.8,(1,.78,.58),target)
-    area("FILL | sky cyan",(-2.0,-1.0,1.35),430,2.2,(.42,.72,1),target)
-    area("RIM | teal edge",(0,2.0,1.7),800,1.2,(.22,.92,.88),target)
-    area("TOP | soft warm",(0,.0,2.8),350,2.4,(1,.92,.78),target)
-    def cam(name,loc,lens=75):
-        d=bpy.data.cameras.new(name); o=bpy.data.objects.new(name,d); studio.objects.link(o)
-        o.location=loc; o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
-        d.lens=lens; return o
-    cams={
-      "three_quarter":cam("CAM | Zephyra Hero 3Q",(1.45,-1.75,.92),78),
-      "front":cam("CAM | Zephyra Front",(0,-2.05,.78),78),
-      "side":cam("CAM | Zephyra Side",(2.0,.18,.76),78),
-      "back":cam("CAM | Zephyra Back",(0,2.0,.78),78),
-      "portrait":cam("CAM | Zephyra Portrait",(1.00,-1.20,.70),88)
+    scene.world=world
+    world.use_nodes=True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value=(.018,.034,.052,1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.34
+
+    def area(name,loc,power,radius,color):
+        d=bpy.data.lights.new(name,"AREA")
+        d.energy=power
+        d.shape="DISK"
+        d.size=radius
+        d.color=color
+        o=bpy.data.objects.new(name,d)
+        studio.objects.link(o)
+        o.location=loc
+        o.rotation_euler=(target-o.location).to_track_quat("-Z","Y").to_euler()
+
+    # Use softboxes without a bright floor plane; this keeps the model readable
+    # and prevents a ground surface from filling/exposing the whole preview.
+    span=max(float(size.length),.8)
+    area("KEY | warm sculpting softbox",target+Vector((1.6,-1.8,2.1))*span,420,2.2,(1.0,.78,.58))
+    area("FILL | sky cyan",target+Vector((-1.8,-.8,1.1))*span,300,2.6,(.46,.72,1.0))
+    area("RIM | teal edge",target+Vector((.2,1.8,1.6))*span,520,1.6,(.22,.92,.88))
+    area("TOP | soft warm",target+Vector((0,0,2.6))*span,240,2.8,(1.0,.92,.78))
+
+    distance=max(span*2.05,1.8)
+    height=max(float(size.z),.5)
+    def cam(name,offset,lens=68):
+        d=bpy.data.cameras.new(name)
+        o=bpy.data.objects.new(name,d)
+        studio.objects.link(o)
+        o.location=target+offset
+        o.rotation_euler=(target-o.location).to_track_quat("-Z","Y").to_euler()
+        d.lens=lens
+        d.dof.use_dof=False
+        return o
+    cameras={
+      "three_quarter":cam("CAM | Zephyra Hero 3Q",Vector((.62*distance, .86*distance, .28*height)),76),
+      "front":cam("CAM | Zephyra Front",Vector((0,distance,.18*height)),72),
+      "side":cam("CAM | Zephyra Side",Vector((distance,0,.18*height)),72),
+      "back":cam("CAM | Zephyra Back",Vector((0,-distance,.18*height)),72),
+      "portrait":cam("CAM | Zephyra Portrait",Vector((.48*distance,.72*distance,.32*height)),84)
     }
-    return cams
+    return cameras
 
 def main():
     a=arguments()
@@ -369,9 +398,10 @@ def main():
     if len(rigs)!=1 or not meshes:
         raise RuntimeError(f"Expected one armature and skinned mesh(es), got {len(rigs)} armatures / {len(meshes)} meshes")
     rig=rigs[0]
-    # Drop the imported empty camera/light/studio residue but keep every character mesh.
+    # Preserve imported EMPTY nodes: glTF may use them to carry mesh and rig transforms.
+    # Only remove stray cameras/lights from the source asset.
     for obj in list(imported):
-        if obj.type not in {"MESH","ARMATURE"}:
+        if obj.type in {"CAMERA","LIGHT"}:
             bpy.data.objects.remove(obj,do_unlink=True)
     texture_grade=color_grade_source()
     # New appendage bones use world-space coordinates converted to armature local.
@@ -413,7 +443,7 @@ def main():
         dec.use_collapse_triangulate=True
         decimate_ratios.append(dec.ratio)
     scene.frame_set(1)
-    cams=render_setup(scene,studio)
+    cams=render_setup(scene,studio,char)
     # Hero preview with the head and three-tail silhouette visible.
     renders=[]
     for name,cam in cams.items():
