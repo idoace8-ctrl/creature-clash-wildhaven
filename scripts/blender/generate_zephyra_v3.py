@@ -338,8 +338,8 @@ def refine_source_anatomy(body_obj):
         shoulder_l=gaussian3(ox,oy,oz,-.070,-.145,.215,.043,.078,.092)
         shoulder_r=gaussian3(ox,oy,oz,.070,-.145,.215,.043,.078,.092)
         shoulder=max(shoulder_l,shoulder_r)
-        shoulder_side=-1.0 if ox<0 else 1.0
-        x += shoulder_side*.0105*shoulder
+        shoulder_signed=shoulder_r-shoulder_l
+        x += .0105*shoulder_signed
         z += .0075*shoulder
         y -= .0025*shoulder
 
@@ -347,14 +347,14 @@ def refine_source_anatomy(body_obj):
         forearm_l=gaussian3(ox,oy,oz,-.071,-.150,.145,.034,.060,.075)
         forearm_r=gaussian3(ox,oy,oz,.071,-.150,.145,.034,.060,.075)
         forearm=max(forearm_l,forearm_r)
-        x += shoulder_side*.0065*forearm
+        x += .0065*(forearm_r-forearm_l)
         z += .0045*forearm
 
         # PELVIC / GLUTEAL MASS — stronger rear haunches, not a spherical rump.
         hip_l=gaussian3(ox,oy,oz,-.073,.125,.215,.046,.085,.100)
         hip_r=gaussian3(ox,oy,oz,.073,.125,.215,.046,.085,.100)
         hip=max(hip_l,hip_r)
-        x += shoulder_side*.0115*hip
+        x += .0115*(hip_r-hip_l)
         z += .0080*hip
         y += .0020*hip
 
@@ -362,7 +362,7 @@ def refine_source_anatomy(body_obj):
         thigh_l=gaussian3(ox,oy,oz,-.074,.145,.135,.036,.070,.080)
         thigh_r=gaussian3(ox,oy,oz,.074,.145,.135,.036,.070,.080)
         thigh=max(thigh_l,thigh_r)
-        x += shoulder_side*.0070*thigh
+        x += .0070*(thigh_r-thigh_l)
         z += .0040*thigh
 
         # BELLY LINE — a restrained tuck between chest and pelvis.
@@ -418,7 +418,7 @@ def refine_source_anatomy(body_obj):
         "mean_displacement_mm":round(displacement_sum/max(1,len(original))*1000.0,3),
         "bbox_before_m":[round(v,5) for v in before_min+before_max],
         "bbox_after_m":[round(v,5) for v in after_min+after_max],
-        "sculpt_profile":"V5.3_primary_masses_face_and_limb_transitions",
+        "sculpt_profile":"V5.3.1_symmetrical_primary_masses_face_and_limb_transitions",
         "areas":["ribcage expansion","waist taper","pelvis and gluteal mass",
                  "scapula and shoulder cap","upper forelimb muscle",
                  "upper hindlimb muscle","belly tuck","neck root",
