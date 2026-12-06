@@ -1,9 +1,10 @@
-name: Zephyra Character V5 Custom Production
+name: Zephyra Character V5.2 Anatomy Pass
 
 on:
   push:
     branches:
       - art/visual-master-v2
+      - art/visual-master-v2-anatomy
     paths:
       - ".github/workflows/zephyra-character-v2.yml"
       - "scripts/blender/generate_zephyra_v3.py"
@@ -16,7 +17,7 @@ permissions:
 
 jobs:
   build-zephyra:
-    name: Build and validate custom Zephyra V5
+    name: Build and validate Zephyra V5.2 anatomy pass
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -143,13 +144,13 @@ jobs:
           git add ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
           if ! git diff --cached --quiet; then
             git commit -m "Add normalized Zephyra V5 runtime asset"
-            git push origin HEAD:art/visual-master-v2
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
       - name: Upload custom Zephyra V5 candidate package
         uses: actions/upload-artifact@v5
         with:
-          name: wildhaven-zephyra-character-v5
+          name: wildhaven-zephyra-character-v5-2-anatomy
           path: cloud_output/zephyra-v5/
           if-no-files-found: error
           retention-days: 30
