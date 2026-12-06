@@ -7,10 +7,12 @@ on:
     paths:
       - ".github/workflows/zephyra-character-v2.yml"
       - "scripts/blender/generate_zephyra_v3.py"
+      - "scripts/blender/normalize_zephyra_glb.py"
+      - "ci/foundation-overlays/zephyra-glb.test.mjs"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-zephyra:
@@ -54,6 +56,45 @@ jobs:
             --python scripts/blender/generate_zephyra_v3.py -- \
             --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
             --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v5"
+      - name: Normalize model for the Babylon runtime
+        run: |
+          set -euo pipefail
+          python3 scripts/blender/normalize_zephyra_glb.py \
+            --input cloud_output/zephyra-v5/zephyra_character_v5.glb \
+            --output cloud_output/zephyra-v5/zephyra_blockout.glb
+          mkdir -p ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v5/zephyra_blockout.glb ci/public/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v5/zephyra_v5_manifest.json ci/assets/creatures/zephyra/zephyra_v5_manifest.json
+          cat > ci/assets/creatures/zephyra/ATTRIBUTION.txt <<'EOF'
+          Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0.
+          Modified and adapted as Zephyra V5 for Creature Clash: Wildhaven.
+          Source attribution and license details are also included in zephyra_v5_manifest.json.
+          EOF
+          cp ci/assets/creatures/zephyra/ATTRIBUTION.txt ci/public/assets/creatures/zephyra/ATTRIBUTION.txt
+
+      - name: Validate Babylon runtime asset contract
+        run: |
+          set -euo pipefail
+          node --test ci/foundation-overlays/zephyra-glb.test.mjs
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p=Path("ci/assets/creatures/zephyra/zephyra_blockout.glb")
+          data=p.read_bytes()
+          assert data[:4] == b"glTF"
+          version,total=struct.unpack_from("<II",data,4)
+          assert version == 2 and total == len(data)
+          n=struct.unpack_from("<I",data,12)[0]
+          gltf=json.loads(data[20:20+n].decode("utf-8").rstrip(" \\0"))
+          assert gltf["scenes"][0]["nodes"] == [len(gltf["nodes"])-1]
+          assert gltf["nodes"][-1]["name"] == "Zephyra_Rig"
+          assert gltf["extras"]["wildhavenRuntimeContract"] == "zephyra-v1"
+          assert {"Idle","Walk","Sprint","Glide","Bond"} <= {a["name"] for a in gltf["animations"]}
+          assert len(gltf["skins"][0]["joints"]) >= 35
+          print("Babylon GLB contract passed:", p.stat().st_size, "bytes")
+          PY
+
 
       - name: Validate deliverables and custom skeleton/animations
         run: |
@@ -80,6 +121,17 @@ jobs:
           assert "Zephyra_Tail_Center_Base" in d["custom_bones"], d
           print(json.dumps(d,indent=2,ensure_ascii=False))
           PY
+
+      - name: Commit V5 runtime asset to the isolated art branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          if ! git diff --cached --quiet; then
+            git commit -m "Add normalized Zephyra V5 runtime asset"
+            git push origin HEAD:art/visual-master-v2
+          fi
 
       - name: Upload custom Zephyra V5 candidate package
         uses: actions/upload-artifact@v5
