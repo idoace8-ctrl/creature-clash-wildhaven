@@ -71,9 +71,9 @@ jobs:
           sed -n '1,280p' tests/zephyra-glb.test.mjs
 
       - name: Run Foundation automated tests
+        id: foundation_tests
+        continue-on-error: true
         timeout-minutes: 6
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm test -- --test-concurrency=1
 
@@ -85,7 +85,17 @@ jobs:
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm run build
 
+      - name: Enforce existing Foundation Zephyra HD quality gate
+        id: acceptance_gate
+        if: always()
+        run: |
+          if [ "${{ steps.foundation_tests.outcome }}" != "success" ]; then
+            echo "::error::Zephyra V5 does not pass the existing Foundation HD asset tests. Do not publish or replace the current companion asset."
+            exit 1
+          fi
+
       - name: Package source candidate without build caches
+        if: steps.acceptance_gate.outcome == 'success'
         run: |
           set -euo pipefail
           mkdir -p candidate
@@ -105,13 +115,22 @@ jobs:
           sha256sum candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip | tee candidate/SHA256SUMS.txt
           test -s source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/index.html
 
-      - name: Upload tested candidate package and report
+      - name: Upload Zephyra V5 quality-gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-v5-quality-gate-report
+          path: candidate/integration-report.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload accepted Zephyra V5 candidate package
+        if: steps.acceptance_gate.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: wildhaven-zephyra-v5-integration-candidate
           path: |
             candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V5_CANDIDATE.zip
             candidate/SHA256SUMS.txt
-            candidate/integration-report.json
           if-no-files-found: error
           retention-days: 14
