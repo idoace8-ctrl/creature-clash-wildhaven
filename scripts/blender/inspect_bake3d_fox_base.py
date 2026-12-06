@@ -53,6 +53,7 @@ def material_report():
     return out
 
 def setup_render(scene, center, size, forward, right):
+    mins_z = float(center.z - size.z * 0.5)
     try:
         engines={e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
         scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
