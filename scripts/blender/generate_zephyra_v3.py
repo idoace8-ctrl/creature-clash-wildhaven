@@ -396,10 +396,19 @@ def main():
                 old.objects.unlink(obj)
         if char not in obj.users_collection:
             char.objects.link(obj)
+    imported_object_ids={o.as_pointer() for o in imported}
     rigs=[o for o in imported if o.type=="ARMATURE"]
     meshes=[o for o in imported if o.type=="MESH"]
     if len(rigs)!=1 or not meshes:
         raise RuntimeError(f"Expected one armature and skinned mesh(es), got {len(rigs)} armatures / {len(meshes)} meshes")
+    source_mesh_ids={o.as_pointer() for o in meshes}
+    source_triangles=sum(max(0,len(poly.vertices)-2) for obj in meshes for poly in obj.data.polygons)
+    source_mesh_details=[{
+        "name":o.name,
+        "parent":o.parent.name if o.parent else None,
+        "dimensions":[round(float(v),5) for v in o.dimensions],
+        "matrix_world":[[round(float(v),6) for v in row] for row in o.matrix_world]
+    } for o in meshes]
     rig=rigs[0]
     # Preserve imported EMPTY nodes: glTF may use them to carry mesh and rig transforms.
     # Only remove stray cameras/lights from the source asset.
@@ -434,20 +443,21 @@ def main():
     custom.extend(add_crystal(char,rig,mats))
     # The source GLB has no Icosphere object. Remove any accidental default
     # primitive left behind by Blender operator selection/context.
-    stray=[o for o in list(char.objects) if o.type=="MESH" and o.name=="Icosphere"]
+    stray=[o for o in list(char.objects)
+           if o.type=="MESH" and o.name=="Icosphere" and o.as_pointer() not in imported_object_ids]
     for obj in stray:
         bpy.data.objects.remove(obj,do_unlink=True)
-    if any(o.type=="MESH" and o.name=="Icosphere" for o in char.objects):
-        raise RuntimeError("Unexpected unscaled Icosphere remains in Zephyra scene")
+    # An imported object with the same name is part of the source hierarchy and
+    # must not be deleted. Only operator-created extras are eligible for cleanup.
     create_actions(rig)
     # Non-destructive export LOD on the imported skinned body; source .blend retains
     # the untouched high-quality master and modifier is evaluated for GLB output.
-    source_triangles=0
-    for obj in meshes:
-        source_triangles += sum(max(0,len(p.vertices)-2) for p in obj.data.polygons)
-    # source is 60K triangles. Use mild decimation first to preserve the texture silhouette.
+    # source is about 60K triangles. Use mild decimation first to preserve the texture silhouette.
     decimate_ratios=[]
-    for obj in meshes:
+    live_source_meshes=[o for o in char.objects if o.type=="MESH" and o.as_pointer() in source_mesh_ids]
+    if len(live_source_meshes)!=len(source_mesh_ids):
+        raise RuntimeError(f"Source mesh hierarchy changed unexpectedly: expected {len(source_mesh_ids)}, found {len(live_source_meshes)}")
+    for obj in live_source_meshes:
         dec=obj.modifiers.new("Wildhaven mobile LOD | non-destructive","DECIMATE")
         dec.ratio=.58
         dec.use_collapse_triangulate=True
@@ -500,7 +510,8 @@ def main():
       "attribution":"Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
       "source_triangles":source_triangles,
       "mobile_decimate_ratio":decimate_ratios,
-      "source_mesh_count":len(meshes),
+      "source_mesh_count":len(source_mesh_ids),
+      "source_mesh_details":source_mesh_details,
       "custom_mesh_count":sum(1 for o in char.objects if o.type=="MESH")-len(meshes),
       "bone_count":len(rig.data.bones),
       "custom_bones":required,
