@@ -422,8 +422,9 @@ def main():
     if len(source_meshes)!=1:
         raise RuntimeError(f"Expected exactly one skinned Bake3D character mesh after helper cleanup, got {len(source_meshes)}")
     meshes=source_meshes
-    imported=[o for o in imported if o.name in bpy.data.objects]
-    imported_object_ids={o.as_pointer() for o in imported}
+    # Only keep pointers to live imported objects; removed Blender RNA objects
+    # become invalid and must never be queried again.
+    imported_object_ids={rigs[0].as_pointer(), *(o.as_pointer() for o in meshes)}
     source_mesh_ids={o.as_pointer() for o in meshes}
     source_triangles=sum(max(0,len(poly.vertices)-2) for obj in meshes for poly in obj.data.polygons)
     source_mesh_details=[{
