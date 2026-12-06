@@ -71,7 +71,7 @@ def patch_runtime(path: Path) -> None:
         changes += 1
 
     source, removed_timer_field = re.subn(
-        r"^\\s*private\\s+overrideRemaining\\s*=\\s*0;\\s*$",
+        r"^\s*private\s+overrideRemaining\s*=\s*0;\s*$",
         "",
         source,
         flags=re.MULTILINE,
