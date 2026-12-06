@@ -80,25 +80,28 @@ def create_mesh_object(name, verts, faces, materials, collection, weights=None, 
     return obj
 
 def create_tail_feather(side, collection, rig, mats):
-    """Create one volumetric, softly tapered, separately skinned wind tail."""
+    """Create a distinct, rounded fox plume with a softly tapered silhouette."""
     rows=56
-    around=32
+    around=28
     verts=[]
     weights_base=[]
     weights_mid=[]
     weights_tip=[]
     if side==0:
         base_name="Zephyra_Tail_Center_Base"; mid_name="Zephyra_Tail_Center_Mid"; tip_name="Zephyra_Tail_Center_Tip"; label="Center"
+        max_width,max_depth=.078,.060
     elif side<0:
         base_name="Zephyra_Tail_L_Base"; mid_name="Zephyra_Tail_L_Mid"; tip_name="Zephyra_Tail_L_Tip"; label="Left"
+        max_width,max_depth=.064,.050
     else:
         base_name="Zephyra_Tail_R_Base"; mid_name="Zephyra_Tail_R_Mid"; tip_name="Zephyra_Tail_R_Tip"; label="Right"
+        max_width,max_depth=.064,.050
 
     def center(t):
         wave=math.sin(math.pi*t)
         if side==0:
-            return Vector((0.0, .14+1.00*t, .295+.43*t+.045*wave))
-        return Vector((side*(.045+.49*(t**1.18)), .13+.91*t, .295+.39*t+.060*wave))
+            return Vector((0.0,.105+.72*t,.292+.265*t+.035*wave))
+        return Vector((side*(.035+.31*(t**1.15)),.105+.68*t,.292+.245*t+.040*wave))
 
     def frame_at(t):
         tangent=(center(min(1.0,t+.004))-center(max(0.0,t-.004))).normalized()
@@ -112,25 +115,22 @@ def create_tail_feather(side, collection, rig, mats):
 
     for i in range(rows+1):
         t=i/rows
-        wave=max(0.0,math.sin(math.pi*t))**.76
+        wave=max(0.0,math.sin(math.pi*t))**.70
         c=center(t)
         side_axis,up_axis=frame_at(t)
-        max_width=.105 if side==0 else .098
-        max_depth=.078 if side==0 else .073
-        width=.010+max_width*wave
-        depth=.010+max_depth*wave
-        # Smooth three-bone weighting: root, middle and flexible tip.
+        width=.006+max_width*wave*(1.0-.12*t)
+        depth=.006+max_depth*wave*(1.0-.10*t)
         if t<.40:
             k=max(0.0,min(1.0,t/.40)); k=k*k*(3-2*k)
             wb,wm,wt=1-k,k,0.0
-        elif t<.70:
-            k=max(0.0,min(1.0,(t-.40)/.30)); k=k*k*(3-2*k)
+        elif t<.72:
+            k=max(0.0,min(1.0,(t-.40)/.32)); k=k*k*(3-2*k)
             wb,wm,wt=0.0,1-k,k
         else:
             wb,wm,wt=0.0,0.0,1.0
         for j in range(around):
             angle=2*math.pi*j/around
-            p=c + side_axis*(math.cos(angle)*width) + up_axis*(math.sin(angle)*depth)
+            p=c+side_axis*(math.cos(angle)*width)+up_axis*(math.sin(angle)*depth)
             verts.append(tuple(p))
             idx=len(verts)-1
             if wb>0: weights_base.append((idx,wb))
@@ -147,31 +147,31 @@ def create_tail_feather(side, collection, rig, mats):
             c=(i+1)*around+(j+1)%around
             d=(i+1)*around+j
             faces.append((a,b,c,d))
-            face_mats.append(0 if t<.56 else (1 if t<.86 else 2))
+            face_mats.append(0 if t<.60 else (1 if t<.88 else 2))
     faces.append(tuple(range(around-1,-1,-1))); face_mats.append(0)
     last=rows*around
     faces.append(tuple(last+j for j in range(around))); face_mats.append(2)
 
-    obj=create_mesh_object("Zephyra | "+label+" volumetric gale-tail",verts,faces,
+    obj=create_mesh_object("Zephyra | "+label+" rounded gale-tail",verts,faces,
         [mats["tail"],mats["aqua"],mats["tail_light"]],collection,
         {base_name:weights_base,mid_name:weights_mid,tip_name:weights_tip},rig,face_mats)
-    # Longitudinal UVs let the tail receive a real painted/striped texture later.
     uv=obj.data.uv_layers.new(name="ZephyraTail_UV")
     for loop in obj.data.loops:
         vi=loop.vertex_index
         row=vi//around
         col=vi%around
         uv.data[loop.index].uv=(col/around,row/rows)
-    sub=obj.modifiers.new("Silhouette-safe tail smoothing","SUBSURF")
+    sub=obj.modifiers.new("Tail silhouette smoothing","SUBSURF")
     sub.levels=1; sub.render_levels=2
     for poly in obj.data.polygons:
         poly.use_smooth=True
     obj["wildhaven_tail_role"]=label
     obj["wildhaven_tail_rig"]="base-mid-tip"
+    obj["wildhaven_tail_style"]="rounded fox plume, not a flat sail"
     return obj
 
 def add_tail_filaments(side, collection, rig, mats):
-    """Fine raised airstream filaments follow the exposed upper surface of each tail."""
+    """Two restrained inlaid airstream lines follow each tail's organic volume."""
     if side==0:
         label="Center"; base_name="Zephyra_Tail_Center_Base"
     elif side<0:
@@ -180,70 +180,151 @@ def add_tail_filaments(side, collection, rig, mats):
         label="Right"; base_name="Zephyra_Tail_R_Base"
     def center(t):
         wave=math.sin(math.pi*t)
-        if side==0: return Vector((0.0,.14+1.00*t,.295+.43*t+.045*wave))
-        return Vector((side*(.045+.49*(t**1.18)),.13+.91*t,.295+.39*t+.060*wave))
+        if side==0: return Vector((0.0,.105+.72*t,.292+.265*t+.035*wave))
+        return Vector((side*(.035+.31*(t**1.15)),.105+.68*t,.292+.245*t+.040*wave))
     result=[]
-    for lane in (-.58,-.22,.22,.58):
+    for lane in (-.38,.38):
         pts=[]
-        for t in (.20,.36,.54,.72,.88):
+        for t in (.18,.34,.52,.70,.86):
             tangent=(center(min(1,t+.004))-center(max(0,t-.004))).normalized()
             side_axis=tangent.cross(Vector((0,0,1))).normalized()
             if side_axis.length<1e-6: side_axis=Vector((1,0,0))
             up_axis=side_axis.cross(tangent).normalized()
             if up_axis.z<0: side_axis.negate(); up_axis.negate()
-            wave=max(0.0,math.sin(math.pi*t))**.76
-            width=(.010+(.105 if side==0 else .098)*wave)
-            depth=(.010+(.078 if side==0 else .073)*wave)
-            p=center(t)+side_axis*(lane*width)+up_axis*(depth*math.sqrt(1-lane*lane)*.97)
+            wave=max(0.0,math.sin(math.pi*t))**.70
+            width=(.006+(.078 if side==0 else .064)*wave)
+            depth=(.006+(.060 if side==0 else .050)*wave)
+            p=center(t)+side_axis*(lane*width)+up_axis*(depth*math.sqrt(1-lane*lane)*.92)
             pts.append(tuple(p))
-        result.append(add_curve("Zephyra | "+label+" tail filament "+str(lane),pts,.0017,mats["tail_light"],collection,rig,base_name))
+        result.append(add_curve("Zephyra | "+label+" windline "+str(lane),pts,.0013,mats["tail_light"],collection,rig,base_name))
     return result
 
 def create_wing(side, collection, rig, mats):
-    """Thin curved wind-glider membrane with raised veins."""
-    nu,nv=22,12
+    """Build a broad, articulated fan wing with separate volumetric wind-feathers."""
+    prefix="L" if side<0 else "R"
+    base_name="Zephyra_Glider_"+prefix+"_Base"
+    mid_name="Zephyra_Glider_"+prefix+"_Mid"
+    tip_name="Zephyra_Glider_"+prefix+"_Tip"
     verts=[]
-    wbase=[]
-    wtip=[]
-    for i in range(nu+1):
-        u=i/nu
-        # span from shoulder/back toward outer rear quarter
-        x=side*(.035+.205*u)
-        y=.105+.125*u
-        z=.345+.045*u
-        breadth=.052*(math.sin(math.pi*u)**.88)
-        for j in range(nv+1):
-            v=(j/nv)*2-1
-            # Curved membrane, swept slightly upward at trailing edge.
-            zz=z + v*breadth
-            yy=y + .030*(1-v*v) + .010*v
-            xx=x + side*.018*math.sin(math.pi*u)*(1-v*v)
-            verts.append((xx,yy,zz))
-            idx=len(verts)-1
-            tipw=max(0.0,min(1.0,(u-.48)/.4))
-            wbase.append((idx,1-tipw))
-            wtip.append((idx,tipw))
     faces=[]
-    mids=[]
-    for i in range(nu):
-        for j in range(nv):
-            a=i*(nv+1)+j
+    face_mats=[]
+    weights_base=[]
+    weights_mid=[]
+    weights_tip=[]
+
+    def span_weights(u):
+        if u<.43:
+            k=max(0.0,min(1.0,u/.43)); k=k*k*(3-2*k)
+            return 1-k,k,0.0
+        if u<.78:
+            k=max(0.0,min(1.0,(u-.43)/.35)); k=k*k*(3-2*k)
+            return 0.0,1-k,k
+        return 0.0,0.0,1.0
+
+    def add_weighted_vertex(co,u):
+        idx=len(verts)
+        verts.append(tuple(co))
+        wb,wm,wt=span_weights(max(0.0,min(1.0,u)))
+        if wb>0: weights_base.append((idx,wb))
+        if wm>0: weights_mid.append((idx,wm))
+        if wt>0: weights_tip.append((idx,wt))
+        return idx
+
+    # Smooth aerodynamic membrane: a curved leading edge and a broad trailing edge.
+    span_steps,chord_steps=26,14
+    membrane_start=len(verts)
+    for i in range(span_steps+1):
+        u=i/span_steps
+        x=side*(.055+.62*u)
+        lead_y=-.055+.16*u
+        lead_z=.405+.315*u
+        chord=.025+.205*(max(0.0,math.sin(math.pi*u))**.82)
+        for j in range(chord_steps+1):
+            v=j/chord_steps
+            y=lead_y+chord*v
+            z=lead_z+.030*math.sin(math.pi*u)*math.sin(math.pi*v)+.018*v
+            add_weighted_vertex((x,y,z),u)
+    for i in range(span_steps):
+        for j in range(chord_steps):
+            a=membrane_start+i*(chord_steps+1)+j
             b=a+1
-            c=(i+1)*(nv+1)+j+1
-            d=(i+1)*(nv+1)+j
-            faces.append((a,b,c,d)); mids.append(0 if j not in (0,nv-1) else 1)
-    base_name="Zephyra_Glider_L_Base" if side<0 else "Zephyra_Glider_R_Base"
-    tip_name="Zephyra_Glider_L_Tip" if side<0 else "Zephyra_Glider_R_Tip"
-    obj=create_mesh_object("Zephyra | "+("Left" if side<0 else "Right")+" wind-glider",verts,faces,
-                           [mats["membrane"],mats["aqua"]],collection,
-                           {base_name:wbase,tip_name:wtip},rig,mids)
-    solid=obj.modifiers.new("Membrane micro-thickness","SOLIDIFY")
-    solid.thickness=.009
-    solid.offset=0
-    smooth=obj.modifiers.new("Membrane smoothness","SUBSURF")
-    smooth.levels=1
-    smooth.render_levels=1
+            c=a+(chord_steps+1)+1
+            d=a+(chord_steps+1)
+            faces.append((a,b,c,d))
+            face_mats.append(0 if j<4 else (1 if j<10 else 2))
+
+    def add_feather(start,end,width,root_u,tip_u,material_bias=0):
+        direction=(end-start).normalized()
+        width_axis=direction.cross(Vector((0,0,1))).normalized()
+        if width_axis.length<1e-6:
+            width_axis=Vector((0,1,0))
+        depth_axis=direction.cross(width_axis).normalized()
+        rows,around=12,8
+        first=len(verts)
+        for i in range(rows+1):
+            t=i/rows
+            center=start.lerp(end,t)+Vector((0,.018*math.sin(math.pi*t),.012*math.sin(math.pi*t)))
+            profile=.0045+width*(math.sin(math.pi*t)**.78)*(1.0-.12*t)
+            depth=profile*.17
+            u=root_u+(tip_u-root_u)*t
+            for j in range(around):
+                angle=2*math.pi*j/around
+                co=center+width_axis*(math.cos(angle)*profile)+depth_axis*(math.sin(angle)*depth)
+                add_weighted_vertex(co,u)
+        for i in range(rows):
+            t=(i+.5)/rows
+            mat_id=0 if t<.20 else (1 if t<.72 else 2)
+            if material_bias:
+                mat_id=min(2,mat_id+material_bias)
+            for j in range(around):
+                a=first+i*around+j
+                b=first+i*around+(j+1)%around
+                c=first+(i+1)*around+(j+1)%around
+                d=first+(i+1)*around+j
+                faces.append((a,b,c,d))
+                face_mats.append(mat_id)
+
+    # Primary flight feathers: fan outward and back, giving a strong readable wing tip.
+    for i in range(10):
+        t=i/9
+        root_u=.22+.067*i
+        tip_u=min(.99,root_u+.11+.045*t)
+        root_x=side*(.055+.62*root_u)
+        root_y=-.055+.16*root_u+.025
+        root_z=.405+.315*root_u
+        tip_x=side*(.055+.62*tip_u+.045)
+        tip_y=.18+.17*t
+        tip_z=.405+.315*tip_u+.085+.055*t
+        add_feather(Vector((root_x,root_y,root_z)),
+                    Vector((tip_x,tip_y,tip_z)),
+                    .027+.009*math.sin(math.pi*t),root_u,tip_u,0)
+
+    # Secondary feathers fill the inner span and blend the wing root into the membrane.
+    for i in range(8):
+        t=i/7
+        root_u=.08+.093*i
+        tip_u=min(.94,root_u+.095)
+        root_x=side*(.055+.62*root_u)
+        root_y=-.055+.16*root_u+.115
+        root_z=.405+.315*root_u+.012
+        tip_x=side*(.055+.62*tip_u+.018)
+        tip_y=root_y+.145+.025*t
+        tip_z=root_z+.025+.035*t
+        add_feather(Vector((root_x,root_y,root_z)),
+                    Vector((tip_x,tip_y,tip_z)),
+                    .022+.005*math.sin(math.pi*t),root_u,tip_u,1)
+
+    obj=create_mesh_object("Zephyra | "+("Left" if side<0 else "Right")+" layered wind-feather wing",
+        verts,faces,[mats["wing_base"],mats["wing_aqua"],mats["wing_tip"]],collection,
+        {base_name:weights_base,mid_name:weights_mid,tip_name:weights_tip},rig,face_mats)
+    for poly in obj.data.polygons:
+        poly.use_smooth=True
+    obj["wildhaven_wing_style"]="layered aerodynamic wind-feathers"
+    obj["wildhaven_feather_count"]=18
+    obj["wildhaven_wing_rig"]="base-mid-tip"
+    obj["wildhaven_wing_side"]="left" if side<0 else "right"
     return obj
+
 
 def add_curve(name, points, radius, material, collection, rig, bone_name):
     cu=bpy.data.curves.new(name+"_Curve","CURVE")
@@ -301,11 +382,15 @@ def add_crystal(collection, rig, mats):
 
 
 def gaussian3(x,y,z,cx,cy,cz,rx,ry,rz):
-    """Elliptical smooth falloff used for controlled large-form sculpting."""
+    """Elliptical falloff for non-destructive, localized anatomical sculpting."""
     return math.exp(-0.5*(((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2))
 
+def smooth01(value):
+    value=max(0.0,min(1.0,value))
+    return value*value*(3.0-2.0*value)
+
 def refine_source_anatomy(body_obj):
-    """Sculpt primary body, shoulder, haunch and facial forms while preserving UVs/skin weights."""
+    """Refine Zephyra toward a believable athletic fox silhouette and integrated face."""
     matrix=body_obj.matrix_world.copy()
     inverse=matrix.inverted_safe()
     mesh=body_obj.data
@@ -313,7 +398,6 @@ def refine_source_anatomy(body_obj):
     for vertex in mesh.vertices:
         p=matrix @ vertex.co
         original.append((float(p.x),float(p.y),float(p.z)))
-
     before_min=[min(p[i] for p in original) for i in range(3)]
     before_max=[max(p[i] for p in original) for i in range(3)]
     max_displacement=0.0
@@ -322,78 +406,83 @@ def refine_source_anatomy(body_obj):
     for vertex,(ox,oy,oz) in zip(mesh.vertices,original):
         x,y,z=ox,oy,oz
 
-        # PRIMARY MASSES — stronger rib cage / pelvis with a visible waist pinch.
+        # PRIMARY FOX MASSES: deep but athletic chest, tucked waist, rounded croup.
         chest=gaussian3(ox,oy,oz,0.0,-.135,.305,.130,.145,.160)
         haunch=gaussian3(ox,oy,oz,0.0,.105,.292,.132,.155,.155)
-        waist=gaussian3(ox,oy,oz,0.0,-.012,.292,.105,.100,.105)
+        waist=gaussian3(ox,oy,oz,0.0,-.012,.292,.102,.100,.105)
         neck_root=gaussian3(ox,oy,oz,0.0,-.205,.378,.090,.090,.130)
+        torso_scale=1.0+.235*chest+.185*haunch-.145*waist+.045*neck_root
+        x*=torso_scale
+        z+=.013*chest+.010*haunch+.006*neck_root-.003*waist
+        y-=.012*chest
+        y+=.010*haunch
 
-        torso_scale=1.0 + .255*chest + .235*haunch - .125*waist + .045*neck_root
-        x *= torso_scale
-        z += .012*chest + .010*haunch + .006*neck_root - .003*waist
-        y -= .008*chest
-        y += .004*haunch
-
-        # SHOULDER / SCAPULA — distinct forequarter muscle blending into the chest.
+        # SCAPULA / SHOULDER CAPS blend into the rib cage rather than forming round balls.
         shoulder_l=gaussian3(ox,oy,oz,-.070,-.145,.215,.043,.078,.092)
         shoulder_r=gaussian3(ox,oy,oz,.070,-.145,.215,.043,.078,.092)
         shoulder=max(shoulder_l,shoulder_r)
-        shoulder_signed=shoulder_r-shoulder_l
-        x += .0105*shoulder_signed
-        z += .0075*shoulder
-        y -= .0025*shoulder
+        x+=.012*(shoulder_r-shoulder_l)
+        z+=.0085*shoulder
+        y-=.0035*shoulder
 
-        # UPPER FORELIMBS — a controlled biceps/triceps volume, tapering before elbow.
-        forearm_l=gaussian3(ox,oy,oz,-.071,-.150,.145,.034,.060,.075)
-        forearm_r=gaussian3(ox,oy,oz,.071,-.150,.145,.034,.060,.075)
-        forearm=max(forearm_l,forearm_r)
-        x += .0065*(forearm_r-forearm_l)
-        z += .0045*forearm
+        # Upper forelimb muscle taper.
+        fore_l=gaussian3(ox,oy,oz,-.071,-.150,.145,.034,.060,.075)
+        fore_r=gaussian3(ox,oy,oz,.071,-.150,.145,.034,.060,.075)
+        fore=max(fore_l,fore_r)
+        x+=.0075*(fore_r-fore_l)
+        z+=.0050*fore
 
-        # PELVIC / GLUTEAL MASS — stronger rear haunches, not a spherical rump.
+        # PELVIS / GLUTEAL MASS and upper hindlimb transition.
         hip_l=gaussian3(ox,oy,oz,-.073,.125,.215,.046,.085,.100)
         hip_r=gaussian3(ox,oy,oz,.073,.125,.215,.046,.085,.100)
         hip=max(hip_l,hip_r)
-        x += .0115*(hip_r-hip_l)
-        z += .0080*hip
-        y += .0020*hip
+        x+=.013*(hip_r-hip_l)
+        z+=.0090*hip
+        y+=.0030*hip
 
-        # UPPER HINDLIMBS — smooth thigh mass and a clear taper toward the knee.
         thigh_l=gaussian3(ox,oy,oz,-.074,.145,.135,.036,.070,.080)
         thigh_r=gaussian3(ox,oy,oz,.074,.145,.135,.036,.070,.080)
         thigh=max(thigh_l,thigh_r)
-        x += .0070*(thigh_r-thigh_l)
-        z += .0040*thigh
+        x+=.0075*(thigh_r-thigh_l)
+        z+=.0045*thigh
 
-        # BELLY LINE — a restrained tuck between chest and pelvis.
+        # Longer fox-like lower limbs: lift the upper part of each limb while keeping paws grounded.
+        limb_l=gaussian3(ox,oy,oz,-.070,-.150,.145,.032,.095,.155)
+        limb_r=gaussian3(ox,oy,oz,.070,-.150,.145,.032,.095,.155)
+        hind_l=gaussian3(ox,oy,oz,-.074,.145,.140,.034,.105,.160)
+        hind_r=gaussian3(ox,oy,oz,.074,.145,.140,.034,.105,.160)
+        lower_mask=max(limb_l,limb_r,hind_l,hind_r)*smooth01((oz-.015)/.205)
+        z+=.020*lower_mask
+        x*=1.0-.045*lower_mask
+
+        # Belly line stays tucked between the deep chest and croup.
         belly=gaussian3(ox,oy,oz,0.0,.005,.155,.100,.170,.070)
-        z += .009*belly
+        z+=.009*belly
 
-        # FACE — integrated sculpting only; no floating eye-ridge tubes.
+        # FACE: longer tapered muzzle, fuller cheek pads and sculpted eye sockets.
         cheek_l=gaussian3(ox,oy,oz,-.057,-.285,.452,.052,.072,.064)
         cheek_r=gaussian3(ox,oy,oz,.057,-.285,.452,.052,.072,.064)
         cheek=cheek_l+cheek_r
-        x += -.0080*cheek_l + .0080*cheek_r
-        z += .0055*cheek
+        x+=-.009*cheek_l+.009*cheek_r
+        z+=.006*cheek
 
-        muzzle_bridge=gaussian3(ox,oy,oz,0.0,-.345,.438,.060,.068,.075)
-        y -= .0180*muzzle_bridge
-        z += .0025*muzzle_bridge
+        muzzle=gaussian3(ox,oy,oz,0.0,-.345,.438,.060,.068,.075)
+        y-=.024*muzzle
+        x*=1.0-.075*muzzle
+        z+=.003*muzzle
 
-        # Shallow orbital recess with a soft brow ridge above the painted eyes.
         orbit_l=gaussian3(ox,oy,oz,-.055,-.278,.512,.037,.044,.034)
         orbit_r=gaussian3(ox,oy,oz,.055,-.278,.512,.037,.044,.034)
         brow_l=gaussian3(ox,oy,oz,-.055,-.276,.548,.043,.040,.020)
         brow_r=gaussian3(ox,oy,oz,.055,-.276,.548,.043,.040,.020)
         orbit=orbit_l+orbit_r
         brow=brow_l+brow_r
-        y += .0048*orbit
-        y -= .0038*brow
-        z += .0025*brow
+        y+=.0060*orbit
+        y-=.0045*brow
+        z+=.0030*brow
 
-        # Subtle lower-jaw volume supports the muzzle without changing its texture.
         jaw=gaussian3(ox,oy,oz,0.0,-.325,.405,.075,.065,.035)
-        z -= .0035*jaw
+        z-=.0035*jaw
 
         updated=Vector((x,y,z))
         displacement=(updated-Vector((ox,oy,oz))).length
@@ -409,20 +498,18 @@ def refine_source_anatomy(body_obj):
         refined.append((float(p.x),float(p.y),float(p.z)))
     after_min=[min(p[i] for p in refined) for i in range(3)]
     after_max=[max(p[i] for p in refined) for i in range(3)]
-    if max_displacement < .002:
+    if max_displacement<.002:
         raise RuntimeError("Anatomy deformation was unexpectedly negligible")
-
     return {
         "vertex_count":len(mesh.vertices),
         "max_displacement_mm":round(max_displacement*1000.0,2),
         "mean_displacement_mm":round(displacement_sum/max(1,len(original))*1000.0,3),
         "bbox_before_m":[round(v,5) for v in before_min+before_max],
         "bbox_after_m":[round(v,5) for v in after_min+after_max],
-        "sculpt_profile":"V5.3.1_symmetrical_primary_masses_face_and_limb_transitions",
-        "areas":["ribcage expansion","waist taper","pelvis and gluteal mass",
-                 "scapula and shoulder cap","upper forelimb muscle",
-                 "upper hindlimb muscle","belly tuck","neck root",
-                 "cheek pads","muzzle bridge","orbital recess","upper brow ridge","lower jaw"],
+        "sculpt_profile":"V5.4_athletic_fox_anatomy_and_integrated_face",
+        "areas":["athletic ribcage","fox waist taper","pelvis and croup","scapula shoulder transition",
+                 "upper forelimb","longer tapered lower limbs","upper hindlimb","neck root",
+                 "cheek pads","tapered muzzle bridge","orbital recess","brow transition","lower jaw"],
         "uvs_and_skin_weights_preserved":True
     }
 
@@ -473,58 +560,59 @@ def create_actions(rig):
         strip.name=name
         strip.action_frame_start=frames[0]
         strip.action_frame_end=frames[-1]
+
+    folded={
+        "Zephyra_Glider_L_Base":(0,0,-.10),"Zephyra_Glider_L_Mid":(0,.04,-.05),"Zephyra_Glider_L_Tip":(0,.02,-.03),
+        "Zephyra_Glider_R_Base":(0,0,.10),"Zephyra_Glider_R_Mid":(0,-.04,.05),"Zephyra_Glider_R_Tip":(0,-.02,.03)
+    }
+    spread={
+        "Zephyra_Glider_L_Base":(0,0,-.48),"Zephyra_Glider_L_Mid":(0,.16,-.22),"Zephyra_Glider_L_Tip":(0,.10,-.12),
+        "Zephyra_Glider_R_Base":(0,0,.48),"Zephyra_Glider_R_Mid":(0,-.16,.22),"Zephyra_Glider_R_Tip":(0,-.10,.12)
+    }
+    tail_neutral={
+        "Zephyra_Tail_L_Base":(.08,0,-.04),"Zephyra_Tail_L_Mid":(.05,0,-.03),"Zephyra_Tail_L_Tip":(.02,0,-.02),
+        "Zephyra_Tail_Center_Base":(.04,0,0),"Zephyra_Tail_Center_Mid":(.02,0,0),"Zephyra_Tail_Center_Tip":(.01,0,0),
+        "Zephyra_Tail_R_Base":(-.08,0,.04),"Zephyra_Tail_R_Mid":(-.05,0,.03),"Zephyra_Tail_R_Tip":(-.02,0,.02)
+    }
+    tail_open={
+        "Zephyra_Tail_L_Base":(.18,0,-.15),"Zephyra_Tail_L_Mid":(.13,0,-.10),"Zephyra_Tail_L_Tip":(.07,0,-.06),
+        "Zephyra_Tail_Center_Base":(.12,0,0),"Zephyra_Tail_Center_Mid":(.08,0,0),"Zephyra_Tail_Center_Tip":(.04,0,0),
+        "Zephyra_Tail_R_Base":(-.18,0,.15),"Zephyra_Tail_R_Mid":(-.13,0,.10),"Zephyra_Tail_R_Tip":(-.07,0,.06)
+    }
     make("Zephyra_Glide",[1,12,24],[
-        {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
-         "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
-         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_L_Mid":(.08,0,-.05),"Zephyra_Tail_L_Tip":(.04,0,-.04),
-         "Zephyra_Tail_Center_Base":(.05,0,0),"Zephyra_Tail_Center_Mid":(.03,0,0),"Zephyra_Tail_Center_Tip":(.01,0,0),
-         "Zephyra_Tail_R_Base":(-.12,0,.08),"Zephyra_Tail_R_Mid":(-.08,0,.05),"Zephyra_Tail_R_Tip":(-.04,0,.04)},
-        {"Zephyra_Glider_L_Base":(0,0,-.54),"Zephyra_Glider_R_Base":(0,0,.54),
-         "Zephyra_Glider_L_Tip":(0,0,-.25),"Zephyra_Glider_R_Tip":(0,0,.25),
-         "Zephyra_Tail_L_Base":(.20,0,-.16),"Zephyra_Tail_L_Mid":(.14,0,-.10),"Zephyra_Tail_L_Tip":(.08,0,-.05),
-         "Zephyra_Tail_Center_Base":(.10,0,0),"Zephyra_Tail_Center_Mid":(.06,0,0),"Zephyra_Tail_Center_Tip":(.03,0,0),
-         "Zephyra_Tail_R_Base":(-.20,0,.16),"Zephyra_Tail_R_Mid":(-.14,0,.10),"Zephyra_Tail_R_Tip":(-.08,0,.05)},
-        {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
-         "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
-         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_L_Mid":(.08,0,-.05),"Zephyra_Tail_L_Tip":(.04,0,-.04),
-         "Zephyra_Tail_Center_Base":(.05,0,0),"Zephyra_Tail_Center_Mid":(.03,0,0),"Zephyra_Tail_Center_Tip":(.01,0,0),
-         "Zephyra_Tail_R_Base":(-.12,0,.08),"Zephyra_Tail_R_Mid":(-.08,0,.05),"Zephyra_Tail_R_Tip":(-.04,0,.04)}
+        {**folded,**tail_neutral},
+        {**spread,**tail_open},
+        {**folded,**tail_neutral}
+    ])
+    make("Zephyra_Legendary_Ascend",[1,10,20,30],[
+        {**folded,**tail_neutral,"head":(0,0,0)},
+        {**spread,**tail_open,"head":(-.12,0,.08),"neck":(-.04,0,0),
+         "thighL0":(.22,0,-.04),"thighR0":(.22,0,.04),"thighL1":(.16,0,-.03),"thighR1":(.16,0,.03)},
+        {**spread,**tail_open,"head":(-.08,0,.05),"neck":(-.02,0,0),
+         "thighL0":(.15,0,-.02),"thighR0":(.15,0,.02),"thighL1":(.10,0,-.02),"thighR1":(.10,0,.02)},
+        {**folded,**tail_neutral,"head":(0,0,0)}
     ])
     make("Zephyra_Tail_Wag",[1,8,16,24,32],[
-        {"Zephyra_Tail_L_Base":(0,0,-.10),"Zephyra_Tail_L_Mid":(0,0,-.05),"Zephyra_Tail_L_Tip":(0,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(0,0,.10),"Zephyra_Tail_R_Mid":(0,0,.05),"Zephyra_Tail_R_Tip":(0,0,.02)},
+        tail_neutral,
         {"Zephyra_Tail_L_Base":(.04,0,.13),"Zephyra_Tail_L_Mid":(.02,0,.08),"Zephyra_Tail_L_Tip":(0,0,.04),
          "Zephyra_Tail_Center_Base":(.02,0,0),"Zephyra_Tail_Center_Mid":(.01,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
          "Zephyra_Tail_R_Base":(-.04,0,-.13),"Zephyra_Tail_R_Mid":(-.02,0,-.08),"Zephyra_Tail_R_Tip":(0,0,-.04)},
         {"Zephyra_Tail_L_Base":(-.04,0,-.13),"Zephyra_Tail_L_Mid":(-.02,0,-.08),"Zephyra_Tail_L_Tip":(0,0,-.04),
          "Zephyra_Tail_Center_Base":(-.02,0,0),"Zephyra_Tail_Center_Mid":(-.01,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
          "Zephyra_Tail_R_Base":(.04,0,.13),"Zephyra_Tail_R_Mid":(.02,0,.08),"Zephyra_Tail_R_Tip":(0,0,.04)},
-        {"Zephyra_Tail_L_Base":(0,0,-.10),"Zephyra_Tail_L_Mid":(0,0,-.05),"Zephyra_Tail_L_Tip":(0,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(0,0,.10),"Zephyra_Tail_R_Mid":(0,0,.05),"Zephyra_Tail_R_Tip":(0,0,.02)},
-        {"Zephyra_Tail_L_Base":(0,0,-.10),"Zephyra_Tail_L_Mid":(0,0,-.05),"Zephyra_Tail_L_Tip":(0,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(0,0,.10),"Zephyra_Tail_R_Mid":(0,0,.05),"Zephyra_Tail_R_Tip":(0,0,.02)}
+        tail_neutral,tail_neutral
     ])
     make("Zephyra_Bond",[1,10,20,30],[
-        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_L_Mid":(0,0,-.04),"Zephyra_Tail_L_Tip":(0,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(0,0,.08),"Zephyra_Tail_R_Mid":(0,0,.04),"Zephyra_Tail_R_Tip":(0,0,.02)},
-        {"head":(-.10,0,.10),"Zephyra_Tail_L_Base":(.10,0,-.16),"Zephyra_Tail_L_Mid":(.08,0,-.10),"Zephyra_Tail_L_Tip":(.04,0,-.05),
-         "Zephyra_Tail_Center_Base":(.08,0,.04),"Zephyra_Tail_Center_Mid":(.04,0,.02),"Zephyra_Tail_Center_Tip":(.02,0,.01),
-         "Zephyra_Tail_R_Base":(-.10,0,.16),"Zephyra_Tail_R_Mid":(-.08,0,.10),"Zephyra_Tail_R_Tip":(-.04,0,.05)},
-        {"head":(.04,0,-.04),"Zephyra_Tail_L_Base":(-.10,0,-.08),"Zephyra_Tail_L_Mid":(-.06,0,-.04),"Zephyra_Tail_L_Tip":(-.03,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(.10,0,.08),"Zephyra_Tail_R_Mid":(.06,0,.04),"Zephyra_Tail_R_Tip":(.03,0,.02)},
-        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_L_Mid":(0,0,-.04),"Zephyra_Tail_L_Tip":(0,0,-.02),
-         "Zephyra_Tail_Center_Base":(0,0,0),"Zephyra_Tail_Center_Mid":(0,0,0),"Zephyra_Tail_Center_Tip":(0,0,0),
-         "Zephyra_Tail_R_Base":(0,0,.08),"Zephyra_Tail_R_Mid":(0,0,.04),"Zephyra_Tail_R_Tip":(0,0,.02)}
+        {**folded,**tail_neutral,"head":(0,0,0)},
+        {**folded,**tail_open,"head":(-.10,0,.10)},
+        {**folded,**tail_neutral,"head":(.04,0,-.04)},
+        {**folded,**tail_neutral,"head":(0,0,0)}
     ])
     rig.animation_data.action=None
     for track in rig.animation_data.nla_tracks:
         track.mute=False
     bpy.context.scene.frame_set(1)
+
 
 def render_setup(scene,studio,char):
     # Compute the actual imported character bounds from object-space bounds
@@ -545,11 +633,11 @@ def render_setup(scene,studio,char):
 
     engines={e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
-    scene.render.resolution_x=1800
-    scene.render.resolution_y=1800
-    # Higher-quality preview settings; keep robust across Blender 4.x Eevee variants.
+    scene.render.resolution_x=1280
+    scene.render.resolution_y=1280
+    # High-quality but practical headless previews; final material work will receive its own render pass.
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples=128
+        scene.eevee.taa_render_samples=40
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "use_gtao"):
         scene.eevee.use_gtao=True
         scene.eevee.gtao_distance=.035
@@ -601,7 +689,8 @@ def render_setup(scene,studio,char):
       "front":cam("CAM | Zephyra Front",Vector((0,-distance,.18*height)),72),
       "side":cam("CAM | Zephyra Side",Vector((distance,0,.18*height)),72),
       "back":cam("CAM | Zephyra Back",Vector((0,distance,.18*height)),72),
-      "portrait":cam("CAM | Zephyra Portrait",Vector((.48*distance,-.72*distance,.32*height)),84)
+      "portrait":cam("CAM | Zephyra Portrait",Vector((.48*distance,-.72*distance,.32*height)),84),
+      "legendary":cam("CAM | Zephyra Legendary Ascend",Vector((.82*distance,-1.02*distance,.62*height)),78)
     }
     return cameras
 
@@ -672,24 +761,29 @@ def main():
     texture_grade=color_grade_source()
     # New appendage bones use world-space coordinates converted to armature local.
     # Each tail has three deform segments so its silhouette bends as a living appendage.
-    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.12,.278),(-.16,.40,.40),"hips")
-    add_bone(rig,"Zephyra_Tail_L_Mid",(-.16,.40,.40),(-.34,.69,.54),"Zephyra_Tail_L_Base")
-    add_bone(rig,"Zephyra_Tail_L_Tip",(-.34,.69,.54),(-.55,1.04,.66),"Zephyra_Tail_L_Mid")
-    add_bone(rig,"Zephyra_Tail_Center_Base",(0,.12,.292),(0,.47,.45),"hips")
-    add_bone(rig,"Zephyra_Tail_Center_Mid",(0,.47,.45),(0,.80,.59),"Zephyra_Tail_Center_Base")
-    add_bone(rig,"Zephyra_Tail_Center_Tip",(0,.80,.59),(0,1.14,.73),"Zephyra_Tail_Center_Mid")
-    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.12,.278),(.16,.40,.40),"hips")
-    add_bone(rig,"Zephyra_Tail_R_Mid",(.16,.40,.40),(.34,.69,.54),"Zephyra_Tail_R_Base")
-    add_bone(rig,"Zephyra_Tail_R_Tip",(.34,.69,.54),(.55,1.04,.66),"Zephyra_Tail_R_Mid")
-    add_bone(rig,"Zephyra_Glider_L_Base",(-.045,.10,.345),(-.13,.18,.375),"chest")
-    add_bone(rig,"Zephyra_Glider_L_Tip",(-.13,.18,.375),(-.25,.24,.40),"Zephyra_Glider_L_Base")
-    add_bone(rig,"Zephyra_Glider_R_Base",(.045,.10,.345),(.13,.18,.375),"chest")
-    add_bone(rig,"Zephyra_Glider_R_Tip",(.13,.18,.375),(.25,.24,.40),"Zephyra_Glider_R_Base")
+    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.11,.278),(-.12,.34,.36),"hips")
+    add_bone(rig,"Zephyra_Tail_L_Mid",(-.12,.34,.36),(-.25,.56,.45),"Zephyra_Tail_L_Base")
+    add_bone(rig,"Zephyra_Tail_L_Tip",(-.25,.56,.45),(-.39,.79,.52),"Zephyra_Tail_L_Mid")
+    add_bone(rig,"Zephyra_Tail_Center_Base",(0,.11,.292),(0,.36,.42),"hips")
+    add_bone(rig,"Zephyra_Tail_Center_Mid",(0,.36,.42),(0,.60,.50),"Zephyra_Tail_Center_Base")
+    add_bone(rig,"Zephyra_Tail_Center_Tip",(0,.60,.50),(0,.84,.58),"Zephyra_Tail_Center_Mid")
+    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.11,.278),(.12,.34,.36),"hips")
+    add_bone(rig,"Zephyra_Tail_R_Mid",(.12,.34,.36),(.25,.56,.45),"Zephyra_Tail_R_Base")
+    add_bone(rig,"Zephyra_Tail_R_Tip",(.25,.56,.45),(.39,.79,.52),"Zephyra_Tail_R_Mid")
+    add_bone(rig,"Zephyra_Glider_L_Base",(-.055,-.04,.405),(-.24,.02,.53),"chest")
+    add_bone(rig,"Zephyra_Glider_L_Mid",(-.24,.02,.53),(-.48,.10,.68),"Zephyra_Glider_L_Base")
+    add_bone(rig,"Zephyra_Glider_L_Tip",(-.48,.10,.68),(-.69,.23,.80),"Zephyra_Glider_L_Mid")
+    add_bone(rig,"Zephyra_Glider_R_Base",(.055,-.04,.405),(.24,.02,.53),"chest")
+    add_bone(rig,"Zephyra_Glider_R_Mid",(.24,.02,.53),(.48,.10,.68),"Zephyra_Glider_R_Base")
+    add_bone(rig,"Zephyra_Glider_R_Tip",(.48,.10,.68),(.69,.23,.80),"Zephyra_Glider_R_Mid")
     mats={
       "tail":mat("ZEPHYRA | deep wind-jade",(.025,.22,.25),.55,.08),
       "aqua":mat("ZEPHYRA | luminous airstream",(.20,.69,.70),.34,.08,(.035,.20,.23),.20),
       "tail_light":mat("ZEPHYRA | pearl-cyan tail tips",(.48,.88,.86),.30,.06,(.10,.34,.36),.30),
       "membrane":mat("ZEPHYRA | glider jade membrane",(.025,.26,.28),.42,.08),
+      "wing_base":mat("ZEPHYRA | deep wind-feather",(.018,.17,.21),.46,.10),
+      "wing_aqua":mat("ZEPHYRA | turquoise flight-feather",(.11,.52,.58),.34,.08),
+      "wing_tip":mat("ZEPHYRA | pearl-cyan feather tips",(.58,.86,.84),.30,.05),
       "crystal":mat("ZEPHYRA | heart of the gale",(.11,.72,.78),.18,.2,(.05,.42,.48),1.1),
       "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56),
     }
@@ -699,19 +793,10 @@ def main():
         custom.extend(add_tail_filaments(tail_side,char,rig,mats))
     custom.append(create_wing(-1,char,rig,mats))
     custom.append(create_wing(1,char,rig,mats))
-    add_curve("Zephyra | left glider gold vein",[(-.045,.105,.35),(-.11,.16,.37),(-.20,.21,.39),(-.245,.24,.40)],.0024,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
-    add_curve("Zephyra | right glider gold vein",[(.045,.105,.35),(.11,.16,.37),(.20,.21,.39),(.245,.24,.40)],.0024,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
-    # Luminous spines make the three individual tail plumes read clearly.
-    add_curve("Zephyra | center tail spine",[(0,.22,.315),(0,.52,.49),(0,.90,.67)],.0028,mats["aqua"],char,rig,"Zephyra_Tail_Center_Base")
-    add_curve("Zephyra | left tail spine",[(-.03,.21,.315),(-.19,.49,.46),(-.43,.82,.59)],.0025,mats["aqua"],char,rig,"Zephyra_Tail_L_Base")
-    add_curve("Zephyra | right tail spine",[(.03,.21,.315),(.19,.49,.46),(.43,.82,.59)],.0025,mats["aqua"],char,rig,"Zephyra_Tail_R_Base")
-    # Two subtle rib accents per compact shoulder fin.
-    for side in (-1,1):
-        bone="Zephyra_Glider_L_Base" if side<0 else "Zephyra_Glider_R_Base"
-        for k,offset in enumerate((-.3,.3),1):
-            x0=side*(.07+.025*k); x1=side*(.19+.025*k)
-            z0=.345+offset*.018; z1=.385+offset*.022
-            add_curve(f"Zephyra | compact glider rib {side} {k}",[(x0,.13,z0),(side*.14,.18,z0+.012),(x1,.23,z1)],.0012,mats["aqua"],char,rig,bone)
+    # The new layered wind-feather meshes replace the old flat wing veins/ribs.
+    add_curve("Zephyra | center tail spine",[(0,.18,.31),(0,.48,.45),(0,.77,.56)],.0022,mats["aqua"],char,rig,"Zephyra_Tail_Center_Base")
+    add_curve("Zephyra | left tail spine",[(-.04,.18,.31),(-.18,.45,.43),(-.34,.72,.51)],.0020,mats["aqua"],char,rig,"Zephyra_Tail_L_Base")
+    add_curve("Zephyra | right tail spine",[(.04,.18,.31),(.18,.45,.43),(.34,.72,.51)],.0020,mats["aqua"],char,rig,"Zephyra_Tail_R_Base")
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
     # The source GLB has no Icosphere object. Remove any accidental default
@@ -740,10 +825,20 @@ def main():
     # Hero preview with the head and three-tail silhouette visible.
     renders=[]
     for name,cam in cams.items():
+        if name=="legendary":
+            hero_action=bpy.data.actions.get("Zephyra_Legendary_Ascend")
+            if hero_action:
+                rig.animation_data.action=hero_action
+                scene.frame_set(10)
+        else:
+            rig.animation_data.action=None
+            scene.frame_set(1)
         scene.camera=cam
         scene.render.filepath=str(out/f"zephyra_v5_{name}.png")
         bpy.ops.render.render(write_still=True)
         renders.append(f"zephyra_v5_{name}.png")
+    rig.animation_data.action=None
+    scene.frame_set(1)
     blend=out/"Zephyra_Character_V5.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     # Export only character mesh + rig; exclude floor, cameras and studio lights.
@@ -769,21 +864,29 @@ def main():
       "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
       "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
       "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
-      "Zephyra_Glider_L_Base","Zephyra_Glider_L_Tip",
-      "Zephyra_Glider_R_Base","Zephyra_Glider_R_Tip"
+      "Zephyra_Glider_L_Base","Zephyra_Glider_L_Mid","Zephyra_Glider_L_Tip",
+      "Zephyra_Glider_R_Base","Zephyra_Glider_R_Mid","Zephyra_Glider_R_Tip"
     ]
     missing=[n for n in required if n not in node_names]
     if missing: raise RuntimeError(f"GLB lost custom bones: {missing}")
     if len(gltf.get("skins",[]))<1: raise RuntimeError("GLB contains no skins")
     if not any("Glide" in n for n in animation_names): raise RuntimeError(f"Custom Glide clip missing: {animation_names}")
+    if not any("Legendary_Ascend" in n for n in animation_names): raise RuntimeError(f"Legendary Ascend clip missing: {animation_names}")
     # Copy original model and record attribution so source stays traceable.
     source_copy=out/"Bake3D_Fox_Source_CC_BY_4.0.glb"
     source_copy.write_bytes(source.read_bytes())
     report={
       "status":"passed",
-      "asset":"Zephyra V5.3 — enhanced anatomy, integrated facial shaping and limb transitions",
-      "version":"V5.3 Anatomical Sculpt Pass",
-      "fidelity_tier":"enhanced_anatomy_candidate_requires_visual_and_gameplay_review",
+      "asset":"Zephyra V5.4 — Legendary Wind Fox",
+      "version":"V5.4 Legendary Fox Pass",
+      "fidelity_tier":"enhanced_fox_anatomy_and_layered_wind_wings_candidate_requires_visual_review",
+      "wing_design":{
+        "concept":"two large articulated wind-feather wings in Wildhaven teal/pearl palette",
+        "feathers_per_wing":18,
+        "wing_bones_per_side":["Base","Mid","Tip"],
+        "flight_clip":"Zephyra_Legendary_Ascend",
+        "distinct_from_reference":"original Wildhaven wing silhouette; no direct tracing of the uploaded artwork"
+      },
       "anatomy_refinement":anatomy_report,
       "face_refinement":{
         "integrated_orbital_recess":True,
@@ -814,11 +917,12 @@ def main():
       "blend_bytes":blend.stat().st_size,
       "glb_sha256":hashlib.sha256(raw).hexdigest(),
       "notes":[
-        "The organic skinned Bake3D fox body and original texture are retained as the base.",
-        "V5.2 reshapes the ribcage, waist, pelvis, shoulders and upper limbs while preserving UVs and skin weights.",
-        "V5.2 adds cheek, muzzle-bridge and orbital-area geometry refinements while preserving the authored eye texture.",
-        "V5.2 adds subtle upper orbital ridges and lower eyelid contours weighted to the head bone.",
-        "V5.1 replaces the flat sail-like tail plumes with three volumetric, UV-mapped, smooth cross-section wind tails.",
+        "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
+        "V5.4 refines the natural fox silhouette: athletic ribcage, tucked waist, croup, shoulder transitions, longer lower-limb read and a tapered muzzle.",
+        "V5.4 keeps the face sculpt integrated into the original skinned mesh and preserves the authored eye texture.",
+        "V5.4 replaces oversized flat sail-like tail silhouettes with three shorter, rounded, separately articulated fox plumes.",
+        "V5.4 builds two broad, layered, volumetric wind-feather wings with 18 feather forms per side and base/mid/tip articulation.",
+        "V5.4 adds the Zephyra_Legendary_Ascend clip for a dramatic wing-spread airborne pose.",
         "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
         "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
         "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
