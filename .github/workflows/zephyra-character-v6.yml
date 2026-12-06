@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Check out isolated art branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@v5
 
       - name: Install Blender and headless render dependencies
         run: |
@@ -178,7 +178,7 @@ jobs:
           fi
 
       - name: Upload custom Zephyra V6 candidate package
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v5
         with:
           name: wildhaven-zephyra-character-v6
           path: cloud_output/zephyra-v6/
