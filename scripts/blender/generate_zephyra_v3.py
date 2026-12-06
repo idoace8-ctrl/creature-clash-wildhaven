@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Zephyra V5 — custom character art pass using the licensed Bake3D fox rig.
+"""Zephyra V5.5 — fur, signature details and optimized LOD pass using the licensed Bake3D fox rig.
 
 Keeps the organic skinned source body and authored source texture. Adds a
 recognizable Wildhaven identity: two articulated wind tails (three-tail read
-including the original plume), paired glider membranes, forehead wind crystal,
-chest crest and custom Glide/Bond clips. Source is preserved in the .blend.
+including the original plume), paired glider membranes, baked fur maps,
+chest crest signature ear/paw/crystal detail, PC/mobile LOD exports and preserved source attribution.
 """
 from __future__ import annotations
 import argparse, json, math, sys, hashlib
@@ -353,32 +353,87 @@ def add_curve(name, points, radius, material, collection, rig, bone_name):
 
 
 def add_crystal(collection, rig, mats):
+    """A faceted Heart of the Gale gemstone with a bezel, prongs and two side shards."""
+    verts=[]
+    faces=[]
+    material_ids=[]
+    weights={"head":[]}
+    center=Vector((0,-.258,.523))
+
+    def add_gem(c,scale,primary=True):
+        rings=[
+            (-.82,.22,.25),
+            (-.48,.72,.68),
+            (-.06,1.00,.86),
+            (.47,.74,.70),
+            (.82,.12,.18)
+        ]
+        seg=8
+        first=len(verts)
+        bottom=len(verts)
+        verts.append(tuple(c+Vector((0,0,-scale[2]*.98))))
+        for zf,rx,ry in rings:
+            for j in range(seg):
+                a=2*math.pi*j/seg
+                p=c+Vector((math.cos(a)*scale[0]*rx,math.sin(a)*scale[1]*ry,scale[2]*zf))
+                verts.append(tuple(p))
+        top=len(verts)
+        verts.append(tuple(c+Vector((0,0,scale[2]*.98))))
+        for j in range(seg):
+            faces.append((bottom,first+1+(j+1)%seg,first+1+j))
+            material_ids.append(2 if j%3==0 else 0)
+        for ring in range(len(rings)-1):
+            a0=first+1+ring*seg
+            b0=first+1+(ring+1)*seg
+            for j in range(seg):
+                a=a0+j; b=a0+(j+1)%seg
+                c1=b0+(j+1)%seg; d=b0+j
+                # Split each girdle quad into gemstone facets with alternating cool values.
+                faces.append((a,b,d)); material_ids.append(1 if (j+ring)%3==0 else 0)
+                faces.append((b,c1,d)); material_ids.append(2 if (j+ring)%4==0 else 0)
+        last=first+1+(len(rings)-1)*seg
+        for j in range(seg):
+            faces.append((last+j,last+(j+1)%seg,top))
+            material_ids.append(1 if j%2==0 else 0)
+        for idx in range(bottom,top+1):
+            weights["head"].append((idx,1.0))
+
+    add_gem(center,(.024,.014,.044),True)
+    add_gem(center+Vector((-.034,-.002,.004)),(.008,.006,.016),False)
+    add_gem(center+Vector((.034,-.002,.004)),(.008,.006,.016),False)
+    gem=create_mesh_object("Zephyra | Heart of the Gale faceted crystal",verts,faces,
+        [mats["crystal"],mats["crystal_light"],mats["crystal_dark"]],
+        collection,weights,rig,material_ids)
+    for poly in gem.data.polygons:
+        poly.use_smooth=False
+    gem["wildhaven_detail"]="faceted triple crystal, head weighted"
+
     bpy.ops.object.select_all(action="DESELECT")
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=(0,-.258,.512))
-    crystal=bpy.context.object
-    crystal.name="Zephyra | Heart of the Gale"
-    crystal.scale=(.035,.020,.050)
-    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    crystal.data.materials.append(mats["crystal"])
-    for p in crystal.data.polygons: p.use_smooth=False
-    for c in list(crystal.users_collection):
-        if c!=collection: c.objects.unlink(crystal)
-    vg=crystal.vertex_groups.new(name="head")
-    vg.add(list(range(len(crystal.data.vertices))),1,"REPLACE")
-    mod=crystal.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
-    # A small aged-gold bezel behind the crystal.
-    bpy.ops.object.select_all(action="DESELECT")
-    bpy.ops.mesh.primitive_torus_add(major_radius=.035,minor_radius=.004,major_segments=32,minor_segments=8,
-                                     location=(0,-.251,.508),rotation=(math.radians(90),0,0))
+    bpy.ops.mesh.primitive_torus_add(major_radius=.030,minor_radius=.0035,
+        major_segments=40,minor_segments=10,location=(0,-.251,.513),
+        rotation=(math.radians(90),0,0))
     bezel=bpy.context.object
     bezel.name="Zephyra | crystal gold bezel"
     bezel.data.materials.append(mats["gold"])
     for c in list(bezel.users_collection):
         if c!=collection: c.objects.unlink(bezel)
+    collection.objects.link(bezel)
     vg=bezel.vertex_groups.new(name="head")
     vg.add(list(range(len(bezel.data.vertices))),1,"REPLACE")
     mod=bezel.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
-    return [crystal,bezel]
+    for poly in bezel.data.polygons: poly.use_smooth=True
+
+    # Four small gold claws catch the crystal without looking like a bulky setting.
+    prong_points=[
+        [(-.022,-.255,.495),(-.019,-.260,.505),(-.014,-.260,.512)],
+        [(.022,-.255,.495),(.019,-.260,.505),(.014,-.260,.512)],
+        [(-.020,-.255,.540),(-.018,-.260,.535),(-.014,-.260,.532)],
+        [(.020,-.255,.540),(.018,-.260,.535),(.014,-.260,.532)]
+    ]
+    prongs=[]
+    for i,pts in enumerate(prong_points):
+        prongs.append(add_curve("Zephyra | crystal prong "+str(i+1),pts,.0018,mats["gold"],collection,rig,"head"))
+    return [gem,bezel,*prongs]
 
 
 def gaussian3(x,y,z,cx,cy,cz,rx,ry,rz):
@@ -540,6 +595,383 @@ def color_grade_source():
             links.new(hue.outputs["Color"],bs.inputs["Base Color"])
         changed.append(material.name)
     return changed
+
+
+def create_fur_material_maps(output_dir):
+    """Bake subtle directional coat fibres into exportable albedo, normal and roughness images."""
+    import numpy as np
+    report={"status":"skipped","maps":[],"source_materials":[]}
+    output_dir=Path(output_dir)
+    for material in bpy.data.materials:
+        if material.name.lower() not in {"fox","material"} or not material.use_nodes:
+            continue
+        nodes=material.node_tree.nodes
+        links=material.node_tree.links
+        bs=nodes.get("Principled BSDF")
+        if not bs:
+            continue
+        source_node=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image),None)
+        if source_node is None:
+            continue
+        source_image=source_node.image
+        width,height=map(int,source_image.size)
+        if width<32 or height<32:
+            continue
+
+        source_pixels=np.empty(width*height*4,dtype=np.float32)
+        source_image.pixels.foreach_get(source_pixels)
+        source_pixels=source_pixels.reshape((height,width,4))
+        u=np.linspace(0.0,1.0,width,endpoint=False,dtype=np.float32)
+        v=np.linspace(0.0,1.0,height,endpoint=False,dtype=np.float32)
+        U,V=np.meshgrid(u,v)
+
+        # Directional micro-strands: multiple irregular frequencies avoid a uniform barcode pattern.
+        phase=2.0*math.pi*(V*212.0
+            +.82*np.sin(2.0*math.pi*(U*11.0+.025*np.sin(V*2.0*math.pi*7.0)))
+            +.19*np.sin(2.0*math.pi*(U*37.0+V*3.0)))
+        fine=np.sin(phase)
+        fine2=np.sin(phase*2.07+1.1*np.sin(U*2.0*math.pi*19.0))
+        broad=np.sin(2.0*math.pi*(U*17.0+V*9.0))*np.sin(2.0*math.pi*(V*13.0))
+        grain=np.clip(.72*fine+.22*fine2+.06*broad,-1.0,1.0)
+
+        # Keep the authored coat colours; only add low-amplitude strand luminance and warmth.
+        rgb=source_pixels[:,:,:3].copy()
+        luminance=np.clip(rgb.mean(axis=2,keepdims=True),0.0,1.0)
+        modulation=1.0+.017*grain+.004*broad
+        warm=np.zeros_like(rgb)
+        warm[:,:,0]=.0025*(1.0-luminance[:,:,0])
+        warm[:,:,1]=.0006*(1.0-luminance[:,:,0])
+        graded=np.clip(rgb*modulation[:,:,None]+warm,0.0,1.0)
+        albedo_rgba=np.ones((height,width,4),dtype=np.float32)
+        albedo_rgba[:,:,:3]=graded
+
+        # A restrained tangent-space normal map makes the short fibres catch soft side light.
+        height_field=.50+.020*fine+.006*fine2+.002*broad
+        dy,dx=np.gradient(height_field)
+        nx=-dx*10.0
+        ny=-dy*10.0
+        nz=np.ones_like(nx)
+        norm=np.sqrt(nx*nx+ny*ny+nz*nz)
+        normal_rgba=np.ones((height,width,4),dtype=np.float32)
+        normal_rgba[:,:,0]=.5+.5*(nx/norm)
+        normal_rgba[:,:,1]=.5+.5*(ny/norm)
+        normal_rgba[:,:,2]=.5+.5*(nz/norm)
+
+        rough_value=np.clip(.76+.045*grain+.018*broad,.68,.86)
+        rough_rgba=np.ones((height,width,4),dtype=np.float32)
+        rough_rgba[:,:,:3]=rough_value[:,:,None]
+
+        def image_from_rgba(name,array,color_space,filename):
+            image=bpy.data.images.new(name,width=width,height=height,alpha=False,float_buffer=False)
+            image.pixels.foreach_set(array.astype(np.float32,copy=False).reshape(-1))
+            image.colorspace_settings.name=color_space
+            image.filepath_raw=str(output_dir/filename)
+            image.file_format="PNG"
+            image.save()
+            image.pack()
+            return image
+
+        albedo=image_from_rgba("ZEPHYRA | 2K fibre graded coat",albedo_rgba,"sRGB","zephyra_fur_albedo_2k.png")
+        normal=image_from_rgba("ZEPHYRA | baked short-fibre normal",normal_rgba,"Non-Color","zephyra_fur_normal_2k.png")
+        rough=image_from_rgba("ZEPHYRA | coat roughness variation",rough_rgba,"Non-Color","zephyra_fur_roughness_2k.png")
+        source_node.image=albedo
+
+        normal_tex=nodes.new("ShaderNodeTexImage")
+        normal_tex.name="Zephyra Fur Normal 2K"
+        normal_tex.label="Baked fur fibre normal | 2K"
+        normal_tex.image=normal
+        normal_tex.location=(source_node.location.x+240,source_node.location.y-260)
+        normal_tex.image.colorspace_settings.name="Non-Color"
+        normal_map=nodes.new("ShaderNodeNormalMap")
+        normal_map.name="Zephyra Fur Normal Strength"
+        normal_map.inputs["Strength"].default_value=.32
+        normal_map.location=(source_node.location.x+470,source_node.location.y-260)
+        links.new(normal_tex.outputs["Color"],normal_map.inputs["Color"])
+        for link in list(bs.inputs["Normal"].links):
+            links.remove(link)
+        links.new(normal_map.outputs["Normal"],bs.inputs["Normal"])
+
+        rough_tex=nodes.new("ShaderNodeTexImage")
+        rough_tex.name="Zephyra Coat Roughness 2K"
+        rough_tex.label="Baked coat roughness | 2K"
+        rough_tex.image=rough
+        rough_tex.location=(source_node.location.x+240,source_node.location.y-470)
+        rough_tex.image.colorspace_settings.name="Non-Color"
+        for link in list(bs.inputs["Roughness"].links):
+            links.remove(link)
+        links.new(rough_tex.outputs["Color"],bs.inputs["Roughness"])
+        bs.inputs["Sheen Weight"].default_value=.22 if "Sheen Weight" in bs.inputs else 0.0
+        report["status"]="passed"
+        report["source_materials"].append(material.name)
+        report["maps"].extend([
+            {"file":"zephyra_fur_albedo_2k.png","width":width,"height":height,"purpose":"original albedo plus directional fur micro-strands"},
+            {"file":"zephyra_fur_normal_2k.png","width":width,"height":height,"purpose":"baked tangent-space micro-fibre relief"},
+            {"file":"zephyra_fur_roughness_2k.png","width":width,"height":height,"purpose":"soft coat roughness variation"}
+        ])
+    if report["status"]!="passed":
+        raise RuntimeError("Could not find the authored Bake3D fox image material to generate fur maps")
+    return report
+
+
+def add_fur_clumps(body_obj,collection,rig,mats,seed=24017):
+    """Scatter a light, skinned layer of short fur locks on cheek, ruff, shoulder, haunch and legs."""
+    import random
+    random.seed(seed)
+    mesh=body_obj.data
+    group_names={group.index:group.name for group in body_obj.vertex_groups}
+    tri_cache=[]
+    for poly in mesh.polygons:
+        ids=list(poly.vertices)
+        if len(ids)<3:
+            continue
+        a=mesh.vertices[ids[0]].co.copy()
+        for j in range(1,len(ids)-1):
+            id_trip=(ids[0],ids[j],ids[j+1])
+            p0=mesh.vertices[id_trip[0]].co.copy()
+            p1=mesh.vertices[id_trip[1]].co.copy()
+            p2=mesh.vertices[id_trip[2]].co.copy()
+            area=(p1-p0).cross(p2-p0).length*.5
+            if area<1e-10:
+                continue
+            center=(p0+p1+p2)/3.0
+            normal=poly.normal.copy()
+            tri_cache.append((id_trip,p0,p1,p2,center,normal,area))
+
+    regions=[
+        {"name":"cheek","count":34,"mat":0,"length":(.012,.022),"width":(.0020,.0031),
+         "flow":(0,.85,-.18),"test":lambda c:.025<abs(c.x)<.125 and -.40<c.y<-.24 and .37<c.z<.56},
+        {"name":"chest_ruff","count":105,"mat":0,"length":(.020,.036),"width":(.0028,.0040),
+         "flow":(0,.25,-1.0),"test":lambda c:abs(c.x)<.145 and -.29<c.y<-.07 and .17<c.z<.45},
+        {"name":"shoulder","count":62,"mat":1,"length":(.015,.028),"width":(.0024,.0035),
+         "flow":(0,.82,-.25),"test":lambda c:.045<abs(c.x)<.145 and -.24<c.y<-.035 and .12<c.z<.34},
+        {"name":"haunch","count":58,"mat":1,"length":(.018,.032),"width":(.0025,.0037),
+         "flow":(0,.88,-.12),"test":lambda c:.045<abs(c.x)<.145 and .035<c.y<.30 and .13<c.z<.38},
+        {"name":"leg_fringe","count":38,"mat":2,"length":(.010,.020),"width":(.0018,.0028),
+         "flow":(0,-.08,-1.0),"test":lambda c:.022<abs(c.x)<.13 and .015<c.z<.18 and -.28<c.y<.30}
+    ]
+    verts=[]
+    faces=[]
+    material_ids=[]
+    weight_entries={}
+    counts={}
+
+    for region in regions:
+        candidates=[item for item in tri_cache if region["test"](item[4])]
+        if not candidates:
+            counts[region["name"]]=0
+            continue
+        candidate_weights=[item[6] for item in candidates]
+        made=0
+        for _ in range(region["count"]):
+            ids,p0,p1,p2,center,normal,area=random.choices(candidates,weights=candidate_weights,k=1)[0]
+            r1=math.sqrt(random.random())
+            r2=random.random()
+            bary=(1.0-r1,r1*(1.0-r2),r1*r2)
+            root=p0*bary[0]+p1*bary[1]+p2*bary[2]
+            n=normal.normalized() if normal.length>1e-8 else Vector((0,0,1))
+            flow=Vector(region["flow"])
+            flow-=n*flow.dot(n)
+            if flow.length<1e-7:
+                flow=Vector((1,0,0))-n*n.x
+            if flow.length<1e-7:
+                flow=Vector((0,1,0))-n*n.y
+            flow.normalize()
+            width_axis=flow.cross(n).normalized()
+            if width_axis.length<1e-7:
+                continue
+            length=random.uniform(*region["length"])
+            width=random.uniform(*region["width"])
+            root+=n*.0012
+            mid=root+flow*(length*.52)+n*(length*.055)
+            tip=root+flow*length+n*(length*.12)+Vector((0,0,-length*.06))
+            rings=[(root,width),(mid,width*.55)]
+            first=len(verts)
+            for c,radius in rings:
+                for j in range(4):
+                    angle=math.pi*.5*j
+                    p=c+width_axis*(math.cos(angle)*radius)+n*(math.sin(angle)*radius*.48)
+                    verts.append(tuple(p))
+            tip_idx=len(verts)
+            verts.append(tuple(tip))
+            base=first
+            middle=first+4
+            for j in range(4):
+                faces.append((base+j,base+(j+1)%4,middle+(j+1)%4,middle+j))
+                material_ids.append(region["mat"])
+                faces.append((middle+j,middle+(j+1)%4,tip_idx))
+                material_ids.append(region["mat"])
+
+            # Transfer the source surface's four strongest vertex-group influences to each lock.
+            influences={}
+            for source_index,blend_weight in zip(ids,bary):
+                source_vertex=mesh.vertices[source_index]
+                for assignment in source_vertex.groups:
+                    name=group_names.get(assignment.group)
+                    if name and rig.data.bones.get(name):
+                        influences[name]=influences.get(name,0.0)+assignment.weight*blend_weight
+            strongest=sorted(influences.items(),key=lambda entry:entry[1],reverse=True)[:4]
+            total=sum(value for _,value in strongest)
+            if total<=1e-8:
+                continue
+            lock_vertex_indices=range(first,tip_idx+1)
+            for name,value in strongest:
+                normalized=value/total
+                if normalized>.015:
+                    target=weight_entries.setdefault(name,[])
+                    target.extend((index,normalized) for index in lock_vertex_indices)
+            made+=1
+        counts[region["name"]]=made
+
+    if not verts or not faces:
+        raise RuntimeError("Fur clump generation produced no geometry")
+    fur=create_mesh_object("Zephyra | skinned hero fur clumps",verts,faces,
+        [mats["fur_cream"],mats["fur_ginger"],mats["fur_shadow"]],
+        collection,weight_entries,rig,material_ids)
+    for poly in fur.data.polygons:
+        poly.use_smooth=True
+    fur["wildhaven_fur_system"]="short layered skinned surface locks"
+    fur["wildhaven_fur_lock_count"]=sum(counts.values())
+    fur["wildhaven_fur_region_counts"]=json.dumps(counts)
+    return fur,{"lock_count":sum(counts.values()),"region_counts":counts,
+                "triangle_count":sum(len(item.data.polygons)*2 for item in [fur]),
+                "skinned_to_source_bone_weights":True}
+
+
+def add_inner_ears(collection,rig,mats):
+    """Inset warm inner-ear panels aligned to the source ear bones."""
+    verts=[]
+    faces=[]
+    material_ids=[]
+    weights={"earL":[],"earR":[]}
+    rows=7
+    for side,bone_name in [(-1,"earL"),(1,"earR")]:
+        bone=rig.data.bones.get(bone_name)
+        if bone is None:
+            raise RuntimeError("Missing source ear bone "+bone_name)
+        root=rig.matrix_world @ bone.head_local
+        tip=rig.matrix_world @ bone.tail_local
+        axis=(tip-root)
+        if axis.length<1e-6:
+            raise RuntimeError("Ear bone has zero length: "+bone_name)
+        axis.normalize()
+        front=Vector((0,-1,0))
+        front-=axis*front.dot(axis)
+        if front.length<1e-6:
+            front=Vector((0,0,1))-axis*axis.z
+        front.normalize()
+        width_axis=axis.cross(front).normalized()
+        start=root.lerp(tip,.12)
+        end=root.lerp(tip,.88)
+        first=len(verts)
+        for i in range(rows):
+            t=i/(rows-1)
+            center=start.lerp(end,t)+front*.005
+            profile=(math.sin(math.pi*t)**.72)
+            half_width=min(.018,axis.length*.20)*profile
+            for k,across in enumerate((-1.0,0.0,1.0)):
+                p=center+width_axis*(across*half_width)
+                p+=front*(.0025 if k==1 else 0.0)
+                verts.append(tuple(p))
+                weights[bone_name].append((len(verts)-1,1.0))
+        for i in range(rows-1):
+            for k in range(2):
+                a=first+i*3+k
+                b=a+1
+                c=a+4
+                d=a+3
+                faces.append((a,b,c,d))
+                material_ids.append(0 if k==0 else 1)
+    panels=create_mesh_object("Zephyra | warm inset inner ears",verts,faces,
+        [mats["ear_inner"],mats["ear_highlight"]],collection,weights,rig,material_ids)
+    panels["wildhaven_ear_detail"]="curved inset panels weighted to source ear bones"
+    return [panels]
+
+
+def add_paw_claws(collection,rig,mats):
+    """Add three small curved horn claws to each source toe, each following its own toe bone."""
+    verts=[]
+    faces=[]
+    material_ids=[]
+    weights={name:[] for name in ("toeL0","toeR0","toeL1","toeR1")}
+    claw_count=0
+    for bone_name in list(weights):
+        bone=rig.data.bones.get(bone_name)
+        if bone is None:
+            raise RuntimeError("Missing source toe bone "+bone_name)
+        head=rig.matrix_world @ bone.head_local
+        tail=rig.matrix_world @ bone.tail_local
+        direction=tail-head
+        if direction.length<1e-6:
+            direction=Vector((0,-1,0))
+        direction.normalize()
+        side_axis=direction.cross(Vector((0,0,1))).normalized()
+        if side_axis.length<1e-6:
+            side_axis=Vector((1,0,0))
+        normal=side_axis.cross(direction).normalized()
+        for toe_offset in (-1,0,1):
+            base=tail+side_axis*(toe_offset*.0038)+direction*.001
+            length=random.uniform(.008,.012)
+            radius=.0022
+            mid=base+direction*(length*.55)+normal*(length*.10)
+            tip=base+direction*length+normal*(length*.22)
+            first=len(verts)
+            for c,r in ((base,radius),(mid,radius*.58)):
+                for j in range(5):
+                    angle=2*math.pi*j/5
+                    verts.append(tuple(c+side_axis*(math.cos(angle)*r)+normal*(math.sin(angle)*r*.68)))
+            tip_idx=len(verts)
+            verts.append(tuple(tip))
+            for j in range(5):
+                faces.append((first+j,first+(j+1)%5,first+5+(j+1)%5,first+5+j))
+                material_ids.append(0)
+                faces.append((first+5+j,first+5+(j+1)%5,tip_idx))
+                material_ids.append(0)
+            for vi in range(first,tip_idx+1):
+                weights[bone_name].append((vi,1.0))
+            claw_count+=1
+    claws=create_mesh_object("Zephyra | twelve articulated paw claws",verts,faces,
+        [mats["claw"]],collection,weights,rig,material_ids)
+    for poly in claws.data.polygons: poly.use_smooth=True
+    claws["wildhaven_detail"]="twelve short horn claws, three per paw"
+    return claws,{"claw_count":claw_count,"source_toe_bones":list(weights)}
+
+
+def cleanup_custom_meshes(objects,source_body):
+    """Validate generated meshes and normals while leaving the source retopology and UVs untouched."""
+    import bmesh
+    report=[]
+    for obj in objects:
+        if obj is None or obj.type!="MESH" or obj==source_body:
+            continue
+        before_vertices=len(obj.data.vertices)
+        bm=bmesh.new()
+        bm.from_mesh(obj.data)
+        if bm.faces:
+            bmesh.ops.dissolve_degenerate(bm,edges=bm.edges,dist=1e-7)
+            bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+        wire_edges=[edge for edge in bm.edges if edge.is_wire]
+        if wire_edges:
+            bmesh.ops.delete(bm,geom=wire_edges,context="EDGES")
+        wire_verts=[vertex for vertex in bm.verts if not vertex.link_edges]
+        if wire_verts:
+            bmesh.ops.delete(bm,geom=wire_verts,context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.validate(verbose=False,clean_customdata=False)
+        obj.data.update()
+        obj.data.calc_loop_triangles()
+        for poly in obj.data.polygons:
+            poly.use_smooth=True
+        after_vertices=len(obj.data.vertices)
+        if after_vertices==0 or len(obj.data.polygons)==0:
+            raise RuntimeError("Generated mesh became empty during cleanup: "+obj.name)
+        if obj.vertex_groups and not any(len(v.groups)>0 for v in obj.data.vertices):
+            raise RuntimeError("Skin weights were lost during topology cleanup: "+obj.name)
+        report.append({"name":obj.name,"vertices_before":before_vertices,
+                       "vertices_after":after_vertices,"triangles":len(obj.data.loop_triangles),
+                       "vertex_groups":len(obj.vertex_groups)})
+    return report
+
 
 def create_actions(rig):
     rig.animation_data_create()
@@ -759,6 +1191,9 @@ def main():
             bpy.data.objects.remove(obj,do_unlink=True)
     anatomy_report=refine_source_anatomy(meshes[0])
     texture_grade=color_grade_source()
+    fur_texture_report=create_fur_material_maps(out)
+    fur_object,fur_geometry_report=add_fur_clumps(meshes[0],char,rig,mats)
+    custom_fur_objects=[fur_object]
     # New appendage bones use world-space coordinates converted to armature local.
     # Each tail has three deform segments so its silhouette bends as a living appendage.
     add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.11,.278),(-.12,.34,.36),"hips")
@@ -784,7 +1219,15 @@ def main():
       "wing_base":mat("ZEPHYRA | deep wind-feather",(.018,.17,.21),.46,.10),
       "wing_aqua":mat("ZEPHYRA | turquoise flight-feather",(.11,.52,.58),.34,.08),
       "wing_tip":mat("ZEPHYRA | pearl-cyan feather tips",(.58,.86,.84),.30,.05),
+      "fur_cream":mat("ZEPHYRA | ivory ruff fur locks",(.90,.76,.60),.84,.0),
+      "fur_ginger":mat("ZEPHYRA | copper guard fur locks",(.67,.25,.095),.82,.0),
+      "fur_shadow":mat("ZEPHYRA | deep umber leg fur",(.19,.075,.038),.86,.0),
+      "ear_inner":mat("ZEPHYRA | warm inner ear",(.58,.20,.17),.78,.0),
+      "ear_highlight":mat("ZEPHYRA | inner ear light",(.86,.51,.38),.74,.0),
+      "claw":mat("ZEPHYRA | polished dark horn claws",(.075,.045,.033),.36,.06),
       "crystal":mat("ZEPHYRA | heart of the gale",(.11,.72,.78),.18,.2,(.05,.42,.48),1.1),
+      "crystal_light":mat("ZEPHYRA | crystal facet highlights",(.42,.91,.93),.16,.16,(.10,.48,.52),.65),
+      "crystal_dark":mat("ZEPHYRA | crystal deep facets",(.025,.24,.34),.22,.22,(.01,.08,.13),.22),
       "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56),
     }
     custom=[]
@@ -799,6 +1242,10 @@ def main():
     add_curve("Zephyra | right tail spine",[(.04,.18,.31),(.18,.45,.43),(.34,.72,.51)],.0020,mats["aqua"],char,rig,"Zephyra_Tail_R_Base")
     add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
     custom.extend(add_crystal(char,rig,mats))
+    ear_objects=add_inner_ears(char,rig,mats)
+    custom.extend(ear_objects)
+    claw_object,claw_report=add_paw_claws(char,rig,mats)
+    custom.append(claw_object)
     # The source GLB has no Icosphere object. Remove any accidental default
     # primitive left behind by Blender operator selection/context.
     stray=[o for o in list(char.objects)
@@ -808,21 +1255,19 @@ def main():
     # An imported object with the same name is part of the source hierarchy and
     # must not be deleted. Only operator-created extras are eligible for cleanup.
     create_actions(rig)
-    # Non-destructive export LOD on the imported skinned body; source .blend retains
-    # the untouched high-quality master and modifier is evaluated for GLB output.
-    # source is about 60K triangles. Use mild decimation first to preserve the texture silhouette.
-    decimate_ratios=[]
+    # Clean only generated details. The original skinned master, UVs and weights stay intact.
+    topology_report=cleanup_custom_meshes(custom+[claw_object,fur_object,*ear_objects],meshes[0])
     live_source_meshes=[o for o in char.objects if o.type=="MESH" and o.as_pointer() in source_mesh_ids]
     if len(live_source_meshes)!=len(source_mesh_ids):
         raise RuntimeError(f"Source mesh hierarchy changed unexpectedly: expected {len(source_mesh_ids)}, found {len(live_source_meshes)}")
+    decimate_modifiers=[]
     for obj in live_source_meshes:
-        dec=obj.modifiers.new("Wildhaven mobile LOD | non-destructive","DECIMATE")
-        dec.ratio=.58
+        dec=obj.modifiers.new("Wildhaven LOD | non-destructive body reduction","DECIMATE")
+        dec.ratio=.80
         dec.use_collapse_triangulate=True
-        decimate_ratios.append(dec.ratio)
+        decimate_modifiers.append(dec)
     scene.frame_set(1)
     cams=render_setup(scene,studio,char)
-    # Hero preview with the head and three-tail silhouette visible.
     renders=[]
     for name,cam in cams.items():
         if name=="legendary":
@@ -839,94 +1284,132 @@ def main():
         renders.append(f"zephyra_v5_{name}.png")
     rig.animation_data.action=None
     scene.frame_set(1)
+
+    def export_profile(path,ratio):
+        for modifier in decimate_modifiers:
+            modifier.ratio=ratio
+        bpy.context.view_layer.update()
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in list(char.objects):
+            if obj.type in {"MESH","ARMATURE"}:
+                obj.select_set(True)
+        bpy.context.view_layer.objects.active=rig
+        bpy.ops.export_scene.gltf(filepath=str(path),export_format="GLB",use_selection=True,
+            export_animations=True,export_skins=True,export_materials="EXPORT",
+            export_nla_strips=True,export_force_sampling=True)
+        result=Path(path)
+        if not result.exists() or result.stat().st_size<50000:
+            raise RuntimeError("GLB export missing or unexpectedly small: "+str(result))
+        return result
+
+    pc_glb=export_profile(out/"zephyra_character_v5_pc.glb",.80)
+    mobile_glb=export_profile(out/"zephyra_character_v5_mobile.glb",.48)
+    # Keep the historic filename as the high-detail PC source for older review scripts.
+    glb=out/"zephyra_character_v5.glb"
+    glb.write_bytes(pc_glb.read_bytes())
+    for modifier in decimate_modifiers:
+        modifier.ratio=.80
+    scene.frame_set(1)
     blend=out/"Zephyra_Character_V5.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
-    # Export only character mesh + rig; exclude floor, cameras and studio lights.
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in list(char.objects):
-        if obj.type in {"MESH","ARMATURE"}:
-            obj.select_set(True)
-    bpy.context.view_layer.objects.active=rig
-    glb=out/"zephyra_character_v5.glb"
-    bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,
-        export_animations=True,export_skins=True,export_materials="EXPORT",
-        export_nla_strips=True,export_force_sampling=True)
-    if not glb.exists() or glb.stat().st_size<25000:
-        raise RuntimeError("GLB export missing or unexpectedly small")
-    # Read GLB JSON chunk to verify exported clips and meshes.
-    raw=glb.read_bytes()
-    if raw[:4]!=b"glTF": raise RuntimeError("Exported file is not a GLB")
-    jlen=int.from_bytes(raw[12:16],"little")
-    gltf=json.loads(raw[20:20+jlen].decode("utf-8"))
-    animation_names=[a.get("name","<unnamed>") for a in gltf.get("animations",[])]
-    node_names=[n.get("name","") for n in gltf.get("nodes",[])]
-    required=[
-      "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
-      "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
-      "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
-      "Zephyra_Glider_L_Base","Zephyra_Glider_L_Mid","Zephyra_Glider_L_Tip",
-      "Zephyra_Glider_R_Base","Zephyra_Glider_R_Mid","Zephyra_Glider_R_Tip"
-    ]
-    missing=[n for n in required if n not in node_names]
-    if missing: raise RuntimeError(f"GLB lost custom bones: {missing}")
-    if len(gltf.get("skins",[]))<1: raise RuntimeError("GLB contains no skins")
-    if not any("Glide" in n for n in animation_names): raise RuntimeError(f"Custom Glide clip missing: {animation_names}")
-    if not any("Legendary_Ascend" in n for n in animation_names): raise RuntimeError(f"Legendary Ascend clip missing: {animation_names}")
+
+    # Validate both exported LODs against the same rig, animations, fur maps and hero details.
+    def inspect_glb(path):
+        raw=path.read_bytes()
+        if raw[:4]!=b"glTF": raise RuntimeError("Exported file is not a GLB: "+str(path))
+        jlen=int.from_bytes(raw[12:16],"little")
+        doc=json.loads(raw[20:20+jlen].decode("utf-8"))
+        names=[node.get("name","") for node in doc.get("nodes",[])]
+        animations=[clip.get("name","<unnamed>") for clip in doc.get("animations",[])]
+        required=[
+          "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
+          "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
+          "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
+          "Zephyra_Glider_L_Base","Zephyra_Glider_L_Mid","Zephyra_Glider_L_Tip",
+          "Zephyra_Glider_R_Base","Zephyra_Glider_R_Mid","Zephyra_Glider_R_Tip"
+        ]
+        missing=[name for name in required if name not in names]
+        if missing: raise RuntimeError(f"{path.name} lost custom bones: {missing}")
+        if len(doc.get("skins",[]))<1: raise RuntimeError(f"{path.name} contains no skin")
+        if not any("Glide" in name for name in animations): raise RuntimeError(f"{path.name} lost Glide clip")
+        if not any("Legendary_Ascend" in name for name in animations): raise RuntimeError(f"{path.name} lost Legendary Ascend clip")
+        mats_export=doc.get("materials",[])
+        has_normal=any("normalTexture" in mat_data for mat_data in mats_export)
+        if not has_normal: raise RuntimeError(f"{path.name} lost baked fur normal maps")
+        has_albedo=any("baseColorTexture" in mat_data.get("pbrMetallicRoughness",{}) for mat_data in mats_export)
+        if not has_albedo: raise RuntimeError(f"{path.name} lost the authored fur albedo")
+        triangle_count=0
+        for mesh_data in doc.get("meshes",[]):
+            for primitive in mesh_data.get("primitives",[]):
+                if primitive.get("mode",4)==4 and "indices" in primitive:
+                    triangle_count+=doc["accessors"][primitive["indices"]]["count"]//3
+        return {"file":path.name,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),
+                "bone_count":len(doc["skins"][0]["joints"]),"animations":animations,
+                "mesh_count":len(doc.get("meshes",[])),"material_count":len(mats_export),
+                "triangle_count":triangle_count,"has_fur_normal_map":has_normal,
+                "has_authored_albedo":has_albedo}
+
+    pc_report=inspect_glb(pc_glb)
+    mobile_report=inspect_glb(mobile_glb)
+    if mobile_report["triangle_count"]>=pc_report["triangle_count"]:
+        raise RuntimeError("Mobile LOD must contain fewer triangles than PC LOD")
     # Copy original model and record attribution so source stays traceable.
     source_copy=out/"Bake3D_Fox_Source_CC_BY_4.0.glb"
     source_copy.write_bytes(source.read_bytes())
+    source_triangles=source_triangles
     report={
       "status":"passed",
-      "asset":"Zephyra V5.4 — Legendary Wind Fox",
-      "version":"V5.4 Legendary Fox Pass",
-      "fidelity_tier":"enhanced_fox_anatomy_and_layered_wind_wings_candidate_requires_visual_review",
+      "asset":"Zephyra V5.5 — Fur, Signature Details and Optimized LODs",
+      "version":"V5.5 Surface and Detail Pass",
+      "fidelity_tier":"fur_textured_detailed_character_candidate_requires_visual_review",
       "wing_design":{
         "concept":"two large articulated wind-feather wings in Wildhaven teal/pearl palette",
         "feathers_per_wing":18,
         "wing_bones_per_side":["Base","Mid","Tip"],
-        "flight_clip":"Zephyra_Legendary_Ascend",
-        "distinct_from_reference":"original Wildhaven wing silhouette; no direct tracing of the uploaded artwork"
+        "flight_clip":"Zephyra_Legendary_Ascend"
       },
       "anatomy_refinement":anatomy_report,
-      "face_refinement":{
-        "integrated_orbital_recess":True,
-        "integrated_brow_transition":True,
-        "integrated_cheek_and_muzzle_bridge":True,
-        "floating_eye_contour_meshes":False,
-        "existing_authored_eye_texture_preserved":True
+      "fur_texture":fur_texture_report,
+      "fur_geometry":fur_geometry_report,
+      "ear_detail":{"inner_panels":2,"weighted_to":["earL","earR"]},
+      "paw_claws":claw_report,
+      "topology_cleanup":{
+        "generated_meshes":topology_report,
+        "source_body_topology_preserved":True,
+        "source_uvs_and_skin_weights_preserved":True,
+        "lod_profiles":{"pc_body_decimate":.80,"mobile_body_decimate":.48},
+        "pc_triangle_count":pc_report["triangle_count"],
+        "mobile_triangle_count":mobile_report["triangle_count"]
       },
       "source_asset":"Fox by Bake3D",
       "source_url":"https://bake3d.ai",
       "license":"CC BY 4.0",
       "attribution":"Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
       "source_triangles":source_triangles,
-      "mobile_decimate_ratio":decimate_ratios,
       "source_mesh_count":len(source_mesh_ids),
       "source_mesh_details":source_mesh_details,
       "discarded_import_helpers":discarded_import_helpers,
       "custom_mesh_count":sum(1 for o in char.objects if o.type=="MESH")-len(meshes),
       "bone_count":len(rig.data.bones),
       "custom_bones":required,
-      "skin_count":len(gltf.get("skins",[])),
-      "gltf_animation_names":animation_names,
-      "gltf_mesh_count":len(gltf.get("meshes",[])),
-      "gltf_material_count":len(gltf.get("materials",[])),
-      "source_texture_grade":texture_grade,
+      "pc_glb":pc_report,
+      "mobile_glb":mobile_report,
+      "gltf_animation_names":pc_report["animations"],
+      "gltf_mesh_count":pc_report["mesh_count"],
+      "gltf_material_count":pc_report["material_count"],
       "render_previews":renders,
-      "glb_bytes":glb.stat().st_size,
+      "glb_bytes":pc_glb.stat().st_size,
+      "mobile_glb_bytes":mobile_glb.stat().st_size,
       "blend_bytes":blend.stat().st_size,
-      "glb_sha256":hashlib.sha256(raw).hexdigest(),
+      "glb_sha256":hashlib.sha256(pc_glb.read_bytes()).hexdigest(),
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
-        "V5.4 refines the natural fox silhouette: athletic ribcage, tucked waist, croup, shoulder transitions, longer lower-limb read and a tapered muzzle.",
-        "V5.4 keeps the face sculpt integrated into the original skinned mesh and preserves the authored eye texture.",
-        "V5.4 replaces oversized flat sail-like tail silhouettes with three shorter, rounded, separately articulated fox plumes.",
-        "V5.4 builds two broad, layered, volumetric wind-feather wings with 18 feather forms per side and base/mid/tip articulation.",
-        "V5.4 adds the Zephyra_Legendary_Ascend clip for a dramatic wing-spread airborne pose.",
-        "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
-        "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
-        "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
-        "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
+        "V5.4 fox anatomy, articulated rounded tails, layered wind wings and Legendary Ascend are retained.",
+        "V5.5 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
+        "V5.5 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
+        "V5.5 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
+        "The source mesh is kept intact for deformation; generated meshes are validated and normals cleaned, while PC and mobile body LODs are exported separately.",
+        "This is a detailed production candidate, not yet accepted as final; review all six renders and test in Babylon on Android and PC."
       ]
     }
     (out/"zephyra_v5_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
