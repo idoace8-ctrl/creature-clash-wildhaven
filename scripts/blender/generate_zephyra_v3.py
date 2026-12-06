@@ -270,6 +270,27 @@ def add_curve(name, points, radius, material, collection, rig, bone_name):
     obj["wildhaven_custom_asset"]=True
     return obj
 
+
+def add_facial_contours(collection,rig,mats):
+    """Add restrained raised orbital ridges around the authored textured eyes."""
+    created=[]
+    for side,label in [(-1,"Left"),(1,"Right")]:
+        upper=[
+            (side*.029,-.279,.520),(side*.043,-.287,.534),
+            (side*.061,-.284,.538),(side*.079,-.271,.524)
+        ]
+        lower=[
+            (side*.032,-.279,.494),(side*.049,-.287,.486),
+            (side*.068,-.278,.491)
+        ]
+        created.append(add_curve(
+            "Zephyra | "+label+" sculpted upper orbital ridge",
+            upper,.0038,mats["eye_ridge"],collection,rig,"head"))
+        created.append(add_curve(
+            "Zephyra | "+label+" soft lower eyelid contour",
+            lower,.0022,mats["eye_lid"],collection,rig,"head"))
+    return created
+
 def add_crystal(collection, rig, mats):
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=(0,-.258,.512))
@@ -297,6 +318,86 @@ def add_crystal(collection, rig, mats):
     vg.add(list(range(len(bezel.data.vertices))),1,"REPLACE")
     mod=bezel.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
     return [crystal,bezel]
+
+
+def gaussian3(x,y,z,cx,cy,cz,rx,ry,rz):
+    """Elliptical, smooth falloff used for restrained anatomical sculpting."""
+    return math.exp(-0.5*(((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2))
+
+def refine_source_anatomy(body_obj):
+    """Reshape the skinned source body in its bind pose without touching its UVs or weights."""
+    matrix=body_obj.matrix_world.copy()
+    inverse=matrix.inverted_safe()
+    mesh=body_obj.data
+    original=[]
+    for vertex in mesh.vertices:
+        p=matrix @ vertex.co
+        original.append((float(p.x),float(p.y),float(p.z)))
+    before_min=[min(p[i] for p in original) for i in range(3)]
+    before_max=[max(p[i] for p in original) for i in range(3)]
+    max_displacement=0.0
+    displacement_sum=0.0
+    for vertex,(ox,oy,oz) in zip(mesh.vertices,original):
+        x,y,z=ox,oy,oz
+        chest=gaussian3(ox,oy,oz,0.0,-.135,.305,.125,.135,.155)
+        haunch=gaussian3(ox,oy,oz,0.0,.105,.292,.125,.145,.150)
+        waist=gaussian3(ox,oy,oz,0.0,-.015,.292,.115,.095,.115)
+        neck_root=gaussian3(ox,oy,oz,0.0,-.205,.378,.082,.085,.125)
+        torso_scale=1.0 + .145*chest + .155*haunch - .075*waist + .035*neck_root
+        x *= torso_scale
+        z += .0065*chest + .0060*haunch + .0035*neck_root
+        y -= .0045*chest
+
+        shoulder_weight=0.0
+        thigh_weight=0.0
+        for side in (-1.0,1.0):
+            shoulder_weight=max(shoulder_weight,gaussian3(
+                ox,oy,oz,side*.060,-.145,.205,.052,.075,.095))
+            thigh_weight=max(thigh_weight,gaussian3(
+                ox,oy,oz,side*.060,.125,.205,.058,.085,.105))
+        x *= (1.0+.17*shoulder_weight+.19*thigh_weight)
+        y += (y+.145)*.10*shoulder_weight + (y-.125)*.11*thigh_weight
+        z += .0025*shoulder_weight + .0030*thigh_weight
+
+        belly_tuck=gaussian3(ox,oy,oz,0.0,.005,.155,.10,.155,.070)
+        z+=.007*belly_tuck
+
+        cheek_l=gaussian3(ox,oy,oz,-.057,-.285,.452,.052,.070,.060)
+        cheek_r=gaussian3(ox,oy,oz,.057,-.285,.452,.052,.070,.060)
+        x += -.0055*cheek_l + .0055*cheek_r
+        z += .0025*(cheek_l+cheek_r)
+        muzzle=gaussian3(ox,oy,oz,0.0,-.345,.438,.064,.060,.068)
+        y -= .0115*muzzle
+        orbit_l=gaussian3(ox,oy,oz,-.055,-.278,.512,.036,.038,.030)
+        orbit_r=gaussian3(ox,oy,oz,.055,-.278,.512,.036,.038,.030)
+        y += .0022*(orbit_l+orbit_r)
+
+        updated=Vector((x,y,z))
+        displacement=(updated-Vector((ox,oy,oz))).length
+        max_displacement=max(max_displacement,displacement)
+        displacement_sum+=displacement
+        vertex.co=inverse @ updated
+
+    mesh.update()
+    bpy.context.view_layer.update()
+    refined=[]
+    for vertex in mesh.vertices:
+        p=body_obj.matrix_world @ vertex.co
+        refined.append((float(p.x),float(p.y),float(p.z)))
+    after_min=[min(p[i] for p in refined) for i in range(3)]
+    after_max=[max(p[i] for p in refined) for i in range(3)]
+    if max_displacement < .001:
+        raise RuntimeError("Anatomy deformation was unexpectedly negligible")
+    return {
+        "vertex_count":len(mesh.vertices),
+        "max_displacement_mm":round(max_displacement*1000.0,2),
+        "mean_displacement_mm":round(displacement_sum/max(1,len(original))*1000.0,3),
+        "bbox_before_m":[round(v,5) for v in before_min+before_max],
+        "bbox_after_m":[round(v,5) for v in after_min+after_max],
+        "areas":["ribcage","waist taper","pelvis and haunches","shoulder transitions",
+                 "upper forelimbs","upper hindlimbs","neck root","cheeks","muzzle bridge","eye sockets"],
+        "uvs_and_skin_weights_preserved":True
+    }
 
 def color_grade_source():
     """Warm, slightly desaturate the orange fox coat without replacing its 2K texture."""
@@ -539,6 +640,7 @@ def main():
     for obj in list(char.objects):
         if obj.type in {"CAMERA","LIGHT"}:
             bpy.data.objects.remove(obj,do_unlink=True)
+    anatomy_report=refine_source_anatomy(meshes[0])
     texture_grade=color_grade_source()
     # New appendage bones use world-space coordinates converted to armature local.
     # Each tail has three deform segments so its silhouette bends as a living appendage.
@@ -561,9 +663,13 @@ def main():
       "tail_light":mat("ZEPHYRA | pearl-cyan tail tips",(.48,.88,.86),.30,.06,(.10,.34,.36),.30),
       "membrane":mat("ZEPHYRA | glider jade membrane",(.025,.26,.28),.42,.08),
       "crystal":mat("ZEPHYRA | heart of the gale",(.11,.72,.78),.18,.2,(.05,.42,.48),1.1),
-      "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56)
+      "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56),
+      "eye_ridge":mat("ZEPHYRA | warm orbital ridge",(.40,.19,.12),.68,.0),
+      "eye_lid":mat("ZEPHYRA | soft lower eyelid",(.73,.49,.34),.72,.0)
     }
     custom=[]
+    facial_contours=add_facial_contours(char,rig,mats)
+    custom.extend(facial_contours)
     for tail_side in (-1,0,1):
         custom.append(create_tail_feather(tail_side,char,rig,mats))
         custom.extend(add_tail_filaments(tail_side,char,rig,mats))
@@ -635,7 +741,13 @@ def main():
     gltf=json.loads(raw[20:20+jlen].decode("utf-8"))
     animation_names=[a.get("name","<unnamed>") for a in gltf.get("animations",[])]
     node_names=[n.get("name","") for n in gltf.get("nodes",[])]
-    required=["Zephyra_Tail_L_Base","Zephyra_Tail_Center_Base","Zephyra_Tail_R_Base","Zephyra_Glider_L_Base","Zephyra_Glider_R_Base"]
+    required=[
+      "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
+      "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
+      "Zephyra_Tail_R_Base","Zephyra_Tail_R_Mid","Zephyra_Tail_R_Tip",
+      "Zephyra_Glider_L_Base","Zephyra_Glider_L_Tip",
+      "Zephyra_Glider_R_Base","Zephyra_Glider_R_Tip"
+    ]
     missing=[n for n in required if n not in node_names]
     if missing: raise RuntimeError(f"GLB lost custom bones: {missing}")
     if len(gltf.get("skins",[]))<1: raise RuntimeError("GLB contains no skins")
@@ -645,8 +757,16 @@ def main():
     source_copy.write_bytes(source.read_bytes())
     report={
       "status":"passed",
-      "asset":"Zephyra V5 — licensed organic base + Wildhaven redesign",
-      "fidelity_tier":"custom_stylized_character_pass_candidate_requires_visual_and_gameplay_review",
+      "asset":"Zephyra V5.2 — anatomy, face and limb-transition refinement",
+      "version":"V5.2 Anatomy Pass",
+      "fidelity_tier":"anatomy_and_face_pass_candidate_requires_visual_and_gameplay_review",
+      "anatomy_refinement":anatomy_report,
+      "face_refinement":{
+        "upper_orbital_ridges":2,
+        "lower_eyelid_contours":2,
+        "existing_authored_eye_texture_preserved":True,
+        "new_eye_geometry_added":False
+      },
       "source_asset":"Fox by Bake3D",
       "source_url":"https://bake3d.ai",
       "license":"CC BY 4.0",
@@ -670,6 +790,9 @@ def main():
       "glb_sha256":hashlib.sha256(raw).hexdigest(),
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base.",
+        "V5.2 reshapes the ribcage, waist, pelvis, shoulders and upper limbs while preserving UVs and skin weights.",
+        "V5.2 adds cheek, muzzle-bridge and orbital-area geometry refinements while preserving the authored eye texture.",
+        "V5.2 adds subtle upper orbital ridges and lower eyelid contours weighted to the head bone.",
         "V5.1 replaces the flat sail-like tail plumes with three volumetric, UV-mapped, smooth cross-section wind tails.",
         "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
         "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
