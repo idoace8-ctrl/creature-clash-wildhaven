@@ -436,7 +436,7 @@ def main():
     rig=rigs[0]
     # Preserve imported EMPTY nodes: glTF may use them to carry mesh and rig transforms.
     # Only remove stray cameras/lights from the source asset.
-    for obj in list(imported):
+    for obj in list(char.objects):
         if obj.type in {"CAMERA","LIGHT"}:
             bpy.data.objects.remove(obj,do_unlink=True)
     texture_grade=color_grade_source()
