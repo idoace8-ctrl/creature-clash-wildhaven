@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""Zephyra V3 — custom character art pass using the licensed Bake3D fox rig.
+
+Keeps the organic skinned source body and authored source texture. Adds a
+recognizable Wildhaven identity: two articulated wind tails (three-tail read
+including the original plume), paired glider membranes, forehead wind crystal,
+chest crest and custom Glide/Bond clips. Source is preserved in the .blend.
+"""
+from __future__ import annotations
+import argparse, json, math, sys, hashlib
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+def arguments():
+    av=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    p=argparse.ArgumentParser()
+    p.add_argument("--source",required=True)
+    p.add_argument("--out",required=True)
+    return p.parse_args(av)
+
+def mat(name, color, rough=.5, metal=0.0, emission=None, strength=0.0):
+    m=bpy.data.materials.new(name)
+    m.diffuse_color=(*color,1)
+    m.use_nodes=True
+    bs=m.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value=(*color,1)
+    bs.inputs["Roughness"].default_value=rough
+    bs.inputs["Metallic"].default_value=metal
+    if emission:
+        key="Emission Color" if "Emission Color" in bs.inputs else "Emission"
+        bs.inputs[key].default_value=(*emission,1)
+        bs.inputs["Emission Strength"].default_value=strength
+    return m
+
+def world_to_arm(rig, p):
+    return rig.matrix_world.inverted() @ Vector(p)
+
+def add_bone(rig, name, head, tail, parent_name):
+    arm=rig.data
+    bpy.context.view_layer.objects.active=rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones=arm.edit_bones
+    if bones.get(name):
+        bones.remove(bones[name])
+    b=bones.new(name)
+    b.head=world_to_arm(rig,head)
+    b.tail=world_to_arm(rig,tail)
+    if parent_name and bones.get(parent_name):
+        b.parent=bones[parent_name]
+        b.use_connect=False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return name
+
+def create_mesh_object(name, verts, faces, materials, collection, weights=None, rig=None, material_ids=None):
+    mesh=bpy.data.meshes.new(name+"_Mesh")
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    collection.objects.link(obj)
+    for m in materials:
+        mesh.materials.append(m)
+    if material_ids:
+        for poly,mid in zip(mesh.polygons,material_ids):
+            poly.material_index=mid
+    for poly in mesh.polygons:
+        poly.use_smooth=True
+    if weights:
+        for bone_name, entries in weights.items():
+            vg=obj.vertex_groups.new(name=bone_name)
+            for idx,w in entries:
+                if w>0:
+                    vg.add([idx],float(w),"REPLACE")
+    if rig:
+        mod=obj.modifiers.new("Zephyra | Skin deformation","ARMATURE")
+        mod.object=rig
+        mod.use_deform_preserve_volume=True
+    obj["wildhaven_custom_asset"]=True
+    return obj
+
+def create_tail_feather(side, collection, rig, mats):
+    """A sculptural leaf/feather plume, weighted across two new tail bones."""
+    # Character points +Y to rear, -Y to muzzle, Z up.
+    # Sweep the pair outwards and upward from either side of the existing tail.
+    rows=24
+    around=16
+    verts=[]
+    weights_base=[]
+    weights_tip=[]
+    face_mats=[]
+    for i in range(rows+1):
+        t=i/rows
+        smooth=t*t*(3-2*t)
+        cx=side*(.018+.275*smooth)
+        cy=.115+.49*t
+        cz=.278+.175*t+.065*math.sin(math.pi*t)
+        width=.006 + .126*(math.sin(math.pi*t)**.72)
+        thick=.42*width
+        for j in range(around):
+            a=2*math.pi*j/around
+            # Cross section is softly flattened so the plume has a feather-like leaf shape.
+            x=cx+math.cos(a)*width
+            z=cz+math.sin(a)*thick
+            y=cy + math.sin(a)*.014
+            verts.append((x,y,z))
+            idx=len(verts)-1
+            tipw=max(0.0,min(1.0,(t-.36)/.44))
+            weights_base.append((idx,1-tipw))
+            weights_tip.append((idx,tipw))
+    faces=[]
+    for i in range(rows):
+        for j in range(around):
+            a=i*around+j
+            b=i*around+(j+1)%around
+            c=(i+1)*around+(j+1)%around
+            d=(i+1)*around+j
+            faces.append((a,b,c,d))
+            # tips shift toward luminous cyan; roots remain deep teal.
+            tt=(i+.5)/rows
+            face_mats.append(0 if tt<.56 else 1)
+    # End caps close the plume.
+    faces.append(tuple(range(around-1,-1,-1))); face_mats.append(0)
+    base=(rows)*around
+    faces.append(tuple(base+j for j in range(around))); face_mats.append(1)
+    obj=create_mesh_object(
+        "Zephyra | "+("Left" if side<0 else "Right")+" wind-tail plume",
+        verts,faces,[mats["tail"],mats["aqua"]],collection,
+        {"Zephyra_Tail_L_Base" if side<0 else "Zephyra_Tail_R_Base":weights_base,
+         "Zephyra_Tail_L_Tip" if side<0 else "Zephyra_Tail_R_Tip":weights_tip},
+        rig,face_mats
+    )
+    sub=obj.modifiers.new("Soft feather silhouette","SUBSURF")
+    sub.levels=1
+    sub.render_levels=1
+    return obj
+
+def create_wing(side, collection, rig, mats):
+    """Thin curved wind-glider membrane with raised veins."""
+    nu,nv=22,12
+    verts=[]
+    wbase=[]
+    wtip=[]
+    for i in range(nu+1):
+        u=i/nu
+        # span from shoulder/back toward outer rear quarter
+        x=side*(.065+.49*u)
+        y=-.035+.205*u
+        z=.345+.105*u
+        breadth=.205*(math.sin(math.pi*u)**.82)
+        for j in range(nv+1):
+            v=(j/nv)*2-1
+            # Curved membrane, swept slightly upward at trailing edge.
+            zz=z + v*breadth
+            yy=y + .045*(1-v*v) + .014*v
+            xx=x + side*.018*math.sin(math.pi*u)*(1-v*v)
+            verts.append((xx,yy,zz))
+            idx=len(verts)-1
+            tipw=max(0.0,min(1.0,(u-.48)/.4))
+            wbase.append((idx,1-tipw))
+            wtip.append((idx,tipw))
+    faces=[]
+    mids=[]
+    for i in range(nu):
+        for j in range(nv):
+            a=i*(nv+1)+j
+            b=a+1
+            c=(i+1)*(nv+1)+j+1
+            d=(i+1)*(nv+1)+j
+            faces.append((a,b,c,d)); mids.append(0 if j not in (0,nv-1) else 1)
+    base_name="Zephyra_Glider_L_Base" if side<0 else "Zephyra_Glider_R_Base"
+    tip_name="Zephyra_Glider_L_Tip" if side<0 else "Zephyra_Glider_R_Tip"
+    obj=create_mesh_object("Zephyra | "+("Left" if side<0 else "Right")+" wind-glider",verts,faces,
+                           [mats["membrane"],mats["aqua"]],collection,
+                           {base_name:wbase,tip_name:wtip},rig,mids)
+    solid=obj.modifiers.new("Membrane micro-thickness","SOLIDIFY")
+    solid.thickness=.009
+    solid.offset=0
+    smooth=obj.modifiers.new("Membrane smoothness","SUBSURF")
+    smooth.levels=1
+    smooth.render_levels=1
+    return obj
+
+def add_curve(name, points, radius, material, collection, rig, bone_name):
+    cu=bpy.data.curves.new(name+"_Curve","CURVE")
+    cu.dimensions="3D"; cu.resolution_u=20
+    cu.bevel_depth=radius; cu.bevel_resolution=4
+    sp=cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(points)-1)
+    for p,bp in zip(points,sp.bezier_points):
+        bp.co=p; bp.handle_left_type="AUTO"; bp.handle_right_type="AUTO"
+    obj=bpy.data.objects.new(name,cu)
+    collection.objects.link(obj)
+    obj.data.materials.append(material)
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    obj=bpy.context.object
+    obj.name=name
+    for poly in obj.data.polygons: poly.use_smooth=True
+    vg=obj.vertex_groups.new(name=bone_name)
+    vg.add(list(range(len(obj.data.vertices))),1.0,"REPLACE")
+    mod=obj.modifiers.new("Zephyra | accessory rig","ARMATURE")
+    mod.object=rig
+    obj["wildhaven_custom_asset"]=True
+    return obj
+
+def add_crystal(collection, rig, mats):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1,location=(0,-.258,.512))
+    crystal=bpy.context.object
+    crystal.name="Zephyra | Heart of the Gale"
+    crystal.scale=(.035,.020,.050)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    crystal.data.materials.append(mats["crystal"])
+    for p in crystal.data.polygons: p.use_smooth=False
+    collection.objects.link(crystal)
+    for c in list(crystal.users_collection):
+        if c!=collection: c.objects.unlink(crystal)
+    vg=crystal.vertex_groups.new(name="head")
+    vg.add(list(range(len(crystal.data.vertices))),1,"REPLACE")
+    mod=crystal.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
+    # A small aged-gold bezel behind the crystal.
+    bpy.ops.mesh.primitive_torus_add(major_radius=.035,minor_radius=.004,major_segments=32,minor_segments=8,
+                                     location=(0,-.251,.508),rotation=(math.radians(90),0,0))
+    bezel=bpy.context.object
+    bezel.name="Zephyra | crystal gold bezel"
+    bezel.data.materials.append(mats["gold"])
+    collection.objects.link(bezel)
+    for c in list(bezel.users_collection):
+        if c!=collection: c.objects.unlink(bezel)
+    vg=bezel.vertex_groups.new(name="head")
+    vg.add(list(range(len(bezel.data.vertices))),1,"REPLACE")
+    mod=bezel.modifiers.new("Zephyra | head follow","ARMATURE"); mod.object=rig
+    return [crystal,bezel]
+
+def color_grade_source():
+    """Warm, slightly desaturate the orange fox coat without replacing its 2K texture."""
+    changed=[]
+    for material in bpy.data.materials:
+        if material.name.lower() not in {"fox","material"} or not material.use_nodes:
+            continue
+        nodes=material.node_tree.nodes
+        links=material.node_tree.links
+        bs=nodes.get("Principled BSDF")
+        if not bs: continue
+        source=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image),None)
+        if source and not any(n.bl_idname=="ShaderNodeHueSaturation" and n.label=="Wildhaven fur grade" for n in nodes):
+            hue=nodes.new("ShaderNodeHueSaturation")
+            hue.label="Wildhaven fur grade"
+            hue.name="Wildhaven fur grade"
+            hue.inputs["Hue"].default_value=.515
+            hue.inputs["Saturation"].default_value=.84
+            hue.inputs["Value"].default_value=1.03
+            hue.location=(source.location.x+240,source.location.y)
+            links.new(source.outputs["Color"],hue.inputs["Color"])
+            # Replace only the image-to-base-color link; preserve all other original texture channels.
+            for link in list(bs.inputs["Base Color"].links):
+                links.remove(link)
+            links.new(hue.outputs["Color"],bs.inputs["Base Color"])
+        changed.append(material.name)
+    return changed
+
+def create_actions(rig):
+    rig.animation_data_create()
+    # Use non-conflicting, additive actions that animate only the new appendages
+    # (the imported source remains in its own actions/NLA strips).
+    def make(name,frames,poses):
+        act=bpy.data.actions.new(name)
+        rig.animation_data.action=act
+        for frame,pose in zip(frames,poses):
+            bpy.context.scene.frame_set(frame)
+            for bn,rot in pose.items():
+                pb=rig.pose.bones.get(bn)
+                if pb:
+                    pb.rotation_mode="XYZ"
+                    pb.rotation_euler=rot
+                    pb.keyframe_insert(data_path="rotation_euler",frame=frame,group=bn)
+        track=rig.animation_data.nla_tracks.new()
+        track.name=name
+        strip=track.strips.new(name,frames[0],act)
+        strip.name=name
+        strip.action_frame_start=frames[0]
+        strip.action_frame_end=frames[-1]
+    make("Zephyra_Glide",[1,12,24],[
+        {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
+         "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
+         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_R_Base":(-.12,0,.08)},
+        {"Zephyra_Glider_L_Base":(0,0,-.72),"Zephyra_Glider_R_Base":(0,0,.72),
+         "Zephyra_Glider_L_Tip":(0,0,-.25),"Zephyra_Glider_R_Tip":(0,0,.25),
+         "Zephyra_Tail_L_Base":(.20,0,-.16),"Zephyra_Tail_R_Base":(-.20,0,.16)},
+        {"Zephyra_Glider_L_Base":(0,0,-.20),"Zephyra_Glider_R_Base":(0,0,.20),
+         "Zephyra_Glider_L_Tip":(0,0,-.12),"Zephyra_Glider_R_Tip":(0,0,.12),
+         "Zephyra_Tail_L_Base":(.12,0,-.08),"Zephyra_Tail_R_Base":(-.12,0,.08)}
+    ])
+    make("Zephyra_Bond",[1,10,20,30],[
+        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_R_Base":(0,0,.08)},
+        {"head":(-.10,0,.10),"Zephyra_Tail_L_Base":(.10,0,-.16),"Zephyra_Tail_R_Base":(-.10,0,.16)},
+        {"head":(.04,0,-.04),"Zephyra_Tail_L_Base":(-.10,0,-.08),"Zephyra_Tail_R_Base":(.10,0,.08)},
+        {"head":(0,0,0),"Zephyra_Tail_L_Base":(0,0,-.08),"Zephyra_Tail_R_Base":(0,0,.08)}
+    ])
+    rig.animation_data.action=None
+    for track in rig.animation_data.nla_tracks:
+        track.mute=False
+    bpy.context.scene.frame_set(1)
+
+def render_setup(scene,studio):
+    scene.render.engine="BLENDER_EEVEE"
+    engines={e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE_NEXT" in engines: scene.render.engine="BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x=1400; scene.render.resolution_y=1400; scene.render.resolution_percentage=100
+    scene.render.image_settings.file_format="PNG"
+    scene.render.image_settings.color_mode="RGBA"
+    scene.render.image_settings.compression=18
+    scene.view_settings.view_transform="AgX"
+    scene.render.film_transparent=False
+    scene.camera=None
+    world=scene.world or bpy.data.worlds.new("Wildhaven | Zephyra portrait studio")
+    scene.world=world; world.use_nodes=True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value=(.028,.055,.082,1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.38
+    floor_mat=mat("Studio | deep forest slate",(.025,.055,.067),.84)
+    bpy.ops.mesh.primitive_plane_add(size=8,location=(0,0,-.012))
+    floor=bpy.context.object; floor.name="STUDIO_ONLY | Ground"
+    floor.data.materials.append(floor_mat); studio.objects.link(floor)
+    for c in list(floor.users_collection):
+        if c!=studio:c.objects.unlink(floor)
+    def area(name,loc,power,size,color,target):
+        d=bpy.data.lights.new(name,"AREA"); d.energy=power; d.shape="DISK"; d.size=size; d.color=color
+        o=bpy.data.objects.new(name,d); studio.objects.link(o); o.location=loc
+        o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
+    target=(0,.13,.30)
+    area("KEY | warm sculpting softbox",(2.0,-2.2,2.2),650,1.8,(1,.78,.58),target)
+    area("FILL | sky cyan",(-2.0,-1.0,1.35),430,2.2,(.42,.72,1),target)
+    area("RIM | teal edge",(0,2.0,1.7),800,1.2,(.22,.92,.88),target)
+    area("TOP | soft warm",(0,.0,2.8),350,2.4,(1,.92,.78),target)
+    def cam(name,loc,lens=75):
+        d=bpy.data.cameras.new(name); o=bpy.data.objects.new(name,d); studio.objects.link(o)
+        o.location=loc; o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
+        d.lens=lens; return o
+    cams={
+      "three_quarter":cam("CAM | Zephyra Hero 3Q",(1.45,-1.75,.92),78),
+      "front":cam("CAM | Zephyra Front",(0,-2.05,.78),78),
+      "side":cam("CAM | Zephyra Side",(2.0,.18,.76),78),
+      "back":cam("CAM | Zephyra Back",(0,2.0,.78),78),
+      "portrait":cam("CAM | Zephyra Portrait",(1.00,-1.20,.70),88)
+    }
+    return cams
+
+def main():
+    a=arguments()
+    out=Path(a.out).resolve(); out.mkdir(parents=True,exist_ok=True)
+    source=Path(a.source).resolve()
+    if not source.exists(): raise FileNotFoundError(source)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene=bpy.context.scene
+    char=bpy.data.collections.new("ZEPHYRA V3 | Character")
+    scene.collection.children.link(char)
+    studio=bpy.data.collections.new("STUDIO ONLY | Never export")
+    scene.collection.children.link(studio)
+    bpy.context.view_layer.active_layer_collection=bpy.context.view_layer.layer_collection.children[char.name]
+    bpy.ops.import_scene.gltf(filepath=str(source))
+    imported=list(scene.objects)
+    for obj in imported:
+        for old in list(obj.users_collection):
+            if old!=char:
+                old.objects.unlink(obj)
+        if char not in obj.users_collection:
+            char.objects.link(obj)
+    rigs=[o for o in imported if o.type=="ARMATURE"]
+    meshes=[o for o in imported if o.type=="MESH"]
+    if len(rigs)!=1 or not meshes:
+        raise RuntimeError(f"Expected one armature and skinned mesh(es), got {len(rigs)} armatures / {len(meshes)} meshes")
+    rig=rigs[0]
+    # Drop the imported empty camera/light/studio residue but keep every character mesh.
+    for obj in list(imported):
+        if obj.type not in {"MESH","ARMATURE"}:
+            bpy.data.objects.remove(obj,do_unlink=True)
+    texture_grade=color_grade_source()
+    # New appendage bones use world-space coordinates converted to armature local.
+    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.12,.278),(-.13,.34,.34),"hips")
+    add_bone(rig,"Zephyra_Tail_L_Tip",(-.13,.34,.34),(-.275,.61,.465),"Zephyra_Tail_L_Base")
+    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.12,.278),(.13,.34,.34),"hips")
+    add_bone(rig,"Zephyra_Tail_R_Tip",(.13,.34,.34),(.275,.61,.465),"Zephyra_Tail_R_Base")
+    add_bone(rig,"Zephyra_Glider_L_Base",(-.065,-.045,.345),(-.34,.06,.405),"chest")
+    add_bone(rig,"Zephyra_Glider_L_Tip",(-.34,.06,.405),(-.555,.17,.45),"Zephyra_Glider_L_Base")
+    add_bone(rig,"Zephyra_Glider_R_Base",(.065,-.045,.345),(.34,.06,.405),"chest")
+    add_bone(rig,"Zephyra_Glider_R_Tip",(.34,.06,.405),(.555,.17,.45),"Zephyra_Glider_R_Base")
+    mats={
+      "tail":mat("ZEPHYRA | deep wind-jade",(.018,.20,.22),.39,.10),
+      "aqua":mat("ZEPHYRA | luminous airstream",(.12,.63,.67),.28,.12,(.035,.24,.26),.26),
+      "membrane":mat("ZEPHYRA | glider jade membrane",(.025,.26,.28),.42,.08),
+      "crystal":mat("ZEPHYRA | heart of the gale",(.11,.72,.78),.18,.2,(.05,.42,.48),1.1),
+      "gold":mat("ZEPHYRA | weathered sun-bronze",(.64,.38,.14),.34,.56)
+    }
+    custom=[]
+    custom.append(create_tail_feather(-1,char,rig,mats))
+    custom.append(create_tail_feather(1,char,rig,mats))
+    custom.append(create_wing(-1,char,rig,mats))
+    custom.append(create_wing(1,char,rig,mats))
+    add_curve("Zephyra | left glider gold vein",[(-.07,-.04,.37),(-.25,.015,.43),(-.43,.105,.47),(-.54,.17,.45)],.004,mats["gold"],char,rig,"Zephyra_Glider_L_Base")
+    add_curve("Zephyra | right glider gold vein",[(.07,-.04,.37),(.25,.015,.43),(.43,.105,.47),(.54,.17,.45)],.004,mats["gold"],char,rig,"Zephyra_Glider_R_Base")
+    add_curve("Zephyra | chest wind sigil",[(-.035,-.218,.32),(0,-.23,.35),(.035,-.218,.32)],.007,mats["gold"],char,rig,"chest")
+    custom.extend(add_crystal(char,rig,mats))
+    create_actions(rig)
+    # Non-destructive export LOD on the imported skinned body; source .blend retains
+    # the untouched high-quality master and modifier is evaluated for GLB output.
+    source_triangles=0
+    for obj in meshes:
+        source_triangles += sum(max(0,len(p.vertices)-2) for p in obj.data.polygons)
+    # source is 60K triangles. Use mild decimation first to preserve the texture silhouette.
+    decimate_ratios=[]
+    for obj in meshes:
+        dec=obj.modifiers.new("Wildhaven mobile LOD | non-destructive","DECIMATE")
+        dec.ratio=.58
+        dec.use_collapse_triangulate=True
+        decimate_ratios.append(dec.ratio)
+    scene.frame_set(1)
+    cams=render_setup(scene,studio)
+    # Hero preview with the head and three-tail silhouette visible.
+    renders=[]
+    for name,cam in cams.items():
+        scene.camera=cam
+        scene.render.filepath=str(out/f"zephyra_v3_{name}.png")
+        bpy.ops.render.render(write_still=True)
+        renders.append(f"zephyra_v3_{name}.png")
+    blend=out/"Zephyra_Character_V3.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
+    # Export only character mesh + rig; exclude floor, cameras and studio lights.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in list(char.objects):
+        if obj.type in {"MESH","ARMATURE"}:
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active=rig
+    glb=out/"zephyra_character_v3.glb"
+    bpy.ops.export_scene.gltf(filepath=str(glb),export_format="GLB",use_selection=True,
+        export_animations=True,export_skins=True,export_materials="EXPORT",
+        export_nla_strips=True,export_force_sampling=True)
+    if not glb.exists() or glb.stat().st_size<25000:
+        raise RuntimeError("GLB export missing or unexpectedly small")
+    # Read GLB JSON chunk to verify exported clips and meshes.
+    raw=glb.read_bytes()
+    if raw[:4]!=b"glTF": raise RuntimeError("Exported file is not a GLB")
+    jlen=int.from_bytes(raw[12:16],"little")
+    gltf=json.loads(raw[20:20+jlen].decode("utf-8"))
+    animation_names=[a.get("name","<unnamed>") for a in gltf.get("animations",[])]
+    node_names=[n.get("name","") for n in gltf.get("nodes",[])]
+    required=["Zephyra_Tail_L_Base","Zephyra_Tail_R_Base","Zephyra_Glider_L_Base","Zephyra_Glider_R_Base"]
+    missing=[n for n in required if n not in node_names]
+    if missing: raise RuntimeError(f"GLB lost custom bones: {missing}")
+    if len(gltf.get("skins",[]))<1: raise RuntimeError("GLB contains no skins")
+    if not any("Glide" in n for n in animation_names): raise RuntimeError(f"Custom Glide clip missing: {animation_names}")
+    # Copy original model and record attribution so source stays traceable.
+    source_copy=out/"Bake3D_Fox_Source_CC_BY_4.0.glb"
+    source_copy.write_bytes(source.read_bytes())
+    report={
+      "status":"passed",
+      "asset":"Zephyra V3 — licensed organic base + Wildhaven redesign",
+      "fidelity_tier":"custom_stylized_character_pass_candidate_requires_visual_and_gameplay_review",
+      "source_asset":"Fox by Bake3D",
+      "source_url":"https://bake3d.ai",
+      "license":"CC BY 4.0",
+      "attribution":"Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
+      "source_triangles":source_triangles,
+      "mobile_decimate_ratio":decimate_ratios,
+      "source_mesh_count":len(meshes),
+      "custom_mesh_count":sum(1 for o in char.objects if o.type=="MESH")-len(meshes),
+      "bone_count":len(rig.data.bones),
+      "custom_bones":required,
+      "skin_count":len(gltf.get("skins",[])),
+      "gltf_animation_names":animation_names,
+      "gltf_mesh_count":len(gltf.get("meshes",[])),
+      "gltf_material_count":len(gltf.get("materials",[])),
+      "source_texture_grade":texture_grade,
+      "render_previews":renders,
+      "glb_bytes":glb.stat().st_size,
+      "blend_bytes":blend.stat().st_size,
+      "glb_sha256":hashlib.sha256(raw).hexdigest(),
+      "notes":[
+        "The organic skinned Bake3D fox body and original texture are retained as the base.",
+        "Two new articulated side plumes make a three-tail silhouette with the original rear plume.",
+        "Two new articulated wind-glider membranes, gold veins and forehead crystal establish Zephyra identity.",
+        "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
+      ]
+    }
+    (out/"zephyra_v3_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    print(json.dumps(report,indent=2,ensure_ascii=False))
+if __name__=="__main__":
+    main()
