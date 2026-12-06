@@ -33,20 +33,22 @@ test('Zephyra is a valid, self-contained glTF 2.0 binary', () => {
   assert.equal(document.scenes.length, 1);
 });
 
-test('Zephyra has the authored rig root, deform bones and truly skinned meshes', () => {
+test('Zephyra V5 exposes one Babylon root, its authored rig and truly skinned meshes', () => {
   const { document } = readGlb(canonicalPath);
   const nodeNames = new Set(document.nodes.map((node) => node.name));
   const requiredNodes = [
-    'Zephyra_Rig', 'root', 'spine', 'neck', 'head',
-    'front_left', 'front_right', 'hind_left', 'hind_right',
-    'tail_center', 'tail_left', 'tail_right', 'ear_left', 'ear_right',
-    'glider_left', 'glider_right',
+    'Zephyra_Rig', 'Armature', 'hips', 'spine0', 'spine1', 'neck', 'head',
+    'earL', 'earR', 'thighL0', 'thighR0',
+    'Zephyra_Tail_L_Base', 'Zephyra_Tail_Center_Base', 'Zephyra_Tail_R_Base',
+    'Zephyra_Glider_L_Base', 'Zephyra_Glider_R_Base',
   ];
   for (const name of requiredNodes) assert.ok(nodeNames.has(name), `missing node ${name}`);
 
   assert.equal(document.scenes[0].nodes.length, 1);
   const sceneRoot = document.nodes[document.scenes[0].nodes[0]];
   assert.equal(sceneRoot.name, 'Zephyra_Rig');
+  assert.ok(sceneRoot.children.includes(nodeNames.has('Armature') ? document.nodes.findIndex((node) => node.name === 'Armature') : -1));
+  assert.equal(document.extras?.wildhavenRuntimeContract, 'zephyra-v1');
 
   assert.ok(document.skins.length >= 1, 'a glTF skin is required');
   const skinnedNodes = document.nodes.filter((node) => node.skin !== undefined);
@@ -62,7 +64,7 @@ test('Zephyra has the authored rig root, deform bones and truly skinned meshes',
   }
 });
 
-test('all five Zephyra animation clips target valid nodes and channels', () => {
+test('all five Babylon runtime clips target valid nodes and channels', () => {
   const { document } = readGlb(canonicalPath);
   const names = document.animations.map((animation) => animation.name);
   for (const name of ['Idle', 'Walk', 'Sprint', 'Glide', 'Bond']) {
