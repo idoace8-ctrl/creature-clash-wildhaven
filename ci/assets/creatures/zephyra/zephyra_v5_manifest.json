@@ -1,7 +1,48 @@
 {
   "status": "passed",
-  "asset": "Zephyra V5 — licensed organic base + Wildhaven redesign",
-  "fidelity_tier": "custom_stylized_character_pass_candidate_requires_visual_and_gameplay_review",
+  "asset": "Zephyra V5.2 — anatomy, face and limb-transition refinement",
+  "version": "V5.2 Anatomy Pass",
+  "fidelity_tier": "anatomy_and_face_pass_candidate_requires_visual_and_gameplay_review",
+  "anatomy_refinement": {
+    "vertex_count": 41822,
+    "max_displacement_mm": 25.76,
+    "mean_displacement_mm": 10.21,
+    "bbox_before_m": [
+      -0.12236,
+      -0.39883,
+      -0.0,
+      0.12236,
+      0.39883,
+      0.65
+    ],
+    "bbox_after_m": [
+      -0.12468,
+      -0.40677,
+      0.00176,
+      0.12463,
+      0.39889,
+      0.65045
+    ],
+    "areas": [
+      "ribcage",
+      "waist taper",
+      "pelvis and haunches",
+      "shoulder transitions",
+      "upper forelimbs",
+      "upper hindlimbs",
+      "neck root",
+      "cheeks",
+      "muzzle bridge",
+      "eye sockets"
+    ],
+    "uvs_and_skin_weights_preserved": true
+  },
+  "face_refinement": {
+    "upper_orbital_ridges": 2,
+    "lower_eyelid_contours": 2,
+    "existing_authored_eye_texture_preserved": true,
+    "new_eye_geometry_added": false
+  },
   "source_asset": "Fox by Bake3D",
   "source_url": "https://bake3d.ai",
   "license": "CC BY 4.0",
@@ -60,14 +101,22 @@
       "reason": "not part of the skinned Bake3D character mesh"
     }
   ],
-  "custom_mesh_count": 17,
-  "bone_count": 39,
+  "custom_mesh_count": 33,
+  "bone_count": 42,
   "custom_bones": [
     "Zephyra_Tail_L_Base",
+    "Zephyra_Tail_L_Mid",
+    "Zephyra_Tail_L_Tip",
     "Zephyra_Tail_Center_Base",
+    "Zephyra_Tail_Center_Mid",
+    "Zephyra_Tail_Center_Tip",
     "Zephyra_Tail_R_Base",
+    "Zephyra_Tail_R_Mid",
+    "Zephyra_Tail_R_Tip",
     "Zephyra_Glider_L_Base",
-    "Zephyra_Glider_R_Base"
+    "Zephyra_Glider_L_Tip",
+    "Zephyra_Glider_R_Base",
+    "Zephyra_Glider_R_Tip"
   ],
   "skin_count": 1,
   "gltf_animation_names": [
@@ -75,10 +124,11 @@
     "Tail wag",
     "Walk",
     "Zephyra_Bond",
-    "Zephyra_Glide"
+    "Zephyra_Glide",
+    "Zephyra_Tail_Wag"
   ],
-  "gltf_mesh_count": 18,
-  "gltf_material_count": 6,
+  "gltf_mesh_count": 34,
+  "gltf_material_count": 9,
   "source_texture_grade": [
     "fox"
   ],
@@ -89,18 +139,22 @@
     "zephyra_v5_back.png",
     "zephyra_v5_portrait.png"
   ],
-  "glb_bytes": 3550252,
-  "blend_bytes": 13530576,
-  "glb_sha256": "dcb5adc5ca61b558407d01e67a84ccd645d35bf833d0212bb3ae0098ecea92f6",
+  "glb_bytes": 4651100,
+  "blend_bytes": 16431216,
+  "glb_sha256": "59fbfb7483b1714698d8ef52698d8797d6ca7d86617858a6482d0b819cfbd013",
   "notes": [
     "The organic skinned Bake3D fox body and original texture are retained as the base.",
-    "V4 visual pass enlarges and separates the two wind-tail plumes, refines the glider silhouette, adds four membrane ribs per side and tighter hero framing.",
-    "Three separately articulated wind plumes form a visible fan behind the fox.",
+    "V5.2 reshapes the ribcage, waist, pelvis, shoulders and upper limbs while preserving UVs and skin weights.",
+    "V5.2 adds cheek, muzzle-bridge and orbital-area geometry refinements while preserving the authored eye texture.",
+    "V5.2 adds subtle upper orbital ridges and lower eyelid contours weighted to the head bone.",
+    "V5.1 replaces the flat sail-like tail plumes with three volumetric, UV-mapped, smooth cross-section wind tails.",
+    "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
+    "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
     "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
     "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
-  "runtime_glb_bytes": 3562560,
-  "runtime_glb_sha256": "b947585ffbe73a9d933cc0f2963969a3448fd57097ca72662240564e845ade79",
+  "runtime_glb_bytes": 4664352,
+  "runtime_glb_sha256": "afd32ecb9585a595c5d8d06ef2269cf3e009fb0ccf7af657de4cd3119c9ef6cf",
   "runtime_contract": "zephyra-v1"
 }
