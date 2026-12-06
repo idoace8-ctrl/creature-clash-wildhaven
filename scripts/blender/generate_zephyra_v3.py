@@ -396,11 +396,34 @@ def main():
                 old.objects.unlink(obj)
         if char not in obj.users_collection:
             char.objects.link(obj)
-    imported_object_ids={o.as_pointer() for o in imported}
+    # The Bake3D source GLB contains exactly one skinned mesh named "model".
+    # Blender's import context can leave behind a default, unskinned Icosphere
+    # that is not present in the source GLB. Remove only non-skinned mesh helpers;
+    # never touch the original skinned character mesh.
     rigs=[o for o in imported if o.type=="ARMATURE"]
     meshes=[o for o in imported if o.type=="MESH"]
-    if len(rigs)!=1 or not meshes:
-        raise RuntimeError(f"Expected one armature and skinned mesh(es), got {len(rigs)} armatures / {len(meshes)} meshes")
+    if len(rigs)!=1:
+        raise RuntimeError(f"Expected one armature, got {len(rigs)}")
+    source_meshes=[]
+    discarded_import_helpers=[]
+    for obj in meshes:
+        has_armature_modifier=any(m.type=="ARMATURE" and m.object==rigs[0] for m in obj.modifiers)
+        has_skin_groups=len(obj.vertex_groups)>0
+        if has_armature_modifier and has_skin_groups:
+            source_meshes.append(obj)
+        else:
+            discarded_import_helpers.append({
+                "name":obj.name,
+                "dimensions":[round(float(v),5) for v in obj.dimensions],
+                "parent":obj.parent.name if obj.parent else None,
+                "reason":"not part of the skinned Bake3D character mesh"
+            })
+            bpy.data.objects.remove(obj,do_unlink=True)
+    if len(source_meshes)!=1:
+        raise RuntimeError(f"Expected exactly one skinned Bake3D character mesh after helper cleanup, got {len(source_meshes)}")
+    meshes=source_meshes
+    imported=[o for o in imported if o.name in bpy.data.objects]
+    imported_object_ids={o.as_pointer() for o in imported}
     source_mesh_ids={o.as_pointer() for o in meshes}
     source_triangles=sum(max(0,len(poly.vertices)-2) for obj in meshes for poly in obj.data.polygons)
     source_mesh_details=[{
@@ -512,6 +535,7 @@ def main():
       "mobile_decimate_ratio":decimate_ratios,
       "source_mesh_count":len(source_mesh_ids),
       "source_mesh_details":source_mesh_details,
+      "discarded_import_helpers":discarded_import_helpers,
       "custom_mesh_count":sum(1 for o in char.objects if o.type=="MESH")-len(meshes),
       "bone_count":len(rig.data.bones),
       "custom_bones":required,
