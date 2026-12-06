@@ -199,4 +199,21 @@ contract = replaceOnce(contract,
   'Graphics settings DOM contract');
 await write('tests/project-contract.test.mjs', contract);
 
+// Keep the Babylon 9 SceneLoader signature consistent with the existing Pages build fix.
+for (const relative of [
+  'src/creatures/AquorisAsset.ts',
+  'src/creatures/PyroclawAsset.ts',
+  'src/creatures/ZephyraCompanion.ts',
+]) {
+  let source = await read(relative);
+  const oldCall = 'SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)';
+  const newCall = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)";
+  if (!source.includes(oldCall)) throw new Error('Expected Babylon loader call missing: ' + relative);
+  source = source.replaceAll(oldCall, newCall);
+  await write(relative, source);
+}
+
+// TypeScript 7 requires a declaration for Vite's CSS side-effect import.
+await write('src/vite-env.d.ts', '/// <reference types="vite/client" />\\n');
+
 console.log('Foundation 0.8 desktop/mobile graphics and offline patch applied.');
