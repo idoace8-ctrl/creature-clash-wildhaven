@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - ".github/workflows/deploy-pages.yml"
   release:
     types:
       - published
@@ -74,9 +76,10 @@ jobs:
           new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
           for path in files:
               source = path.read_text()
-              if old not in source:
-                  raise SystemExit(f"Expected Babylon loader call not found: {path}")
-              path.write_text(source.replace(old, new))
+              if old in source:
+                  path.write_text(source.replace(old, new))
+              elif new not in source:
+                  raise SystemExit(f"Unexpected Babylon loader call in {path}; expected old or already-patched form.")
 
           Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
           PY
