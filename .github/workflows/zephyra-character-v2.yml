@@ -1,4 +1,4 @@
-name: Zephyra Character V3 Asset Pipeline
+name: Zephyra Character V3 Custom Production
 
 on:
   push:
@@ -6,41 +6,44 @@ on:
       - art/visual-master-v2
     paths:
       - ".github/workflows/zephyra-character-v2.yml"
-      - "scripts/blender/inspect_bake3d_fox_base.py"
+      - "scripts/blender/generate_zephyra_v3.py"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  inspect-base:
-    name: Download, inspect and render licensed creature base
+  build-zephyra:
+    name: Build and validate custom Zephyra V3
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
-      - name: Check out V2 art branch
+      - name: Check out isolated art branch
         uses: actions/checkout@v4
 
-      - name: Install Blender and headless rendering dependencies
+      - name: Install Blender and headless render dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1
 
-      - name: Download licensed animated fox source model
+      - name: Download licensed Bake3D fox source
         run: |
           set -euo pipefail
-          mkdir -p cloud_input cloud_output/zephyra-v3-base
+          mkdir -p cloud_input cloud_output/zephyra-v3
           curl --fail --location --retry 3 --retry-delay 2 \
             "https://bake3d.ai/samples/free/bake3d-fox-animated.glb" \
             --output cloud_input/bake3d-fox-animated.glb
           test -s cloud_input/bake3d-fox-animated.glb
-          file cloud_input/bake3d-fox-animated.glb
-          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v3-base/source_sha256.txt
+          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v3/source_sha256.txt
 
-      - name: Compile-check V3 import and inspection script
-        run: python3 -m py_compile scripts/blender/inspect_bake3d_fox_base.py
+      - name: Compile-check and verify Blender dependencies
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          python3 -m py_compile scripts/blender/generate_zephyra_v3.py
+          blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
-      - name: Import licensed model, inspect rig and render all sides
+      - name: Generate Zephyra V3 Blender source, GLB and renders
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -48,43 +51,38 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           blender --background --factory-startup --python-exit-code 1 \
-            --python scripts/blender/inspect_bake3d_fox_base.py -- \
+            --python scripts/blender/generate_zephyra_v3.py -- \
             --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
-            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v3-base"
+            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v3"
 
-      - name: Validate inspection package
+      - name: Validate deliverables and custom skeleton/animations
         run: |
           set -euo pipefail
-          test -s cloud_output/zephyra-v3-base/Zephyra_V3_Base_Inspection.blend
-          test -s cloud_output/zephyra-v3-base/Bake3D_Fox_Source_CC_BY_4.0.glb
-          test -s cloud_output/zephyra-v3-base/zephyra_v3_base_three_quarter.png
-          test -s cloud_output/zephyra-v3-base/zephyra_v3_base_front.png
-          test -s cloud_output/zephyra-v3-base/zephyra_v3_base_side.png
-          test -s cloud_output/zephyra-v3-base/zephyra_v3_base_back.png
+          test -s cloud_output/zephyra-v3/Zephyra_Character_V3.blend
+          test -s cloud_output/zephyra-v3/zephyra_character_v3.glb
+          test -s cloud_output/zephyra-v3/zephyra_v3_manifest.json
+          for view in three_quarter front side back portrait; do
+            test -s "cloud_output/zephyra-v3/zephyra_v3_${view}.png"
+          done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=Path("cloud_output/zephyra-v3-base/zephyra_v3_base_inspection.json")
+          p=Path("cloud_output/zephyra-v3/zephyra_v3_manifest.json")
           d=json.loads(p.read_text())
-          assert d["status"] == "inspection_passed", d
-          assert d["bone_count"] >= 20, d
-          assert d["mesh_count"] >= 1, d
-          assert len(d["animations"]) >= 2, d
-          print(json.dumps({
-            "status": d["status"],
-            "triangles_source_note": "See Bake3D viewer; source model is reported as 60k triangles",
-            "bone_count": d["bone_count"],
-            "bones": [b["name"] for b in d["bones"]],
-            "animations": d["animations"],
-            "dimensions": d["dimensions"],
-            "forward": d["forward"]
-          }, indent=2))
+          assert d["status"]=="passed", d
+          assert d["bone_count"]>=35, d
+          assert d["skin_count"]>=1, d
+          assert d["custom_mesh_count"]>=6, d
+          assert any("Glide" in n for n in d["gltf_animation_names"]), d
+          assert d["license"]=="CC BY 4.0", d
+          assert d["glb_bytes"]>25000, d
+          print(json.dumps(d,indent=2,ensure_ascii=False))
           PY
 
-      - name: Upload source inspection package
+      - name: Upload custom Zephyra V3 candidate package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-zephyra-v3-base-inspection
-          path: cloud_output/zephyra-v3-base/
+          name: wildhaven-zephyra-character-v3
+          path: cloud_output/zephyra-v3/
           if-no-files-found: error
           retention-days: 30
