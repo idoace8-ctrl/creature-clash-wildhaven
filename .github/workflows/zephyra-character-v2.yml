@@ -1,4 +1,4 @@
-name: Zephyra Character V5.3 Enhanced Anatomy
+name: Zephyra Character V5.4 Legendary Wind Fox
 
 on:
   push:
@@ -6,7 +6,6 @@ on:
       - art/visual-master-v2
       - art/visual-master-v2-anatomy
     paths:
-      - ".github/workflows/zephyra-character-v2.yml"
       - "scripts/blender/generate_zephyra_v3.py"
       - "scripts/blender/normalize_zephyra_glb.py"
       - "ci/foundation-overlays/zephyra-glb.test.mjs"
@@ -17,9 +16,9 @@ permissions:
 
 jobs:
   build-zephyra:
-    name: Build and validate Zephyra V5.3 enhanced anatomy
+    name: Build and validate Zephyra V5.4 legendary fox
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Check out isolated art branch
         uses: actions/checkout@v5
@@ -46,7 +45,7 @@ jobs:
           python3 -m py_compile scripts/blender/generate_zephyra_v3.py scripts/blender/normalize_zephyra_glb.py
           blender --background --factory-startup --python-expr "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
 
-      - name: Generate Zephyra V5.3 anatomical model, GLB and renders
+      - name: Generate Zephyra V5.4 legendary fox model, GLB and renders
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -116,7 +115,7 @@ jobs:
           test -s cloud_output/zephyra-v5/Zephyra_Character_V5.blend
           test -s cloud_output/zephyra-v5/zephyra_character_v5.glb
           test -s cloud_output/zephyra-v5/zephyra_v5_manifest.json
-          for view in three_quarter front side back portrait; do
+          for view in three_quarter front side back portrait legendary; do
             test -s "cloud_output/zephyra-v5/zephyra_v5_${view}.png"
           done
           python3 - <<'PY'
@@ -150,7 +149,7 @@ jobs:
       - name: Upload custom Zephyra V5 candidate package
         uses: actions/upload-artifact@v5
         with:
-          name: wildhaven-zephyra-character-v5-3-anatomy
+          name: wildhaven-zephyra-character-v5-4-legendary
           path: cloud_output/zephyra-v5/
           if-no-files-found: error
           retention-days: 30
