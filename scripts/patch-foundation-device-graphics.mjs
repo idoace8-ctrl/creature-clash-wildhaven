@@ -93,7 +93,7 @@ await write('src/app/GameApp.ts', app);
 let world = await read('src/world/WildhavenWorld.ts');
 world = replaceOnce(world,
   "import { GAME_CONFIG } from '../core/GameConfig';",
-  "import { GAME_CONFIG } from '../core/GameConfig';\nimport type { GraphicsProfile } from '../core/GraphicsProfile';",
+  "import type { GraphicsProfile } from '../core/GraphicsProfile';",
   'World graphics import');
 world = replaceOnce(world,
   'export function createWildhavenWorld(scene: Scene): WildhavenWorld {',
