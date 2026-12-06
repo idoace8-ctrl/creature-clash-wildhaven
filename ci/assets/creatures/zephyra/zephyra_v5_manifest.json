@@ -1,12 +1,23 @@
 {
   "status": "passed",
-  "asset": "Zephyra V5.3 — enhanced anatomy, integrated facial shaping and limb transitions",
-  "version": "V5.3 Anatomical Sculpt Pass",
-  "fidelity_tier": "enhanced_anatomy_candidate_requires_visual_and_gameplay_review",
+  "asset": "Zephyra V5.4 — Legendary Wind Fox",
+  "version": "V5.4 Legendary Fox Pass",
+  "fidelity_tier": "enhanced_fox_anatomy_and_layered_wind_wings_candidate_requires_visual_review",
+  "wing_design": {
+    "concept": "two large articulated wind-feather wings in Wildhaven teal/pearl palette",
+    "feathers_per_wing": 18,
+    "wing_bones_per_side": [
+      "Base",
+      "Mid",
+      "Tip"
+    ],
+    "flight_clip": "Zephyra_Legendary_Ascend",
+    "distinct_from_reference": "original Wildhaven wing silhouette; no direct tracing of the uploaded artwork"
+  },
   "anatomy_refinement": {
     "vertex_count": 41822,
-    "max_displacement_mm": 38.98,
-    "mean_displacement_mm": 17.514,
+    "max_displacement_mm": 52.74,
+    "mean_displacement_mm": 20.95,
     "bbox_before_m": [
       -0.12236,
       -0.39883,
@@ -16,27 +27,27 @@
       0.65
     ],
     "bbox_after_m": [
-      -0.12716,
-      -0.41272,
-      0.00368,
-      0.12724,
-      0.39948,
-      0.65107
+      -0.12678,
+      -0.4175,
+      0.00392,
+      0.12683,
+      0.40046,
+      0.65116
     ],
-    "sculpt_profile": "V5.3.1_symmetrical_primary_masses_face_and_limb_transitions",
+    "sculpt_profile": "V5.4_athletic_fox_anatomy_and_integrated_face",
     "areas": [
-      "ribcage expansion",
-      "waist taper",
-      "pelvis and gluteal mass",
-      "scapula and shoulder cap",
-      "upper forelimb muscle",
-      "upper hindlimb muscle",
-      "belly tuck",
+      "athletic ribcage",
+      "fox waist taper",
+      "pelvis and croup",
+      "scapula shoulder transition",
+      "upper forelimb",
+      "longer tapered lower limbs",
+      "upper hindlimb",
       "neck root",
       "cheek pads",
-      "muzzle bridge",
+      "tapered muzzle bridge",
       "orbital recess",
-      "upper brow ridge",
+      "brow transition",
       "lower jaw"
     ],
     "uvs_and_skin_weights_preserved": true
@@ -106,8 +117,8 @@
       "reason": "not part of the skinned Bake3D character mesh"
     }
   ],
-  "custom_mesh_count": 29,
-  "bone_count": 42,
+  "custom_mesh_count": 17,
+  "bone_count": 44,
   "custom_bones": [
     "Zephyra_Tail_L_Base",
     "Zephyra_Tail_L_Mid",
@@ -119,8 +130,10 @@
     "Zephyra_Tail_R_Mid",
     "Zephyra_Tail_R_Tip",
     "Zephyra_Glider_L_Base",
+    "Zephyra_Glider_L_Mid",
     "Zephyra_Glider_L_Tip",
     "Zephyra_Glider_R_Base",
+    "Zephyra_Glider_R_Mid",
     "Zephyra_Glider_R_Tip"
   ],
   "skin_count": 1,
@@ -130,10 +143,11 @@
     "Walk",
     "Zephyra_Bond",
     "Zephyra_Glide",
+    "Zephyra_Legendary_Ascend",
     "Zephyra_Tail_Wag"
   ],
-  "gltf_mesh_count": 30,
-  "gltf_material_count": 7,
+  "gltf_mesh_count": 18,
+  "gltf_material_count": 9,
   "source_texture_grade": [
     "fox"
   ],
@@ -142,24 +156,26 @@
     "zephyra_v5_front.png",
     "zephyra_v5_side.png",
     "zephyra_v5_back.png",
-    "zephyra_v5_portrait.png"
+    "zephyra_v5_portrait.png",
+    "zephyra_v5_legendary.png"
   ],
-  "glb_bytes": 4508476,
-  "blend_bytes": 16005888,
-  "glb_sha256": "db72745c08312fd217c75f5127f31f7ae5b6244102b034a26f4d34930e8d7919",
+  "glb_bytes": 4180512,
+  "blend_bytes": 15056212,
+  "glb_sha256": "422b33500df553da4e31b03d0605d2886415326df6ccd32e2ee20b109b6a780b",
   "notes": [
-    "The organic skinned Bake3D fox body and original texture are retained as the base.",
-    "V5.2 reshapes the ribcage, waist, pelvis, shoulders and upper limbs while preserving UVs and skin weights.",
-    "V5.2 adds cheek, muzzle-bridge and orbital-area geometry refinements while preserving the authored eye texture.",
-    "V5.2 adds subtle upper orbital ridges and lower eyelid contours weighted to the head bone.",
-    "V5.1 replaces the flat sail-like tail plumes with three volumetric, UV-mapped, smooth cross-section wind tails.",
+    "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
+    "V5.4 refines the natural fox silhouette: athletic ribcage, tucked waist, croup, shoulder transitions, longer lower-limb read and a tapered muzzle.",
+    "V5.4 keeps the face sculpt integrated into the original skinned mesh and preserves the authored eye texture.",
+    "V5.4 replaces oversized flat sail-like tail silhouettes with three shorter, rounded, separately articulated fox plumes.",
+    "V5.4 builds two broad, layered, volumetric wind-feather wings with 18 feather forms per side and base/mid/tip articulation.",
+    "V5.4 adds the Zephyra_Legendary_Ascend clip for a dramatic wing-spread airborne pose.",
     "Each tail has base, middle and tip deform bones with independently weighted vertices and animated motion.",
     "Four fine raised airstream filaments per tail add surface rhythm and help the three silhouettes read separately.",
     "Compact shoulder fins, luminous tail spines and a forehead wind crystal establish Zephyra identity.",
     "This is a custom production candidate, not yet accepted as final; validate in the Babylon game camera and on Android."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
-  "runtime_glb_bytes": 4521732,
-  "runtime_glb_sha256": "4b8fb3e3e359da3c13afdc2c01bc6b52fcb7b0ec5f1a9bacd58c3f516e792452",
+  "runtime_glb_bytes": 4194384,
+  "runtime_glb_sha256": "167c07ced45f6a6eda96cb5f5e4faa6d72415eac98137a3eb15cdd76a054f26b",
   "runtime_contract": "zephyra-v1"
 }
