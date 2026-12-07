@@ -710,8 +710,10 @@ def create_fur_material_maps(output_dir):
         bs=nodes.get("Principled BSDF")
         if not bs:
             continue
-        source_image=linked_image(bs,"Base Color")
-        source_node=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image==source_image),None)
+        source_node=next((link.from_node for link in list(bs.inputs["Base Color"].links)
+                           if link.from_node.bl_idname=="ShaderNodeTexImage"
+                           and link.from_node.image is not None),None)
+        source_image=source_node.image if source_node is not None else None
         if source_node is None or source_image is None:
             continue
         source_image.reload()
