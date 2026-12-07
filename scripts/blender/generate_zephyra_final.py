@@ -1315,6 +1315,14 @@ def apply_complete_pbr_materials():
         # image as base colour merely because it is the first image node.
         base_image=linked_image(old_bs,"Base Color") if old_bs else None
         normal_image=linked_image(old_bs,"Normal") if old_bs else None
+        # This semantic eye-glint material is deliberately a solid amber accent.
+        # Ignore any imported blank placeholder image and rebuild its albedo deterministically.
+        is_amber_eye_material=material.name.startswith("ZEPHYRA | amber eye glints")
+        if is_amber_eye_material:
+            diffuse=np.asarray((.94,.48,.12),dtype=np.float32)
+            base_image=None
+            if old_bs is not None:
+                old_bs.inputs["Base Color"].default_value=(.94,.48,.12,1.0)
         normal_strength=.42
         if old_bs:
             for link in list(old_bs.inputs["Normal"].links):
@@ -1372,6 +1380,8 @@ def apply_complete_pbr_materials():
 
         if base_image is None:
             fallback_color=np.asarray(diffuse,dtype=np.float32)
+            if is_amber_eye_material:
+                fallback_color=np.asarray((.94,.48,.12),dtype=np.float32)
             # Prefer the authored semantic colour stored by the detail-material
             # factory. Imported datablocks can retain a black placeholder node
             # even when their intended material colour is recorded correctly.
