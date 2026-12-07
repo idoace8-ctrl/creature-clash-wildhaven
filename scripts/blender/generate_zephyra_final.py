@@ -2190,8 +2190,8 @@ def main():
     source_copy.write_bytes(source.read_bytes())
     report={
       "status":"passed",
-      "asset":"Zephyra V7 — Final HD Character Candidate",
-      "version":"V7 Final Acceptance Pass",
+      "asset":"Zephyra V7.1 — Final HD Character Candidate",
+      "version":"V7.1 Visual and Animation QA Pass",
       "fidelity_tier":"foundation_hd_pbr_character_candidate_requires_gameplay_visual_review",
       "wing_design":{
         "concept":"two large articulated wind-feather wings in Wildhaven teal/pearl palette",
@@ -2231,11 +2231,12 @@ def main():
       "pc_glb":pc_report,
       "mobile_glb":mobile_report,
       "hd_quality_gate":{
-        "required_meshes":100,"required_materials":12,"required_embedded_images":30,
+        "required_meshes":20,"required_materials":12,"required_embedded_images":30,
         "pc_passed":pc_report["mesh_count"]>=20 and pc_report["material_count"]>=12 and pc_report["embedded_image_count"]>=30 and pc_report["full_pbr_material_count"]==pc_report["material_count"] and pc_report["uv_mesh_count"]==pc_report["mesh_count"],
         "mobile_passed":mobile_report["mesh_count"]>=20 and mobile_report["material_count"]>=12 and mobile_report["embedded_image_count"]>=30 and mobile_report["full_pbr_material_count"]==mobile_report["material_count"] and mobile_report["uv_mesh_count"]==mobile_report["mesh_count"]
       },
-      "detail_mesh_count":len(signature_details),
+      "legacy_v6_overlay_mesh_count":len(signature_details),
+      "generated_detail_mesh_count":len(generated_meshes),
       "signature_details":{
         "original_source_eye_texture_preserved":True,
         "duplicate_eye_overlay_meshes":False,
