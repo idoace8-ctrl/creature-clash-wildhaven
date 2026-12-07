@@ -1137,12 +1137,18 @@ def apply_complete_pbr_materials():
             # instead of silently skipping their PBR maps.
             bs=nodes.new("ShaderNodeBsdfPrincipled")
             bs.location=(180,120)
-            output=next((node for node in nodes if node.bl_idname=="ShaderNodeOutputMaterial"),None)
-            if output is None:
-                output=nodes.new("ShaderNodeOutputMaterial")
-                output.location=(480,120)
-            if not any(link.from_node==bs for link in output.inputs["Surface"].links):
-                links.new(bs.outputs["BSDF"],output.inputs["Surface"])
+        # Some source accessories have shader groups/mix nodes connected to Material Output.
+        # The glTF exporter only serializes the active Principled PBR path reliably, so
+        # explicitly route the canonical material through this BSDF for every material.
+        outputs=[node for node in nodes if node.bl_idname=="ShaderNodeOutputMaterial"]
+        if not outputs:
+            output=nodes.new("ShaderNodeOutputMaterial")
+            output.location=(480,120)
+            outputs=[output]
+        for output in outputs:
+            for surface_link in list(output.inputs["Surface"].links):
+                links.remove(surface_link)
+            links.new(bs.outputs["BSDF"],output.inputs["Surface"])
         seed=material_index+1
         pattern=(np.sin((xx+seed*7)*.19)*np.cos((yy-seed*11)*.17)*.5+
                  np.sin((xx+yy+seed*13)*.071)*.25)
@@ -1633,17 +1639,22 @@ def main():
                     triangle_count+=doc["accessors"][primitive["indices"]]["count"]//3
         images=doc.get("images",[])
         embedded_images=sum(1 for image in images if image.get("bufferView") is not None or str(image.get("uri","")).startswith("data:"))
-        full_pbr=sum(1 for material in mats_export
-            if material.get("pbrMetallicRoughness",{}).get("baseColorTexture")
-            and material.get("pbrMetallicRoughness",{}).get("metallicRoughnessTexture")
-            and material.get("normalTexture"))
+        pbr_missing=[]
+        for material in mats_export:
+            pbr=material.get("pbrMetallicRoughness",{})
+            missing=[]
+            if not pbr.get("baseColorTexture"): missing.append("baseColorTexture")
+            if not pbr.get("metallicRoughnessTexture"): missing.append("metallicRoughnessTexture")
+            if not material.get("normalTexture"): missing.append("normalTexture")
+            if missing: pbr_missing.append({"material":material.get("name","<unnamed>"),"missing":missing})
+        full_pbr=len(mats_export)-len(pbr_missing)
         uv_meshes=sum(1 for mesh_data in doc.get("meshes",[])
             if all("TEXCOORD_0" in primitive.get("attributes",{}) for primitive in mesh_data.get("primitives",[])))
         return {"file":path.name,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),
                 "bone_count":len(doc["skins"][0]["joints"]),"animations":animations,
                 "mesh_count":len(doc.get("meshes",[])),"material_count":len(mats_export),
                 "embedded_image_count":embedded_images,"full_pbr_material_count":full_pbr,
-                "uv_mesh_count":uv_meshes,"triangle_count":triangle_count,
+                "pbr_missing_materials":pbr_missing,"uv_mesh_count":uv_meshes,"triangle_count":triangle_count,
                 "has_fur_normal_map":has_normal,"has_authored_albedo":has_albedo}
 
     pc_report=inspect_glb(pc_glb)
@@ -1664,7 +1675,7 @@ def main():
         if profile["embedded_image_count"]<30:
             raise RuntimeError(f"{profile['file']} embedded PBR image gate failed: {profile['embedded_image_count']}/30")
         if profile["full_pbr_material_count"]!=profile["material_count"]:
-            raise RuntimeError(f"{profile['file']} complete PBR maps missing on {profile['full_pbr_material_count']}/{profile['material_count']} materials")
+            raise RuntimeError(f"{profile['file']} complete PBR maps missing on {profile['full_pbr_material_count']}/{profile['material_count']} materials: {profile['pbr_missing_materials']}")
         if profile["uv_mesh_count"]!=profile["mesh_count"]:
             raise RuntimeError(f"{profile['file']} UV gate failed: {profile['uv_mesh_count']}/{profile['mesh_count']} meshes")
     for clip in ("Zephyra_Glide","Zephyra_Legendary_Ascend","Zephyra_Sprint","Zephyra_Bond"):
