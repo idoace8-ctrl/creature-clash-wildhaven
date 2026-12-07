@@ -1255,20 +1255,71 @@ def ensure_mesh_uvs(character_collection):
         obj.select_set(False)
 
 def generated_image(name, rgba, width, height, non_color=False):
-    """Create a generated map, save it as PNG, then pack it for reliable GLB embedding."""
+    """Create, disk-roundtrip, verify and pack an export-safe glTF image."""
     import tempfile
+    pixels=np.ascontiguousarray(rgba,dtype=np.float32)
+    if pixels.shape!=(height,width,4):
+        raise ValueError(f"Invalid RGBA shape for {name}: {pixels.shape}")
+    expected_mean=float(pixels[:,:,:3].mean())
+    if not np.isfinite(pixels).all() or expected_mean<.0001:
+        raise ValueError(f"Refusing to create blank/non-finite image {name}: mean={expected_mean:.6f}")
+
     image=bpy.data.images.new(name,width=width,height=height,alpha=True,float_buffer=False)
-    image.pixels.foreach_set(np.asarray(rgba,dtype=np.float32).reshape(-1))
-    image.update()
     image.colorspace_settings.name="Non-Color" if non_color else "sRGB"
+    image.pixels.foreach_set(pixels.reshape(-1))
+    image.update()
     safe="".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)
     texture_dir=Path(tempfile.gettempdir())/"wildhaven_zephyra_v7_textures"
     texture_dir.mkdir(parents=True,exist_ok=True)
-    image.filepath_raw=str(texture_dir/(safe+".png"))
+    filepath=texture_dir/(safe+".png")
+    image.filepath_raw=str(filepath)
     image.file_format="PNG"
     image.save()
-    image.pack()
-    return image
+
+    # Use the PNG on disk as the authoritative image source. Blender 4.0 can
+    # retain a stale generated-image buffer after Pack; reloading the saved PNG
+    # avoids embedding a black packed placeholder.
+    if not filepath.exists() or filepath.stat().st_size<128:
+        raise RuntimeError(f"Generated texture was not saved: {filepath}")
+    saved=bpy.data.images.load(str(filepath),check_existing=False)
+    saved.name=name+"_DiskVerified"
+    saved.colorspace_settings.name="Non-Color" if non_color else "sRGB"
+    verify=np.empty(width*height*4,dtype=np.float32)
+    saved.pixels.foreach_get(verify)
+    verified=verify.reshape((height,width,4))[:,:,:3]
+    verified_mean=float(verified.mean())
+    verified_max=float(verified.max())
+    if verified_mean<.0001 or verified_max<.001:
+        raise RuntimeError(
+            f"Saved PNG pixels are blank for {name}: expected={expected_mean:.4f}, "
+            f"reloaded_mean={verified_mean:.4f}, reloaded_max={verified_max:.4f}, "
+            f"path={filepath}"
+        )
+    saved.pack()
+    packed=np.empty(width*height*4,dtype=np.float32)
+    saved.pixels.foreach_get(packed)
+    packed_rgb=packed.reshape((height,width,4))[:,:,:3]
+    if float(packed_rgb.mean())<.0001 or float(packed_rgb.max())<.001:
+        # Keep the disk-backed PNG as the source if packing produces a blank buffer.
+        try:
+            saved.unpack(method="USE_ORIGINAL")
+        except Exception:
+            pass
+        saved.filepath=str(filepath)
+        saved.filepath_raw=str(filepath)
+        saved.packed_file=None
+        post=np.empty(width*height*4,dtype=np.float32)
+        saved.pixels.foreach_get(post)
+        post_rgb=post.reshape((height,width,4))[:,:,:3]
+        if float(post_rgb.mean())<.0001 or float(post_rgb.max())<.001:
+            raise RuntimeError(f"Texture became blank after packing/unpacking: {name}")
+    # The original generated datablock is no longer needed; consumers receive
+    # the disk-verified image that is safe to embed into a GLB.
+    try:
+        bpy.data.images.remove(image,do_unlink=True)
+    except Exception:
+        pass
+    return saved
 
 def collect_exported_materials(character_collection):
     """Return only materials referenced by actual mesh faces in the exported character."""
