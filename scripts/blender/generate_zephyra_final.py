@@ -1826,13 +1826,8 @@ def main():
       "eye":mat("ZEPHYRA | amber eye glints",(.94,.48,.12),.22,.20,(.16,.055,.008),.12),
       "paw":mat("ZEPHYRA | warm paw pads",(.25,.095,.055),.72,.0),
     }
-    # Replace imported blank amber-eye placeholder slots with the freshly authored
-    # amber material. This prevents orphan source datablocks from entering the face-used
-    # export list while preserving the intended amber eye accent on the character.
-    replaced_amber_slots=[
-        entry for entry in material_slot_replacements
-        if entry["canonical_material"].startswith("ZEPHYRA | amber eye glints")
-    ]
+    # This report is populated after all canonical material slot replacements.
+    replaced_amber_slots=[]
 
     mats["fur_light"]=mats["fur_cream"]
     mats["ear"]=mats["ear_highlight"]
@@ -1861,6 +1856,10 @@ def main():
                     mesh_object.data.materials[slot_index]=canonical
                     break
     print("Rebound authored Zephyra material slots:",json.dumps(material_slot_replacements))
+    replaced_amber_slots=[
+        entry for entry in material_slot_replacements
+        if entry["canonical_material"].startswith("ZEPHYRA | amber eye glints")
+    ]
     # The imported Bake3D source can retain an unused/original material with
     # the same semantic name as this authored accent. Give every matching
     # datablock the intended amber colour so a blank placeholder image can be
