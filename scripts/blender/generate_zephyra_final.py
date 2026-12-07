@@ -1115,125 +1115,187 @@ def ensure_mesh_uvs(character_collection):
         obj.select_set(False)
 
 def generated_image(name, rgba, width, height, non_color=False):
+    """Create a generated map, save it as PNG, then pack it for reliable GLB embedding."""
+    import tempfile
     image=bpy.data.images.new(name,width=width,height=height,alpha=True,float_buffer=False)
     image.pixels.foreach_set(np.asarray(rgba,dtype=np.float32).reshape(-1))
-    if non_color:
-        image.colorspace_settings.name="Non-Color"
+    image.colorspace_settings.name="Non-Color" if non_color else "sRGB"
+    safe="".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)
+    texture_dir=Path(tempfile.gettempdir())/"wildhaven_zephyra_v7_textures"
+    texture_dir.mkdir(parents=True,exist_ok=True)
+    image.filepath_raw=str(texture_dir/(safe+".png"))
+    image.file_format="PNG"
+    image.save()
     image.pack()
     return image
 
 def apply_complete_pbr_materials():
-    """Pack a distinct 512px PBR set per custom material; preserve the source coat's 2K maps."""
-    # 128px maps were visibly soft in close-up. 512px is a better quality/size
-    # compromise for small signature details; the hero fox coat remains authored at 2K.
-    height=512; width=512
+    """Rebuild every material as the exact ImageTexture -> Principled glTF PBR graph."""
+    height=512
+    width=512
     yy,xx=np.mgrid[0:height,0:width].astype(np.float32)
+
+    def linked_image(bs,socket_name):
+        for link in list(bs.inputs[socket_name].links):
+            node=link.from_node
+            if node.bl_idname=="ShaderNodeTexImage" and node.image is not None:
+                return node.image
+            if node.bl_idname=="ShaderNodeNormalMap":
+                for inner in list(node.inputs["Color"].links):
+                    tex=inner.from_node
+                    if tex.bl_idname=="ShaderNodeTexImage" and tex.image is not None:
+                        return tex.image
+        return None
+
+    def copy_channel(image,channel,target_w,target_h):
+        source_w,source_h=map(int,image.size)
+        pixels=np.empty(source_w*source_h*4,dtype=np.float32)
+        image.pixels.foreach_get(pixels)
+        array=pixels.reshape((source_h,source_w,4))[:,:,channel]
+        if (source_w,source_h)!=(target_w,target_h):
+            yi=np.linspace(0,source_h-1,target_h).astype(np.int32)
+            xi=np.linspace(0,source_w-1,target_w).astype(np.int32)
+            array=array[np.ix_(yi,xi)]
+        return array
+
     for material_index,material in enumerate(list(bpy.data.materials)):
-        if not material.use_nodes:
-            material.use_nodes=True
-        nodes=material.node_tree.nodes
-        links=material.node_tree.links
-        bs=nodes.get("Principled BSDF")
-        if bs is None:
-            # Normalize unusual imported materials to a glTF-exportable Principled surface
-            # instead of silently skipping their PBR maps.
-            bs=nodes.new("ShaderNodeBsdfPrincipled")
-            bs.location=(180,120)
-        # Some source accessories have shader groups/mix nodes connected to Material Output.
-        # The glTF exporter only serializes the active Principled PBR path reliably, so
-        # explicitly route the canonical material through this BSDF for every material.
-        outputs=[node for node in nodes if node.bl_idname=="ShaderNodeOutputMaterial"]
-        if not outputs:
-            output=nodes.new("ShaderNodeOutputMaterial")
-            output.location=(480,120)
-            outputs=[output]
-        for output in outputs:
-            for surface_link in list(output.inputs["Surface"].links):
-                links.remove(surface_link)
-            links.new(bs.outputs["BSDF"],output.inputs["Surface"])
+        material.use_nodes=True
+        tree=material.node_tree
+        old_nodes=tree.nodes
+        old_links=tree.links
+        old_bs=old_nodes.get("Principled BSDF")
+        if old_bs is None:
+            old_bs=next((node for node in old_nodes if node.bl_idname=="ShaderNodeBsdfPrincipled"),None)
+
+        # Preserve the authored fox coat albedo and fur normal where they are
+        # explicitly connected. Never accidentally re-use a normal/roughness
+        # image as base colour merely because it is the first image node.
+        base_image=linked_image(old_bs,"Base Color") if old_bs else None
+        normal_image=linked_image(old_bs,"Normal") if old_bs else None
+        normal_strength=.42
+        if old_bs:
+            for link in list(old_bs.inputs["Normal"].links):
+                if link.from_node.bl_idname=="ShaderNodeNormalMap":
+                    normal_strength=float(link.from_node.inputs["Strength"].default_value)
+                    break
+        rough_image=linked_image(old_bs,"Roughness") if old_bs else None
+
+        diffuse=np.asarray(material.diffuse_color[:3],dtype=np.float32)
+        roughness=.48
+        metallic=.08
+        saved_defaults={}
+        if old_bs:
+            for socket in old_bs.inputs:
+                if socket.name in {"Base Color","Roughness","Metallic","Normal"} or socket.is_linked:
+                    continue
+                try:
+                    value=socket.default_value
+                    if hasattr(value,"__len__"):
+                        value=tuple(float(v) for v in value)
+                    elif isinstance(value,(int,float)):
+                        value=float(value)
+                    else:
+                        continue
+                    saved_defaults[socket.name]=value
+                except (AttributeError,TypeError,ValueError):
+                    pass
+            if not old_bs.inputs["Roughness"].is_linked:
+                roughness=float(old_bs.inputs["Roughness"].default_value)
+            if not old_bs.inputs["Metallic"].is_linked:
+                metallic=float(old_bs.inputs["Metallic"].default_value)
+            if not old_bs.inputs["Base Color"].is_linked:
+                try: diffuse=np.asarray(old_bs.inputs["Base Color"].default_value[:3],dtype=np.float32)
+                except Exception: pass
+
         seed=material_index+1
         pattern=(np.sin((xx+seed*7)*.19)*np.cos((yy-seed*11)*.17)*.5+
                  np.sin((xx+yy+seed*13)*.071)*.25)
         pattern=np.clip(pattern,-1,1)
 
-        # Preserve the original fox albedo when available; create unique albedo
-        # images for every custom Wildhaven material.
-        base_node=next((node for node in nodes if node.bl_idname=="ShaderNodeTexImage"
-                        and node.image is not None),None)
-        if base_node is None:
-            base_color=np.array(material.diffuse_color[:3],dtype=np.float32)
+        if base_image is None:
             shade=(.94+.07*pattern)[...,None]
-            rgb=np.clip(shade*base_color[None,None,:],0,1)
+            rgb=np.clip(shade*diffuse[None,None,:],0,1)
             rgba=np.concatenate([rgb,np.ones((height,width,1),dtype=np.float32)],axis=2)
-            base_image=generated_image(f"V6_{material.name}_BaseColor",rgba,width,height)
-            base_node=nodes.new("ShaderNodeTexImage")
-            base_node.name=f"V6_{material.name}_BaseColor"
-            base_node.image=base_image
-            base_node.location=(-520,260)
-        base_node.image.pack()
-        base_node.image.colorspace_settings.name="sRGB"
-        for link in list(bs.inputs["Base Color"].links):
-            links.remove(link)
-        links.new(base_node.outputs["Color"],bs.inputs["Base Color"])
+            base_image=generated_image(f"V7_{material.name}_BaseColor",rgba,width,height,False)
+        base_image.colorspace_settings.name="sRGB"
+        base_image.pack()
 
-        roughness=float(bs.inputs["Roughness"].default_value) if not bs.inputs["Roughness"].is_linked else .48
-        metallic=float(bs.inputs["Metallic"].default_value) if not bs.inputs["Metallic"].is_linked else .08
-        mr=np.zeros((height,width,4),dtype=np.float32)
-        mr[:,:,1]=np.clip(roughness+.08*pattern,0.08,1.0)
-        mr[:,:,2]=np.clip(metallic+.05*pattern,0.0,1.0)
-        mr[:,:,3]=1.0
-        mr_image=generated_image(f"V6_{material.name}_MetalRough",mr,width,height,True)
-        mr_node=nodes.new("ShaderNodeTexImage")
-        mr_node.name=f"V6_{material.name}_MetalRough"
-        mr_node.image=mr_image
-        mr_node.location=(-520,40)
-        separate=nodes.new("ShaderNodeSeparateColor")
-        separate.mode="RGB"
-        separate.location=(-260,40)
-        links.new(mr_node.outputs["Color"],separate.inputs["Color"])
-        for socket in ("Roughness","Metallic"):
-            for link in list(bs.inputs[socket].links):
-                links.remove(link)
-        links.new(separate.outputs["Green"],bs.inputs["Roughness"])
-        links.new(separate.outputs["Blue"],bs.inputs["Metallic"])
-
-        # Preserve a valid image-backed tangent normal (including the authored fur map).
-        # Procedural/group-only normal chains are not exported as glTF normalTexture,
-        # so replace only those with a packed image-backed normal chain.
-        normal_image_node=None
-        for link in list(bs.inputs["Normal"].links):
-            normal_source=link.from_node
-            if normal_source.bl_idname=="ShaderNodeNormalMap":
-                image_links=list(normal_source.inputs["Color"].links)
-                candidate=next((item.from_node for item in image_links
-                                if item.from_node.bl_idname=="ShaderNodeTexImage"
-                                and item.from_node.image is not None),None)
-                if candidate is not None:
-                    normal_image_node=candidate
-                    break
-            elif normal_source.bl_idname=="ShaderNodeTexImage" and normal_source.image is not None:
-                normal_image_node=normal_source
-                break
-        if normal_image_node is not None:
-            normal_image_node.image.pack()
+        if rough_image is not None:
+            # The hero coat's original 2K roughness map becomes the G channel
+            # of a standards-compliant metallic-roughness texture.
+            mr_w,mr_h=map(int,rough_image.size)
+            rough_values=copy_channel(rough_image,0,mr_w,mr_h)
+            mr_pattern=np.resize(pattern,(mr_h,mr_w))
+            rough_values=np.clip(rough_values+.015*mr_pattern,.08,1.0)
         else:
+            mr_w,mr_h=width,height
+            rough_values=np.clip(roughness+.08*pattern,.08,1.0)
+        mr=np.zeros((mr_h,mr_w,4),dtype=np.float32)
+        mr[:,:,1]=rough_values
+        mr[:,:,2]=np.clip(metallic+.025*np.resize(pattern,(mr_h,mr_w)),0.0,1.0)
+        mr[:,:,3]=1.0
+        mr_image=generated_image(f"V7_{material.name}_MetalRough",mr,mr_w,mr_h,True)
+
+        if normal_image is None:
             normal_map=np.zeros((height,width,4),dtype=np.float32)
             normal_map[:,:,0]=np.clip(.5+.10*np.gradient(pattern,axis=1),0,1)
             normal_map[:,:,1]=np.clip(.5+.10*np.gradient(pattern,axis=0),0,1)
             normal_map[:,:,2]=1.0
             normal_map[:,:,3]=1.0
             normal_image=generated_image(f"V7_{material.name}_Normal",normal_map,width,height,True)
-            normal_node=nodes.new("ShaderNodeTexImage")
-            normal_node.name=f"V7_{material.name}_Normal"
-            normal_node.image=normal_image
-            normal_node.location=(-520,-180)
-            normal=nodes.new("ShaderNodeNormalMap")
-            normal.location=(-260,-180)
-            normal.inputs["Strength"].default_value=.42
-            links.new(normal_node.outputs["Color"],normal.inputs["Color"])
-            for link in list(bs.inputs["Normal"].links):
-                links.remove(link)
-            links.new(normal.outputs["Normal"],bs.inputs["Normal"])
+        normal_image.colorspace_settings.name="Non-Color"
+        normal_image.pack()
+
+        # Discard unsupported groups/mix nodes and rebuild one predictable glTF
+        # material graph. This prevents a valid-looking Blender surface from
+        # silently exporting only a baseColorFactor and no baseColorTexture.
+        old_nodes.clear()
+        output=old_nodes.new("ShaderNodeOutputMaterial")
+        output.name="Material Output"
+        output.location=(720,80)
+        bs=old_nodes.new("ShaderNodeBsdfPrincipled")
+        bs.name="Principled BSDF"
+        bs.location=(420,80)
+        for socket_name,value in saved_defaults.items():
+            if socket_name in bs.inputs:
+                try: bs.inputs[socket_name].default_value=value
+                except (TypeError,ValueError): pass
+
+        base_tex=old_nodes.new("ShaderNodeTexImage")
+        base_tex.name="V7 Base Color Texture"
+        base_tex.image=base_image
+        base_tex.image.colorspace_settings.name="sRGB"
+        base_tex.location=(-640,260)
+        base_tex.interpolation="Linear"
+        mr_tex=old_nodes.new("ShaderNodeTexImage")
+        mr_tex.name="V7 Metallic Roughness Texture"
+        mr_tex.image=mr_image
+        mr_tex.image.colorspace_settings.name="Non-Color"
+        mr_tex.location=(-640,20)
+        separate=old_nodes.new("ShaderNodeSeparateRGB")
+        separate.location=(-360,20)
+        normal_tex=old_nodes.new("ShaderNodeTexImage")
+        normal_tex.name="V7 Tangent Normal Texture"
+        normal_tex.image=normal_image
+        normal_tex.image.colorspace_settings.name="Non-Color"
+        normal_tex.location=(-640,-220)
+        normal=old_nodes.new("ShaderNodeNormalMap")
+        normal.location=(-360,-220)
+        normal.inputs["Strength"].default_value=normal_strength
+
+        old_links.new(base_tex.outputs["Color"],bs.inputs["Base Color"])
+        old_links.new(mr_tex.outputs["Color"],separate.inputs["Image"])
+        old_links.new(separate.outputs["G"],bs.inputs["Roughness"])
+        old_links.new(separate.outputs["B"],bs.inputs["Metallic"])
+        old_links.new(normal_tex.outputs["Color"],normal.inputs["Color"])
+        old_links.new(normal.outputs["Normal"],bs.inputs["Normal"])
+        old_links.new(bs.outputs["BSDF"],output.inputs["Surface"])
+
+        # Persist the exact image links for debugging and manifest provenance.
+        material["wildhaven_pbr_graph"]="baseColorTexture + metallicRoughnessTexture + tangent normalTexture"
+        material["wildhaven_base_color_image"]=base_image.name
+        material["wildhaven_metal_rough_image"]=mr_image.name
+        material["wildhaven_normal_image"]=normal_image.name
 
 
 def create_actions(rig):
