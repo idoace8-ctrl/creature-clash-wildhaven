@@ -127,17 +127,17 @@
         "semantic_repair": false
       },
       {
-        "material": "ZEPHYRA | deep wind-jade",
-        "image": "V7_ZEPHYRA | deep wind-jade_SemanticAlbedo_DiskVerified",
-        "mean_rgb": 0.1574,
-        "pixel_std": 0.0955,
+        "material": "ZEPHYRA | copper fox tail",
+        "image": "V7_ZEPHYRA | copper fox tail_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3231,
+        "pixel_std": 0.2321,
         "semantic_repair": false
       },
       {
-        "material": "ZEPHYRA | luminous airstream",
-        "image": "V7_ZEPHYRA | luminous airstream_SemanticAlbedo_DiskVerified",
-        "mean_rgb": 0.5061,
-        "pixel_std": 0.2231,
+        "material": "ZEPHYRA | cream fox tail tips",
+        "image": "V7_ZEPHYRA | cream fox tail tips_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.1175,
         "semantic_repair": false
       },
       {
@@ -166,6 +166,13 @@
         "image": "V7_ZEPHYRA | pearl-cyan feather tips_SemanticAlbedo_DiskVerifie",
         "mean_rgb": 0.7258,
         "pixel_std": 0.1223,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | luminous airstream",
+        "image": "V7_ZEPHYRA | luminous airstream_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5061,
+        "pixel_std": 0.2231,
         "semantic_repair": false
       },
       {
@@ -216,33 +223,19 @@
         "mean_rgb": 0.0486,
         "pixel_std": 0.0168,
         "semantic_repair": false
-      },
-      {
-        "material": "ZEPHYRA | amber eye glints",
-        "image": "V7_ZEPHYRA | amber eye glints_BaseColor_AmberAuthored_DiskVerif",
-        "mean_rgb": 0.4954,
-        "pixel_std": 0.3239,
-        "semantic_repair": false
-      },
-      {
-        "material": "ZEPHYRA | warm paw pads",
-        "image": "V7_ZEPHYRA | warm paw pads_SemanticAlbedo_DiskVerified",
-        "mean_rgb": 0.1272,
-        "pixel_std": 0.0805,
-        "semantic_repair": false
       }
     ]
   },
   "fur_geometry": {
-    "lock_count": 297,
+    "lock_count": 134,
     "region_counts": {
-      "cheek": 34,
-      "chest_ruff": 105,
-      "shoulder": 62,
-      "haunch": 58,
-      "leg_fringe": 38
+      "cheek": 18,
+      "chest_ruff": 46,
+      "shoulder": 26,
+      "haunch": 26,
+      "leg_fringe": 18
     },
-    "triangle_count": 4752,
+    "triangle_count": 2144,
     "skinned_to_source_bone_weights": true
   },
   "ear_detail": {
@@ -265,9 +258,9 @@
     "generated_meshes": [
       {
         "name": "Zephyra | skinned hero fur clumps",
-        "vertices_before": 2673,
-        "vertices_after": 2673,
-        "triangles": 3564,
+        "vertices_before": 1206,
+        "vertices_after": 1206,
+        "triangles": 1608,
         "vertex_groups": 27
       },
       {
@@ -430,580 +423,6 @@
         "vertices_after": 132,
         "triangles": 180,
         "vertex_groups": 4
-      },
-      {
-        "name": "Zephyra V6 | flank fur 01",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 02",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 03",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 04",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 05",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 06",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 07",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 08",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 09",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 10",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 11",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 12",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 13",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 14",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 15",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 16",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 17",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 18",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 19",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 20",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 21",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 22",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 23",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 24",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 25",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 26",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 27",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 28",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 29",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 30",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 31",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 32",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 33",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 34",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 35",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | flank fur 36",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 01",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 02",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 03",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 04",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 05",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 06",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 07",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 08",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 09",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | dorsal crest 10",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay -1 1",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay -1 2",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay -1 3",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay -1 4",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 0 1",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 0 2",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 0 3",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 0 4",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 1 1",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 1 2",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 1 3",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | tail plume inlay 1 4",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 01",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 02",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 03",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 04",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 05",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 06",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 07",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | chest ruff 08",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | left amber eye",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | right amber eye",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | left inner ear",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | right inner ear",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | front paw pad -1",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | rear paw pad -1",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | front paw pad 1",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V6 | rear paw pad 1",
-        "vertices_before": 6,
-        "vertices_after": 6,
-        "triangles": 8,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft -1 1",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft -1 2",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft -1 3",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft -1 4",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft 1 1",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft 1 2",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft 1 3",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
-      },
-      {
-        "name": "Zephyra V7 | limb guard tuft 1 4",
-        "vertices_before": 5,
-        "vertices_after": 5,
-        "triangles": 4,
-        "vertex_groups": 1
       }
     ],
     "source_body_topology_preserved": true,
@@ -1012,8 +431,8 @@
       "pc_body_decimate": 0.8,
       "mobile_body_decimate": 0.48
     },
-    "pc_triangle_count": 118728,
-    "mobile_triangle_count": 99527
+    "pc_triangle_count": 116412,
+    "mobile_triangle_count": 97211
   },
   "source_asset": "Fox by Bake3D",
   "source_url": "https://bake3d.ai",
@@ -1070,7 +489,7 @@
       "reason": "not part of the skinned Bake3D character mesh"
     }
   ],
-  "custom_mesh_count": 106,
+  "custom_mesh_count": 24,
   "bone_count": 44,
   "custom_bones": [
     "Zephyra_Tail_L_Base",
@@ -1091,8 +510,8 @@
   ],
   "pc_glb": {
     "file": "zephyra_character_v5_pc.glb",
-    "bytes": 18631380,
-    "sha256": "3acf70388a488e7d2891b800cb91d595b7b3d0dac15b1c3e46985eb2d6417490",
+    "bytes": 18240980,
+    "sha256": "bfa4a4003a5657eebc65eed51c14d07c1375eee3b53702cac8d726d04ba7ca72",
     "bone_count": 44,
     "animations": [
       "Look around",
@@ -1104,21 +523,21 @@
       "Zephyra_Sprint",
       "Zephyra_Tail_Wag"
     ],
-    "mesh_count": 107,
-    "material_count": 19,
-    "embedded_image_count": 57,
-    "full_pbr_material_count": 19,
+    "mesh_count": 25,
+    "material_count": 18,
+    "embedded_image_count": 54,
+    "full_pbr_material_count": 18,
     "pbr_missing_materials": [],
-    "uv_mesh_count": 107,
-    "triangle_count": 118728,
+    "uv_mesh_count": 25,
+    "triangle_count": 116412,
     "has_fur_normal_map": true,
     "has_authored_albedo": true,
-    "blender_face_used_material_count": 19
+    "blender_face_used_material_count": 18
   },
   "mobile_glb": {
     "file": "zephyra_character_v5_mobile.glb",
-    "bytes": 18000388,
-    "sha256": "232789b2a522d182732c309cf0abfefb15aa16dba55a35f16869e806f715b834",
+    "bytes": 17609988,
+    "sha256": "2c02e7756a3cdc4069d6d75e129e99a636ca4681c7847c440f13ffc4457012ee",
     "bone_count": 44,
     "animations": [
       "Look around",
@@ -1130,16 +549,16 @@
       "Zephyra_Sprint",
       "Zephyra_Tail_Wag"
     ],
-    "mesh_count": 107,
-    "material_count": 19,
-    "embedded_image_count": 57,
-    "full_pbr_material_count": 19,
+    "mesh_count": 25,
+    "material_count": 18,
+    "embedded_image_count": 54,
+    "full_pbr_material_count": 18,
     "pbr_missing_materials": [],
-    "uv_mesh_count": 107,
-    "triangle_count": 99527,
+    "uv_mesh_count": 25,
+    "triangle_count": 97211,
     "has_fur_normal_map": true,
     "has_authored_albedo": true,
-    "blender_face_used_material_count": 19
+    "blender_face_used_material_count": 18
   },
   "hd_quality_gate": {
     "required_meshes": 100,
@@ -1148,7 +567,15 @@
     "pc_passed": true,
     "mobile_passed": true
   },
-  "detail_mesh_count": 82,
+  "detail_mesh_count": 0,
+  "signature_details": {
+    "original_source_eye_texture_preserved": true,
+    "duplicate_eye_overlay_meshes": false,
+    "duplicate_inner_ear_overlay_meshes": false,
+    "dedicated_skinned_inner_ear_panels": 2,
+    "articulated_paw_claws": 12,
+    "faceted_forehead_crystal": true
+  },
   "gltf_animation_names": [
     "Look around",
     "Tail wag",
@@ -1159,8 +586,8 @@
     "Zephyra_Sprint",
     "Zephyra_Tail_Wag"
   ],
-  "gltf_mesh_count": 107,
-  "gltf_material_count": 19,
+  "gltf_mesh_count": 25,
+  "gltf_material_count": 18,
   "render_previews": [
     "zephyra_v5_three_quarter.png",
     "zephyra_v5_front.png",
@@ -1169,13 +596,46 @@
     "zephyra_v5_portrait.png",
     "zephyra_v5_legendary.png"
   ],
-  "glb_bytes": 18631380,
-  "mobile_glb_bytes": 18000388,
-  "blend_bytes": 36860376,
-  "glb_sha256": "3acf70388a488e7d2891b800cb91d595b7b3d0dac15b1c3e46985eb2d6417490",
+  "preview_pose_isolation": {
+    "nla_tracks_muted_during_stills": 8,
+    "poses_by_view": {
+      "three_quarter": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "front": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "portrait": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "side": {
+        "action": "Zephyra_Glide",
+        "frame": 12
+      },
+      "back": {
+        "action": "Zephyra_Glide",
+        "frame": 12
+      },
+      "legendary": {
+        "action": "Zephyra_Legendary_Ascend",
+        "frame": 10
+      }
+    },
+    "all_nla_tracks_restored_before_export": true,
+    "purpose": "prevent simultaneous Idle/Walk/Sprint/Glide/Bond/Ascend blending in review renders while preserving all clips in exported GLB"
+  },
+  "glb_bytes": 18240980,
+  "mobile_glb_bytes": 17609988,
+  "blend_bytes": 35740448,
+  "glb_sha256": "bfa4a4003a5657eebc65eed51c14d07c1375eee3b53702cac8d726d04ba7ca72",
   "notes": [
     "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
-    "V7 retains the V5.4 fox anatomy, three rounded articulated tails, broad layered wind-feather wings and Legendary Ascend.",
+    "V7.1 isolates one NLA action per preview render; overlapping animation clips no longer distort the hero pose or detach skinned details.",
+    "V7.1 removes redundant face/ear overlays, reduces fur-lock geometry, shortens the three rounded fox tails and uses fox-orange/cream tail materials.",
+    "V7 retains the V5.4 fox anatomy, broad layered wind-feather wings and Legendary Ascend.",
     "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
     "V7 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
     "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
@@ -1183,10 +643,10 @@
     "V7 combines V5.4 articulated wind wings, V5.5 fur/accessories and V6 surface/UV/PBR systems. This remains a candidate until Foundation 0.8, Android and PC runtime checks pass."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
-  "runtime_glb_bytes": 18000448,
-  "runtime_glb_sha256": "09a0e77cb8d9a7f99808b9adf5f278bdcc1e0ef4e32bf9327088bad4221e4589",
+  "runtime_glb_bytes": 17610048,
+  "runtime_glb_sha256": "1d74312c9776ad6b522b3e3ab8a5a508830dec9e32d64b47e6c511540a35454c",
   "runtime_pc_glb_file": "zephyra_pc.glb",
-  "runtime_pc_glb_bytes": 18631440,
-  "runtime_pc_glb_sha256": "b3e29cc403e4a3eb400808961817198e2f3f0be8f9b8d04807f757ff4e8d1616",
+  "runtime_pc_glb_bytes": 18241040,
+  "runtime_pc_glb_sha256": "29996bcc05cce83649cf4700a4824b97f2ccccd24c92f5e8b29a08d317dc09a0",
   "runtime_contract": "zephyra-v1"
 }
