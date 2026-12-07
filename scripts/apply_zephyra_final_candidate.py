@@ -86,18 +86,15 @@ def patch_runtime(path: Path) -> list[str]:
 
     old_glide = """  playGlide(): void {
     this.playOnce('Glide');
-    this.showEffect('wind');
   }
 
   playBond(): void {"""
     new_glide = """  playGlide(): void {
     this.playOnce('Glide');
-    this.showEffect('wind');
   }
 
   playLegendaryAscend(): void {
     this.playOnce('Zephyra_Legendary_Ascend');
-    this.showEffect('wind');
   }
 
   playBond(): void {"""
