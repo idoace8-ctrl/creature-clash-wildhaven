@@ -1,0 +1,227 @@
+name: Zephyra V7 Final Acceptance — Blender, Babylon and Foundation 0.8
+# Re-run the full quality gate on each current candidate head, including material palette fixes.
+# Include the final deterministic semantic-albedo bake in the next acceptance run.
+# Re-run after the disk-verified generated texture pipeline update.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/zephyra-final-acceptance.yml"
+      - ".github/workflows/deploy-pages.yml"
+      - "scripts/blender/generate_zephyra_final.py"
+      - "scripts/blender/normalize_zephyra_final.py"
+      - "scripts/apply_zephyra_final_candidate.py"
+      - "ci/foundation-overlays/zephyra-final.test.mjs"
+      - "ci/assets/creatures/zephyra/**"
+      - "ci/public/assets/creatures/zephyra/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zephyra-v7-final-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Build, validate, integrate and package Zephyra V7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Check out the candidate branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+
+      - name: Install Blender and headless render dependencies
+        run: |
+          set -euo pipefail
+          # Refresh the Ubuntu 24.04 package indexes with bounded retries to avoid stale-mirror 404s.
+          APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
+          timeout 180 sudo apt-get "${APT_OPTS[@]}" update
+          timeout 900 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1 zip
+          blender --version
+          python3 -c "import numpy; print('NumPy:', numpy.__version__)"
+
+      - name: Download the licensed Bake3D fox source
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_input cloud_output/zephyra-v7 candidate
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://bake3d.ai/samples/free/bake3d-fox-animated.glb" \
+            --output cloud_input/bake3d-fox-animated.glb
+          test -s cloud_input/bake3d-fox-animated.glb
+          sha256sum cloud_input/bake3d-fox-animated.glb | tee cloud_output/zephyra-v7/source_sha256.txt
+
+      - name: Compile-check the Blender generator and normalizer
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            scripts/blender/generate_zephyra_final.py \
+            scripts/blender/normalize_zephyra_final.py \
+            scripts/apply_zephyra_final_candidate.py
+          blender --background --factory-startup --python-expr \
+            "import bpy, numpy; print('Blender:', bpy.app.version_string, '| NumPy:', numpy.__version__)"
+
+      - name: Generate the complete Zephyra V7 Blender source, PC/mobile GLBs and renders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_zephyra_final.py -- \
+            --source "$GITHUB_WORKSPACE/cloud_input/bake3d-fox-animated.glb" \
+            --out "$GITHUB_WORKSPACE/cloud_output/zephyra-v7"
+
+      - name: Normalize mobile and PC assets for the Babylon runtime
+        run: |
+          set -euo pipefail
+          python3 scripts/blender/normalize_zephyra_final.py \
+            --input cloud_output/zephyra-v7/zephyra_character_v5_mobile.glb \
+            --output cloud_output/zephyra-v7/zephyra_blockout.glb
+          python3 scripts/blender/normalize_zephyra_final.py \
+            --input cloud_output/zephyra-v7/zephyra_character_v5_pc.glb \
+            --output cloud_output/zephyra-v7/zephyra_pc.glb
+          mkdir -p ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          cp cloud_output/zephyra-v7/zephyra_blockout.glb ci/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v7/zephyra_blockout.glb ci/public/assets/creatures/zephyra/zephyra_blockout.glb
+          cp cloud_output/zephyra-v7/zephyra_pc.glb ci/assets/creatures/zephyra/zephyra_pc.glb
+          cp cloud_output/zephyra-v7/zephyra_pc.glb ci/public/assets/creatures/zephyra/zephyra_pc.glb
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path("cloud_output/zephyra-v7")
+          manifest_path=root/"zephyra_v7_manifest.json"
+          manifest=json.loads(manifest_path.read_text())
+          mobile=(root/"zephyra_blockout.glb").read_bytes()
+          pc=(root/"zephyra_pc.glb").read_bytes()
+          manifest["runtime_glb_file"]="zephyra_blockout.glb"
+          manifest["runtime_glb_bytes"]=len(mobile)
+          manifest["runtime_glb_sha256"]=hashlib.sha256(mobile).hexdigest()
+          manifest["runtime_pc_glb_file"]="zephyra_pc.glb"
+          manifest["runtime_pc_glb_bytes"]=len(pc)
+          manifest["runtime_pc_glb_sha256"]=hashlib.sha256(pc).hexdigest()
+          manifest["runtime_contract"]="zephyra-v1"
+          manifest_path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
+          PY
+          cp cloud_output/zephyra-v7/zephyra_v7_manifest.json ci/assets/creatures/zephyra/zephyra_v7_manifest.json
+          cp cloud_output/zephyra-v7/zephyra_v7_manifest.json ci/public/assets/creatures/zephyra/zephyra_v7_manifest.json
+          cat > ci/assets/creatures/zephyra/ATTRIBUTION.txt <<'EOF'
+          Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0.
+          Modified and adapted as Zephyra V7 for Creature Clash: Wildhaven.
+          Source attribution and license details are also included in zephyra_v7_manifest.json.
+          EOF
+          cp ci/assets/creatures/zephyra/ATTRIBUTION.txt ci/public/assets/creatures/zephyra/ATTRIBUTION.txt
+
+      - name: Download the exact Foundation 0.8 release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v080-pc-graphics \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
+            --dir .
+          echo "0d8bd4cea45083491f0f729ef55df08c80e669eb9bd7972ae1466ca7c8a90908  CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" | sha256sum -c -
+          unzip -q CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip -d source
+          test -s source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
+          test -s source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/index.html
+
+      - name: Integrate Zephyra V7 and the animation completion fix into Foundation 0.8
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_final_candidate.py \
+            --source-root source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
+            --art-root "$GITHUB_WORKSPACE" \
+            --output-report candidate/zephyra-v7-integration-report.json
+
+      - name: Run the complete GLB, HD PBR, UV, rig, animation and LOD acceptance suite
+        run: node --test source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/tests/zephyra-glb.test.mjs
+
+      - name: Install Foundation dependencies
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Run all Foundation automated tests
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm test -- --test-concurrency=1
+
+      - name: Run Foundation TypeScript check
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run typecheck
+
+      - name: Build the Foundation 0.8 production game
+        working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run build
+
+      - name: Verify the built game contains both Zephyra LODs and attribution
+        run: |
+          set -euo pipefail
+          root=source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist
+          test -s "$root/index.html"
+          test -s "$root/assets/creatures/zephyra/zephyra_blockout.glb"
+          test -s "$root/assets/creatures/zephyra/zephyra_pc.glb"
+          test -s "$root/assets/creatures/zephyra/zephyra_v7_manifest.json"
+          test -s "$root/assets/creatures/zephyra/ATTRIBUTION.txt"
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          root=Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/assets/creatures/zephyra")
+          for name in ("zephyra_blockout.glb","zephyra_pc.glb"):
+              data=(root/name).read_bytes()
+              print(name, len(data), hashlib.sha256(data).hexdigest())
+          PY
+
+      - name: Commit validated Zephyra V7 PC/mobile assets to this candidate branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci/assets/creatures/zephyra ci/public/assets/creatures/zephyra
+          if ! git diff --cached --quiet; then
+            git commit -m "Add accepted Zephyra V7 runtime assets"
+            git fetch origin "$GITHUB_HEAD_REF"
+            git rebase "origin/$GITHUB_HEAD_REF"
+            git push origin "HEAD:$GITHUB_HEAD_REF"
+          fi
+
+      - name: Package an integrated Foundation 0.8 review candidate
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          root=Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8")
+          out=Path("candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V7_CANDIDATE.zip")
+          excluded={"node_modules","dist",".git",".vite"}
+          with ZipFile(out,"w",compression=ZIP_DEFLATED,compresslevel=6) as archive:
+              for item in root.rglob("*"):
+                  if item.is_file() and not any(part in excluded for part in item.relative_to(root).parts):
+                      archive.write(item,Path(root.name)/item.relative_to(root))
+          print("Integrated candidate bytes:",out.stat().st_size)
+          PY
+          sha256sum candidate/CREATURE_CLASH_WILDHAVEN_Foundation_0.8_Zephyra_V7_CANDIDATE.zip | tee candidate/SHA256SUMS.txt
+
+      - name: Upload Blender, GLB, render, integration report and Foundation candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-zephyra-v7-final-acceptance
+          path: |
+            cloud_output/zephyra-v7/
+            candidate/
+          if-no-files-found: error
+          retention-days: 30

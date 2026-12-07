@@ -60,6 +60,11 @@ jobs:
           test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/package.json
           test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/index.html
 
+      - name: Apply Zephyra V7 accepted character and animation adapter
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_final_candidate.py             --source-root .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8             --art-root "$GITHUB_WORKSPACE"             --output-report .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/zephyra-v7-integration-report.json
+
       - name: Apply Babylon.js and Vite TypeScript compatibility fixes
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: |
@@ -84,13 +89,27 @@ jobs:
           Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
           PY
 
+      - name: Integrate the accepted Zephyra V7 model and animation runtime
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_final_candidate.py \
+            --source-root .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
+            --art-root "$GITHUB_WORKSPACE" \
+            --output-report /tmp/zephyra-v7-deploy-report.json
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/assets/creatures/zephyra/zephyra_blockout.glb
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/assets/creatures/zephyra/zephyra_pc.glb
+
       - name: Install dependencies
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm install --no-audit --no-fund --no-progress
 
       - name: Run automated tests
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
-        run: npm test
+        run: npm test -- --test-concurrency=1
+
+      - name: Run TypeScript check
+        working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
+        run: npm run typecheck
 
       - name: Build production game
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
@@ -103,7 +122,11 @@ jobs:
           mkdir -p _site
           cp -a .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/dist/. _site/
           test -d _site/assets
-          echo "Foundation 0.8 production files are ready."
+          test -s _site/assets/creatures/zephyra/zephyra_blockout.glb
+          test -s _site/assets/creatures/zephyra/zephyra_pc.glb
+          test -s _site/assets/creatures/zephyra/zephyra_v7_manifest.json
+          test -s _site/assets/creatures/zephyra/ATTRIBUTION.txt
+          echo "Foundation 0.8 with Zephyra V7 passed build and asset verification."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

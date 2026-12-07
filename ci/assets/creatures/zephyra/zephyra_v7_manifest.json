@@ -1,0 +1,653 @@
+{
+  "status": "passed",
+  "asset": "Zephyra V7.1 — Final HD Character Candidate",
+  "version": "V7.1 Visual and Animation QA Pass",
+  "fidelity_tier": "foundation_hd_pbr_character_candidate_requires_gameplay_visual_review",
+  "wing_design": {
+    "concept": "two large articulated wind-feather wings in Wildhaven teal/pearl palette",
+    "feathers_per_wing": 18,
+    "wing_bones_per_side": [
+      "Base",
+      "Mid",
+      "Tip"
+    ],
+    "flight_clip": "Zephyra_Legendary_Ascend"
+  },
+  "anatomy_refinement": {
+    "vertex_count": 41822,
+    "max_displacement_mm": 52.74,
+    "mean_displacement_mm": 20.95,
+    "bbox_before_m": [
+      -0.12236,
+      -0.39883,
+      -0.0,
+      0.12236,
+      0.39883,
+      0.65
+    ],
+    "bbox_after_m": [
+      -0.12678,
+      -0.4175,
+      0.00392,
+      0.12683,
+      0.40046,
+      0.65116
+    ],
+    "sculpt_profile": "V5.4_athletic_fox_anatomy_and_integrated_face",
+    "areas": [
+      "athletic ribcage",
+      "fox waist taper",
+      "pelvis and croup",
+      "scapula shoulder transition",
+      "upper forelimb",
+      "longer tapered lower limbs",
+      "upper hindlimb",
+      "neck root",
+      "cheek pads",
+      "tapered muzzle bridge",
+      "orbital recess",
+      "brow transition",
+      "lower jaw"
+    ],
+    "uvs_and_skin_weights_preserved": true
+  },
+  "source_albedo_recovery": {
+    "image_name": "Bake3D_Source_BaseColor.jpg",
+    "width": 2048,
+    "height": 2048,
+    "mean_rgb": [
+      0.7556,
+      0.3862,
+      0.1887
+    ],
+    "pixel_std": 0.3336,
+    "recovered_from_glb_buffer_view": true,
+    "source_mime_type": "image/jpeg"
+  },
+  "source_albedo_material_bindings": [
+    "fox"
+  ],
+  "authored_material_slot_replacements": [],
+  "amber_placeholder_material_replacements": [],
+  "fur_texture": {
+    "status": "passed",
+    "maps": [
+      {
+        "file": "zephyra_fur_albedo_2k.png",
+        "width": 2048,
+        "height": 2048,
+        "purpose": "original albedo plus directional fur micro-strands"
+      },
+      {
+        "file": "zephyra_fur_normal_2k.png",
+        "width": 2048,
+        "height": 2048,
+        "purpose": "baked tangent-space micro-fibre relief"
+      },
+      {
+        "file": "zephyra_fur_roughness_2k.png",
+        "width": 2048,
+        "height": 2048,
+        "purpose": "soft coat roughness variation"
+      }
+    ],
+    "source_materials": [
+      "fox"
+    ]
+  },
+  "texture_pixel_quality_gate": {
+    "status": "passed",
+    "checked_materials": [
+      {
+        "material": "fox",
+        "image": "ZEPHYRA | 2K fibre graded coat | FileBacked",
+        "mean_rgb": 0.4404,
+        "pixel_std": 0.3339,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | ivory ruff fur locks",
+        "image": "V7_ZEPHYRA | ivory ruff fur locks_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.1175,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | copper guard fur locks",
+        "image": "V7_ZEPHYRA | copper guard fur locks_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3231,
+        "pixel_std": 0.2321,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | deep umber leg fur",
+        "image": "V7_ZEPHYRA | deep umber leg fur_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.0961,
+        "pixel_std": 0.0622,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | copper fox tail",
+        "image": "V7_ZEPHYRA | copper fox tail_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3231,
+        "pixel_std": 0.2321,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | cream fox tail tips",
+        "image": "V7_ZEPHYRA | cream fox tail tips_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.1175,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | pearl-cyan tail tips",
+        "image": "V7_ZEPHYRA | pearl-cyan tail tips_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7067,
+        "pixel_std": 0.1761,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | deep wind-feather",
+        "image": "V7_ZEPHYRA | deep wind-feather_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1263,
+        "pixel_std": 0.0797,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | turquoise flight-feather",
+        "image": "V7_ZEPHYRA | turquoise flight-feather_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.3852,
+        "pixel_std": 0.1996,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | pearl-cyan feather tips",
+        "image": "V7_ZEPHYRA | pearl-cyan feather tips_SemanticAlbedo_DiskVerifie",
+        "mean_rgb": 0.7258,
+        "pixel_std": 0.1223,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | luminous airstream",
+        "image": "V7_ZEPHYRA | luminous airstream_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5061,
+        "pixel_std": 0.2231,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | weathered sun-bronze",
+        "image": "V7_ZEPHYRA | weathered sun-bronze_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3693,
+        "pixel_std": 0.1951,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | crystal deep facets",
+        "image": "V7_ZEPHYRA | crystal deep facets_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1925,
+        "pixel_std": 0.1257,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | heart of the gale",
+        "image": "V7_ZEPHYRA | heart of the gale_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5125,
+        "pixel_std": 0.2892,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | crystal facet highlights",
+        "image": "V7_ZEPHYRA | crystal facet highlights_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.2255,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | warm inner ear",
+        "image": "V7_ZEPHYRA | warm inner ear_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3024,
+        "pixel_std": 0.1783,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | inner ear light",
+        "image": "V7_ZEPHYRA | inner ear light_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5571,
+        "pixel_std": 0.1938,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | polished dark horn claws",
+        "image": "V7_ZEPHYRA | polished dark horn claws_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.0486,
+        "pixel_std": 0.0168,
+        "semantic_repair": false
+      }
+    ]
+  },
+  "fur_geometry": {
+    "lock_count": 134,
+    "region_counts": {
+      "cheek": 18,
+      "chest_ruff": 46,
+      "shoulder": 26,
+      "haunch": 26,
+      "leg_fringe": 18
+    },
+    "triangle_count": 2144,
+    "skinned_to_source_bone_weights": true
+  },
+  "ear_detail": {
+    "inner_panels": 2,
+    "weighted_to": [
+      "earL",
+      "earR"
+    ]
+  },
+  "paw_claws": {
+    "claw_count": 12,
+    "source_toe_bones": [
+      "toeL0",
+      "toeR0",
+      "toeL1",
+      "toeR1"
+    ]
+  },
+  "topology_cleanup": {
+    "generated_meshes": [
+      {
+        "name": "Zephyra | skinned hero fur clumps",
+        "vertices_before": 1206,
+        "vertices_after": 1206,
+        "triangles": 1608,
+        "vertex_groups": 27
+      },
+      {
+        "name": "Zephyra | Left rounded gale-tail",
+        "vertices_before": 1596,
+        "vertices_after": 1596,
+        "triangles": 3188,
+        "vertex_groups": 3
+      },
+      {
+        "name": "Zephyra | Left windline -0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Left windline 0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Center rounded gale-tail",
+        "vertices_before": 1596,
+        "vertices_after": 1596,
+        "triangles": 3188,
+        "vertex_groups": 3
+      },
+      {
+        "name": "Zephyra | Center windline -0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Center windline 0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Right rounded gale-tail",
+        "vertices_before": 1596,
+        "vertices_after": 1596,
+        "triangles": 3188,
+        "vertex_groups": 3
+      },
+      {
+        "name": "Zephyra | Right windline -0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Right windline 0.38",
+        "vertices_before": 972,
+        "vertices_after": 972,
+        "triangles": 1920,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Left layered wind-feather wing",
+        "vertices_before": 2277,
+        "vertices_after": 2277,
+        "triangles": 4184,
+        "vertex_groups": 3
+      },
+      {
+        "name": "Zephyra | Right layered wind-feather wing",
+        "vertices_before": 2277,
+        "vertices_after": 2277,
+        "triangles": 4184,
+        "vertex_groups": 3
+      },
+      {
+        "name": "Zephyra | center tail spine",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | left tail spine",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | right tail spine",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | chest wind sigil",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | Heart of the Gale faceted crystal",
+        "vertices_before": 126,
+        "vertices_after": 126,
+        "triangles": 240,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | crystal gold bezel",
+        "vertices_before": 400,
+        "vertices_after": 400,
+        "triangles": 800,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | crystal prong 1",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | crystal prong 2",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | crystal prong 3",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | crystal prong 4",
+        "vertices_before": 492,
+        "vertices_after": 492,
+        "triangles": 960,
+        "vertex_groups": 1
+      },
+      {
+        "name": "Zephyra | warm inset inner ears",
+        "vertices_before": 42,
+        "vertices_after": 42,
+        "triangles": 48,
+        "vertex_groups": 2
+      },
+      {
+        "name": "Zephyra | twelve articulated paw claws",
+        "vertices_before": 132,
+        "vertices_after": 132,
+        "triangles": 180,
+        "vertex_groups": 4
+      }
+    ],
+    "source_body_topology_preserved": true,
+    "source_uvs_and_skin_weights_preserved": true,
+    "lod_profiles": {
+      "pc_body_decimate": 0.8,
+      "mobile_body_decimate": 0.48
+    },
+    "pc_triangle_count": 116412,
+    "mobile_triangle_count": 97211
+  },
+  "source_asset": "Fox by Bake3D",
+  "source_url": "https://bake3d.ai",
+  "license": "CC BY 4.0",
+  "attribution": "Fox by Bake3D (https://bake3d.ai), licensed under CC BY 4.0. Modified and adapted as Zephyra for Creature Clash: Wildhaven.",
+  "source_triangles": 60000,
+  "source_mesh_count": 1,
+  "source_mesh_details": [
+    {
+      "name": "model",
+      "parent": "Armature",
+      "dimensions": [
+        0.24471,
+        0.79925,
+        0.64799
+      ],
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "discarded_import_helpers": [
+    {
+      "name": "Icosphere",
+      "dimensions": [
+        1.90212,
+        2.0,
+        2.0
+      ],
+      "parent": null,
+      "reason": "not part of the skinned Bake3D character mesh"
+    }
+  ],
+  "custom_mesh_count": 24,
+  "bone_count": 44,
+  "custom_bones": [
+    "Zephyra_Tail_L_Base",
+    "Zephyra_Tail_L_Mid",
+    "Zephyra_Tail_L_Tip",
+    "Zephyra_Tail_Center_Base",
+    "Zephyra_Tail_Center_Mid",
+    "Zephyra_Tail_Center_Tip",
+    "Zephyra_Tail_R_Base",
+    "Zephyra_Tail_R_Mid",
+    "Zephyra_Tail_R_Tip",
+    "Zephyra_Glider_L_Base",
+    "Zephyra_Glider_L_Mid",
+    "Zephyra_Glider_L_Tip",
+    "Zephyra_Glider_R_Base",
+    "Zephyra_Glider_R_Mid",
+    "Zephyra_Glider_R_Tip"
+  ],
+  "pc_glb": {
+    "file": "zephyra_character_v5_pc.glb",
+    "bytes": 18240980,
+    "sha256": "bfa4a4003a5657eebc65eed51c14d07c1375eee3b53702cac8d726d04ba7ca72",
+    "bone_count": 44,
+    "animations": [
+      "Look around",
+      "Tail wag",
+      "Walk",
+      "Zephyra_Bond",
+      "Zephyra_Glide",
+      "Zephyra_Legendary_Ascend",
+      "Zephyra_Sprint",
+      "Zephyra_Tail_Wag"
+    ],
+    "mesh_count": 25,
+    "material_count": 18,
+    "embedded_image_count": 54,
+    "full_pbr_material_count": 18,
+    "pbr_missing_materials": [],
+    "uv_mesh_count": 25,
+    "triangle_count": 116412,
+    "has_fur_normal_map": true,
+    "has_authored_albedo": true,
+    "blender_face_used_material_count": 18
+  },
+  "mobile_glb": {
+    "file": "zephyra_character_v5_mobile.glb",
+    "bytes": 17609988,
+    "sha256": "2c02e7756a3cdc4069d6d75e129e99a636ca4681c7847c440f13ffc4457012ee",
+    "bone_count": 44,
+    "animations": [
+      "Look around",
+      "Tail wag",
+      "Walk",
+      "Zephyra_Bond",
+      "Zephyra_Glide",
+      "Zephyra_Legendary_Ascend",
+      "Zephyra_Sprint",
+      "Zephyra_Tail_Wag"
+    ],
+    "mesh_count": 25,
+    "material_count": 18,
+    "embedded_image_count": 54,
+    "full_pbr_material_count": 18,
+    "pbr_missing_materials": [],
+    "uv_mesh_count": 25,
+    "triangle_count": 97211,
+    "has_fur_normal_map": true,
+    "has_authored_albedo": true,
+    "blender_face_used_material_count": 18
+  },
+  "hd_quality_gate": {
+    "required_meshes": 20,
+    "required_materials": 12,
+    "required_embedded_images": 30,
+    "pc_passed": true,
+    "mobile_passed": true
+  },
+  "legacy_v6_overlay_mesh_count": 0,
+  "generated_detail_mesh_count": 24,
+  "signature_details": {
+    "original_source_eye_texture_preserved": true,
+    "duplicate_eye_overlay_meshes": false,
+    "duplicate_inner_ear_overlay_meshes": false,
+    "dedicated_skinned_inner_ear_panels": 2,
+    "articulated_paw_claws": 12,
+    "faceted_forehead_crystal": true
+  },
+  "gltf_animation_names": [
+    "Look around",
+    "Tail wag",
+    "Walk",
+    "Zephyra_Bond",
+    "Zephyra_Glide",
+    "Zephyra_Legendary_Ascend",
+    "Zephyra_Sprint",
+    "Zephyra_Tail_Wag"
+  ],
+  "gltf_mesh_count": 25,
+  "gltf_material_count": 18,
+  "render_previews": [
+    "zephyra_v5_three_quarter.png",
+    "zephyra_v5_front.png",
+    "zephyra_v5_side.png",
+    "zephyra_v5_back.png",
+    "zephyra_v5_portrait.png",
+    "zephyra_v5_legendary.png"
+  ],
+  "preview_pose_isolation": {
+    "nla_tracks_muted_during_stills": 8,
+    "poses_by_view": {
+      "three_quarter": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "front": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "portrait": {
+        "action": "Zephyra_Bond",
+        "frame": 1
+      },
+      "side": {
+        "action": "Zephyra_Glide",
+        "frame": 12
+      },
+      "back": {
+        "action": "Zephyra_Glide",
+        "frame": 12
+      },
+      "legendary": {
+        "action": "Zephyra_Legendary_Ascend",
+        "frame": 10
+      }
+    },
+    "all_nla_tracks_restored_before_export": true,
+    "purpose": "prevent simultaneous Idle/Walk/Sprint/Glide/Bond/Ascend blending in review renders while preserving all clips in exported GLB"
+  },
+  "glb_bytes": 18240980,
+  "mobile_glb_bytes": 17609988,
+  "blend_bytes": 35740448,
+  "glb_sha256": "bfa4a4003a5657eebc65eed51c14d07c1375eee3b53702cac8d726d04ba7ca72",
+  "notes": [
+    "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
+    "V7.1 isolates one NLA action per preview render; overlapping animation clips no longer distort the hero pose or detach skinned details.",
+    "V7.1 removes redundant face/ear overlays, reduces fur-lock geometry, shortens the three rounded fox tails and uses fox-orange/cream tail materials.",
+    "V7 retains the V5.4 fox anatomy, broad layered wind-feather wings and Legendary Ascend.",
+    "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
+    "V7.1 adds 134 short skinned coat locks; legacy duplicate face, flank and dorsal overlay meshes are removed.",
+    "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
+    "The source mesh is kept intact for deformation; generated meshes are validated and normals cleaned, while PC and mobile body LODs are exported separately.",
+    "V7.1 consolidates character details, isolates preview poses and preserves the articulated V5.4 wind wings, three fox tails, fur PBR maps and final Babylon animation contract. This remains a candidate until visual review and Foundation 0.8/Android/PC runtime checks pass."
+  ],
+  "runtime_glb_file": "zephyra_blockout.glb",
+  "runtime_glb_bytes": 17610048,
+  "runtime_glb_sha256": "1d74312c9776ad6b522b3e3ab8a5a508830dec9e32d64b47e6c511540a35454c",
+  "runtime_pc_glb_file": "zephyra_pc.glb",
+  "runtime_pc_glb_bytes": 18241040,
+  "runtime_pc_glb_sha256": "29996bcc05cce83649cf4700a4824b97f2ccccd24c92f5e8b29a08d317dc09a0",
+  "runtime_contract": "zephyra-v1"
+}
