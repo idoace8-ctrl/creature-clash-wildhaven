@@ -144,7 +144,7 @@ jobs:
             --output-report candidate/zephyra-v7-integration-report.json
 
       - name: Run the complete GLB, HD PBR, UV, rig, animation and LOD acceptance suite
-        run: node --test ci/foundation-overlays/zephyra-final.test.mjs
+        run: node --test source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/tests/zephyra-glb.test.mjs
 
       - name: Install Foundation dependencies
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
