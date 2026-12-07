@@ -1437,6 +1437,13 @@ def apply_complete_pbr_materials(character_collection):
             except (TypeError,ValueError):
                 pass
 
+        # Apply semantic colours LAST. Some imported datablocks carry an explicit
+        # but invalid [0,0,0] metadata value; that stale metadata must not override
+        # the known ivory/copper/teal palette for generated Zephyra detail materials.
+        if semantic_key in semantic_palette:
+            diffuse=np.asarray(semantic_palette[semantic_key],dtype=np.float32)
+            base_image=None
+
         seed=material_index+1
         pattern=(np.sin((xx+seed*7)*.19)*np.cos((yy-seed*11)*.17)*.5+
                  np.sin((xx+yy+seed*13)*.071)*.25)
