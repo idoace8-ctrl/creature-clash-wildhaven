@@ -2265,10 +2265,10 @@ def main():
         "V7.1 removes redundant face/ear overlays, reduces fur-lock geometry, shortens the three rounded fox tails and uses fox-orange/cream tail materials.",
         "V7 retains the V5.4 fox anatomy, broad layered wind-feather wings and Legendary Ascend.",
         "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
-        "V7 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
+        f"V7.1 adds {fur_geometry_report['lock_count']} short skinned coat locks; legacy duplicate face, flank and dorsal overlay meshes are removed.",
         "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
         "The source mesh is kept intact for deformation; generated meshes are validated and normals cleaned, while PC and mobile body LODs are exported separately.",
-        "V7 combines V5.4 articulated wind wings, V5.5 fur/accessories and V6 surface/UV/PBR systems. This remains a candidate until Foundation 0.8, Android and PC runtime checks pass."
+        "V7.1 consolidates character details, isolates preview poses and preserves the articulated V5.4 wind wings, three fox tails, fur PBR maps and final Babylon animation contract. This remains a candidate until visual review and Foundation 0.8/Android/PC runtime checks pass."
       ]
     }
     (out/"zephyra_v7_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
