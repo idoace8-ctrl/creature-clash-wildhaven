@@ -1309,7 +1309,7 @@ def main():
         bpy.context.view_layer.objects.active=rig
         bpy.ops.export_scene.gltf(filepath=str(path),export_format="GLB",use_selection=True,
             export_animations=True,export_skins=True,export_materials="EXPORT",
-            export_nla_strips=True,export_force_sampling=True)
+            export_nla_strips=True,export_force_sampling=True,export_apply=True)
         result=Path(path)
         if not result.exists() or result.stat().st_size<50000:
             raise RuntimeError("GLB export missing or unexpectedly small: "+str(result))
