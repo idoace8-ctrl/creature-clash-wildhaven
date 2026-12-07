@@ -789,14 +789,14 @@ def create_fur_material_maps(output_dir):
             def png_chunk(kind,payload):
                 return (struct.pack(">I",len(payload))+kind+payload+
                         struct.pack(">I",zlib.crc32(kind+payload)&0xffffffff))
-            raw_rows=b"".join(b"\\x00"+rgba8[row].tobytes() for row in range(height))
-            png=(b"\\x89PNG\\r\\n\\x1a\\n"+
+            raw_rows=b"".join(b"\x00"+rgba8[row].tobytes() for row in range(height))
+            png=(b"\x89PNG\r\n\x1a\n"+
                  png_chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,6,0,0,0))+
                  png_chunk(b"IDAT",zlib.compress(raw_rows,6))+
                  png_chunk(b"IEND",b""))
             png_path=output_dir/filename
             png_path.write_bytes(png)
-            if not png_path.is_file() or png_path.stat().st_size<1024 or not png_path.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            if not png_path.is_file() or png_path.stat().st_size<1024 or not png_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                 raise RuntimeError("Generated texture PNG is invalid: "+str(png_path))
 
             reloaded=bpy.data.images.load(str(png_path),check_existing=False)
