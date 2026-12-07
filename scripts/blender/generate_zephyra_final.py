@@ -1383,6 +1383,11 @@ def apply_complete_pbr_materials():
                         fallback_color=authored_array
                 except (TypeError,ValueError):
                     pass
+            # The imported sample may contain an orphan duplicate with a stale
+            # black viewport colour even after metadata recovery. For this
+            # semantically named accent we know the authored colour exactly.
+            if material.name.startswith("ZEPHYRA | amber eye glints") and float(fallback_color.mean())<.02:
+                fallback_color=np.asarray((.94,.48,.12),dtype=np.float32)
             if float(fallback_color.mean())<.02 and old_bs is not None:
                 emission_socket=old_bs.inputs.get("Emission Color") or old_bs.inputs.get("Emission")
                 if emission_socket is not None:
