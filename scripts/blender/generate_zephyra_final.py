@@ -1123,8 +1123,10 @@ def generated_image(name, rgba, width, height, non_color=False):
     return image
 
 def apply_complete_pbr_materials():
-    """Pack a distinct base-colour, metallic-roughness and normal map per material."""
-    height=128; width=128
+    """Pack a distinct 512px PBR set per custom material; preserve the source coat's 2K maps."""
+    # 128px maps were visibly soft in close-up. 512px is a better quality/size
+    # compromise for small signature details; the hero fox coat remains authored at 2K.
+    height=512; width=512
     yy,xx=np.mgrid[0:height,0:width].astype(np.float32)
     for material_index,material in enumerate(list(bpy.data.materials)):
         if not material.use_nodes:
