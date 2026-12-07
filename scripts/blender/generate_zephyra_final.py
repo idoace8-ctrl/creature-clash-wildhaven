@@ -1320,6 +1320,45 @@ def apply_complete_pbr_materials(character_collection):
     export_materials=collect_exported_materials(character_collection)
     if len(export_materials)<12:
         raise RuntimeError(f"Too few face-used character materials for HD export: {len(export_materials)}")
+
+    # Generated V7 accessory/fur materials have semantic colours. Some imported
+    # Blender datablocks may carry a stale black Principled/Image placeholder even
+    # when the intended colour is known. Treat this explicit palette as the source
+    # of truth and bake a fresh albedo for these named materials.
+    semantic_palette={
+        "ZEPHYRA | ivory ruff fur locks":(.90,.76,.60),
+        "ZEPHYRA | copper guard fur locks":(.67,.25,.095),
+        "ZEPHYRA | deep umber leg fur":(.19,.075,.038),
+        "ZEPHYRA | warm inner ear":(.58,.20,.17),
+        "ZEPHYRA | inner ear light":(.86,.51,.38),
+        "ZEPHYRA | polished dark horn claws":(.075,.045,.033),
+        "ZEPHYRA | deep wind-jade":(.025,.22,.25),
+        "ZEPHYRA | luminous airstream":(.20,.69,.70),
+        "ZEPHYRA | pearl-cyan tail tips":(.48,.88,.86),
+        "ZEPHYRA | glider jade membrane":(.025,.26,.28),
+        "ZEPHYRA | deep wind-feather":(.018,.17,.21),
+        "ZEPHYRA | turquoise flight-feather":(.11,.52,.58),
+        "ZEPHYRA | pearl-cyan feather tips":(.58,.86,.84),
+        "ZEPHYRA | heart of the gale":(.11,.72,.78),
+        "ZEPHYRA | crystal facet highlights":(.42,.91,.93),
+        "ZEPHYRA | crystal deep facets":(.025,.24,.34),
+        "ZEPHYRA | weathered sun-bronze":(.64,.38,.14),
+        "ZEPHYRA | warm paw pads":(.25,.095,.055),
+    }
+    for material in export_materials:
+        semantic=semantic_palette.get(material.name.split(".")[0])
+        if semantic is not None:
+            material["wildhaven_authored_base_color"]=[float(v) for v in semantic]
+            material.diffuse_color=(*semantic,1.0)
+            material.use_nodes=True
+            semantic_bs=material.node_tree.nodes.get("Principled BSDF")
+            if semantic_bs is None:
+                semantic_bs=next((node for node in material.node_tree.nodes
+                                  if node.bl_idname=="ShaderNodeBsdfPrincipled"),None)
+            if semantic_bs is not None:
+                # Existing blank image is discarded below; set an honest fallback too.
+                semantic_bs.inputs["Base Color"].default_value=(*semantic,1.0)
+
     for material_index,material in enumerate(export_materials):
         material.use_nodes=True
         tree=material.node_tree
@@ -1337,6 +1376,12 @@ def apply_complete_pbr_materials(character_collection):
         # This semantic eye-glint material is deliberately a solid amber accent.
         # Ignore any imported blank placeholder image and rebuild its albedo deterministically.
         is_amber_eye_material=material.name.startswith("ZEPHYRA | amber eye glints")
+        semantic_key=material.name.split(".")[0]
+        if semantic_key in semantic_palette:
+            # Always rebuild this semantic accent from its authored palette,
+            # rather than inheriting stale/empty linked images from an import.
+            base_image=None
+            diffuse=np.asarray(semantic_palette[semantic_key],dtype=np.float32)
         if is_amber_eye_material:
             diffuse=np.asarray((.94,.48,.12),dtype=np.float32)
             base_image=None
