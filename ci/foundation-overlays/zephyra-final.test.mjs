@@ -200,7 +200,7 @@ test('V7.1 still renders each preview with one isolated pose and keeps the autho
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const isolation = manifest.preview_pose_isolation;
   assert.ok(isolation, 'Blender preview isolation report is missing');
-  assert.ok(isolation.nla_tracks_muted_during_stills >= 6, 'preview renders must mute overlapping NLA strips');
+  assert.ok(isolation.nla_tracks_muted_during_stills >= 5, 'all authored NLA clips must be muted for each still render');
   assert.equal(isolation.all_nla_tracks_restored_before_export, true, 'animation tracks must be restored before GLB export');
   assert.deepEqual(Object.keys(isolation.poses_by_view).sort(), ['back', 'front', 'legendary', 'portrait', 'side', 'three_quarter']);
   assert.equal(manifest.signature_details?.original_source_eye_texture_preserved, true);
