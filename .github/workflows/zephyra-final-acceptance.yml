@@ -41,8 +41,10 @@ jobs:
 
       - name: Install Blender and headless render dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libegl-mesa0 libgl1 zip
+          set -euo pipefail
+          # GitHub's ubuntu-24.04 image already carries a recent apt package index.
+          # Avoid a network-wide apt-get update; install only the required runtime packages.
+          sudo apt-get install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1 zip
 
       - name: Download the licensed Bake3D fox source
         run: |
