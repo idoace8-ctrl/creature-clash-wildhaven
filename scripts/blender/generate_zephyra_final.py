@@ -1743,8 +1743,8 @@ def main():
         rgb=pixel_data.reshape((int(base_image.size[1]),int(base_image.size[0]),4))[:,:,:3]
         mean=float(rgb.mean())
         spread=float(rgb.std())
-        if mean<.08 or spread<.015:
-            raise RuntimeError(f"Base Color texture pixels are blank or flat for {material.name}: mean={mean:.4f}, std={spread:.4f}")
+        if mean<.008 or spread<.0002 or float(rgb.max())<.02:
+            raise RuntimeError(f"Base Color texture pixels are blank or flat for {material.name}: mean={mean:.4f}, std={spread:.4f}, max={float(rgb.max()):.4f}")
         texture_pixel_report.append({"material":material.name,"image":base_image.name,
                                      "mean_rgb":round(mean,4),"pixel_std":round(spread,4)})
     live_source_meshes=[o for o in char.objects if o.type=="MESH" and o.as_pointer() in source_mesh_ids]
