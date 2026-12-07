@@ -22,6 +22,10 @@ def arguments():
 def mat(name, color, rough=.5, metal=0.0, emission=None, strength=0.0):
     m=bpy.data.materials.new(name)
     m.diffuse_color=(*color,1)
+    # Keep the authored colour as explicit metadata: Blender's viewport
+    # diffuse_color can be overwritten by imported node graphs and is not a
+    # reliable source when recovering a blank linked texture.
+    m["wildhaven_authored_base_color"]=[float(channel) for channel in color]
     m.use_nodes=True
     bs=m.node_tree.nodes.get("Principled BSDF")
     bs.inputs["Base Color"].default_value=(*color,1)
@@ -1319,7 +1323,10 @@ def apply_complete_pbr_materials():
                     break
         rough_image=linked_image(old_bs,"Roughness") if old_bs else None
 
-        diffuse=np.asarray(material.diffuse_color[:3],dtype=np.float32)
+        diffuse=np.asarray(
+            material.get("wildhaven_authored_base_color",material.diffuse_color[:3]),
+            dtype=np.float32
+        )
         roughness=.48
         metallic=.08
         saved_defaults={}
