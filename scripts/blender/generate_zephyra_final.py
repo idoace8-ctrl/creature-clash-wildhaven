@@ -1814,6 +1814,26 @@ def main():
       "eye":mat("ZEPHYRA | amber eye glints",(.94,.48,.12),.22,.20,(.16,.055,.008),.12),
       "paw":mat("ZEPHYRA | warm paw pads",(.25,.095,.055),.72,.0),
     }
+    # Replace imported blank amber-eye placeholder slots with the freshly authored
+    # amber material. This prevents orphan source datablocks from entering the face-used
+    # export list while preserving the intended amber eye accent on the character.
+    eye_material=mats["eye"]
+    replaced_amber_slots=[]
+    for mesh_object in char.objects:
+        if mesh_object.type!="MESH":
+            continue
+        for slot_index,slot_material in enumerate(mesh_object.data.materials):
+            if (slot_material is not None
+                    and slot_material.name.startswith("ZEPHYRA | amber eye glints")
+                    and slot_material.as_pointer()!=eye_material.as_pointer()):
+                replaced_amber_slots.append({
+                    "object":mesh_object.name,
+                    "old_material":slot_material.name,
+                    "new_material":eye_material.name
+                })
+                mesh_object.data.materials[slot_index]=eye_material
+    print("Replaced imported amber placeholder slots:",json.dumps(replaced_amber_slots))
+
     mats["fur_light"]=mats["fur_cream"]
     mats["ear"]=mats["ear_highlight"]
     # The imported Bake3D source can retain an unused/original material with
@@ -2033,6 +2053,7 @@ def main():
       "anatomy_refinement":anatomy_report,
       "source_albedo_recovery":source_albedo_report,
       "source_albedo_material_bindings":source_albedo_bindings,
+      "amber_placeholder_material_replacements":replaced_amber_slots,
       "fur_texture":fur_texture_report,
       "texture_pixel_quality_gate":{"status":"passed","checked_materials":texture_pixel_report},
       "fur_geometry":fur_geometry_report,
