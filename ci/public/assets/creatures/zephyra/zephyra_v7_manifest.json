@@ -51,6 +51,24 @@
     ],
     "uvs_and_skin_weights_preserved": true
   },
+  "source_albedo_recovery": {
+    "image_name": "Bake3D_Source_BaseColor.jpg",
+    "width": 2048,
+    "height": 2048,
+    "mean_rgb": [
+      0.7556,
+      0.3862,
+      0.1887
+    ],
+    "pixel_std": 0.3336,
+    "recovered_from_glb_buffer_view": true,
+    "source_mime_type": "image/jpeg"
+  },
+  "source_albedo_material_bindings": [
+    "fox"
+  ],
+  "authored_material_slot_replacements": [],
+  "amber_placeholder_material_replacements": [],
   "fur_texture": {
     "status": "passed",
     "maps": [
@@ -75,6 +93,144 @@
     ],
     "source_materials": [
       "fox"
+    ]
+  },
+  "texture_pixel_quality_gate": {
+    "status": "passed",
+    "checked_materials": [
+      {
+        "material": "fox",
+        "image": "ZEPHYRA | 2K fibre graded coat | FileBacked",
+        "mean_rgb": 0.4404,
+        "pixel_std": 0.3339,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | ivory ruff fur locks",
+        "image": "V7_ZEPHYRA | ivory ruff fur locks_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.1175,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | copper guard fur locks",
+        "image": "V7_ZEPHYRA | copper guard fur locks_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3231,
+        "pixel_std": 0.2321,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | deep umber leg fur",
+        "image": "V7_ZEPHYRA | deep umber leg fur_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.0961,
+        "pixel_std": 0.0622,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | deep wind-jade",
+        "image": "V7_ZEPHYRA | deep wind-jade_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1574,
+        "pixel_std": 0.0955,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | luminous airstream",
+        "image": "V7_ZEPHYRA | luminous airstream_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5061,
+        "pixel_std": 0.2231,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | pearl-cyan tail tips",
+        "image": "V7_ZEPHYRA | pearl-cyan tail tips_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.7067,
+        "pixel_std": 0.1761,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | deep wind-feather",
+        "image": "V7_ZEPHYRA | deep wind-feather_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1263,
+        "pixel_std": 0.0797,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | turquoise flight-feather",
+        "image": "V7_ZEPHYRA | turquoise flight-feather_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.3852,
+        "pixel_std": 0.1996,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | pearl-cyan feather tips",
+        "image": "V7_ZEPHYRA | pearl-cyan feather tips_SemanticAlbedo_DiskVerifie",
+        "mean_rgb": 0.7258,
+        "pixel_std": 0.1223,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | weathered sun-bronze",
+        "image": "V7_ZEPHYRA | weathered sun-bronze_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3693,
+        "pixel_std": 0.1951,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | crystal deep facets",
+        "image": "V7_ZEPHYRA | crystal deep facets_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1925,
+        "pixel_std": 0.1257,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | heart of the gale",
+        "image": "V7_ZEPHYRA | heart of the gale_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5125,
+        "pixel_std": 0.2892,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | crystal facet highlights",
+        "image": "V7_ZEPHYRA | crystal facet highlights_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.7194,
+        "pixel_std": 0.2255,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | warm inner ear",
+        "image": "V7_ZEPHYRA | warm inner ear_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.3024,
+        "pixel_std": 0.1783,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | inner ear light",
+        "image": "V7_ZEPHYRA | inner ear light_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.5571,
+        "pixel_std": 0.1938,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | polished dark horn claws",
+        "image": "V7_ZEPHYRA | polished dark horn claws_SemanticAlbedo_DiskVerifi",
+        "mean_rgb": 0.0486,
+        "pixel_std": 0.0168,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | amber eye glints",
+        "image": "V7_ZEPHYRA | amber eye glints_BaseColor_AmberAuthored_DiskVerif",
+        "mean_rgb": 0.4954,
+        "pixel_std": 0.3239,
+        "semantic_repair": false
+      },
+      {
+        "material": "ZEPHYRA | warm paw pads",
+        "image": "V7_ZEPHYRA | warm paw pads_SemanticAlbedo_DiskVerified",
+        "mean_rgb": 0.1272,
+        "pixel_std": 0.0805,
+        "semantic_repair": false
+      }
     ]
   },
   "fur_geometry": {
@@ -935,8 +1091,8 @@
   ],
   "pc_glb": {
     "file": "zephyra_character_v5_pc.glb",
-    "bytes": 5536200,
-    "sha256": "b8dcba1a61402e310310ca3e71eaf917d36fd6cd93efecfbf59fa71a295910a3",
+    "bytes": 18631380,
+    "sha256": "3acf70388a488e7d2891b800cb91d595b7b3d0dac15b1c3e46985eb2d6417490",
     "bone_count": 44,
     "animations": [
       "Look around",
@@ -956,12 +1112,13 @@
     "uv_mesh_count": 107,
     "triangle_count": 118728,
     "has_fur_normal_map": true,
-    "has_authored_albedo": true
+    "has_authored_albedo": true,
+    "blender_face_used_material_count": 19
   },
   "mobile_glb": {
     "file": "zephyra_character_v5_mobile.glb",
-    "bytes": 4905208,
-    "sha256": "1243085f89ca90fae3dc082fe38b6889086d006ba0c1d2fe099ff8b7dbdd44e0",
+    "bytes": 18000388,
+    "sha256": "232789b2a522d182732c309cf0abfefb15aa16dba55a35f16869e806f715b834",
     "bone_count": 44,
     "animations": [
       "Look around",
@@ -981,7 +1138,8 @@
     "uv_mesh_count": 107,
     "triangle_count": 99527,
     "has_fur_normal_map": true,
-    "has_authored_albedo": true
+    "has_authored_albedo": true,
+    "blender_face_used_material_count": 19
   },
   "hd_quality_gate": {
     "required_meshes": 100,
@@ -1011,10 +1169,10 @@
     "zephyra_v5_portrait.png",
     "zephyra_v5_legendary.png"
   ],
-  "glb_bytes": 5536200,
-  "mobile_glb_bytes": 4905208,
-  "blend_bytes": 17443760,
-  "glb_sha256": "b8dcba1a61402e310310ca3e71eaf917d36fd6cd93efecfbf59fa71a295910a3",
+  "glb_bytes": 18631380,
+  "mobile_glb_bytes": 18000388,
+  "blend_bytes": 36860376,
+  "glb_sha256": "3acf70388a488e7d2891b800cb91d595b7b3d0dac15b1c3e46985eb2d6417490",
   "notes": [
     "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
     "V7 retains the V5.4 fox anatomy, three rounded articulated tails, broad layered wind-feather wings and Legendary Ascend.",
@@ -1025,10 +1183,10 @@
     "V7 combines V5.4 articulated wind wings, V5.5 fur/accessories and V6 surface/UV/PBR systems. This remains a candidate until Foundation 0.8, Android and PC runtime checks pass."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
-  "runtime_glb_bytes": 4905268,
-  "runtime_glb_sha256": "13ca12f3fdd60059772e71baa9c02e5f500c709384862313c878e93389b1c26e",
+  "runtime_glb_bytes": 18000448,
+  "runtime_glb_sha256": "09a0e77cb8d9a7f99808b9adf5f278bdcc1e0ef4e32bf9327088bad4221e4589",
   "runtime_pc_glb_file": "zephyra_pc.glb",
-  "runtime_pc_glb_bytes": 5536260,
-  "runtime_pc_glb_sha256": "5a4ccaed60e507b13b2d2a380ca27686f4798f168401fe2e053d89ddf99d2bd5",
+  "runtime_pc_glb_bytes": 18631440,
+  "runtime_pc_glb_sha256": "b3e29cc403e4a3eb400808961817198e2f3f0be8f9b8d04807f757ff4e8d1616",
   "runtime_contract": "zephyra-v1"
 }
