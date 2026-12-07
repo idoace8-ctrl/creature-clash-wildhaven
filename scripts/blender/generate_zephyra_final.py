@@ -606,11 +606,17 @@ def extract_source_albedo(source_glb, output_dir):
     begin=int(view.get("byteOffset",0))
     end=begin+int(view["byteLength"])
     image_bytes=binary[begin:end]
-    if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise RuntimeError("Bake3D base colour image is not a PNG")
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        image_extension=".png"
+        source_format="image/png"
+    elif image_bytes.startswith(b"\xff\xd8\xff"):
+        image_extension=".jpg"
+        source_format="image/jpeg"
+    else:
+        raise RuntimeError("Bake3D base colour image uses an unsupported embedded format: "+str(image_def.get("mimeType")))
     output_dir=Path(output_dir)
     output_dir.mkdir(parents=True,exist_ok=True)
-    image_path=output_dir/"Bake3D_Source_BaseColor.png"
+    image_path=output_dir/("Bake3D_Source_BaseColor"+image_extension)
     image_path.write_bytes(image_bytes)
     image=bpy.data.images.load(str(image_path),check_existing=False)
     image.colorspace_settings.name="sRGB"
@@ -630,7 +636,8 @@ def extract_source_albedo(source_glb, output_dir):
         "height":int(image.size[1]),
         "mean_rgb":[round(float(v),4) for v in mean],
         "pixel_std":round(spread,4),
-        "recovered_from_glb_buffer_view":True
+        "recovered_from_glb_buffer_view":True,
+        "source_mime_type":source_format
     }
 
 
