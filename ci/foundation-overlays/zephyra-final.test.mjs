@@ -14,7 +14,13 @@ const pcPath = path.join(assetDir, 'zephyra_pc.glb');
 const mobilePublicPath = path.join(publicDir, 'zephyra_blockout.glb');
 const pcPublicPath = path.join(publicDir, 'zephyra_pc.glb');
 const manifestPath = path.join(assetDir, 'zephyra_v7_manifest.json');
-const runtimeSourcePath = path.join(projectRoot, '../source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts');
+const runtimeSourceCandidates = [
+  path.resolve(process.cwd(), 'source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
+  path.resolve(here, '../../source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
+  path.resolve(process.cwd(), 'CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
+];
+const runtimeSourcePath = runtimeSourceCandidates.find((candidate) => fs.existsSync(candidate))
+  ?? runtimeSourceCandidates[0];
 
 function readGlb(filePath) {
   const bytes = fs.readFileSync(filePath);
