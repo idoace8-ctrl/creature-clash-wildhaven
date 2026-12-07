@@ -1,4 +1,5 @@
 name: Zephyra V7 Final Acceptance — Blender, Babylon and Foundation 0.8
+# Re-run the full quality gate on each current candidate head, including material palette fixes.
 
 on:
   pull_request:
