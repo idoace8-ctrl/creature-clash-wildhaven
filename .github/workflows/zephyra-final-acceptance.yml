@@ -1,5 +1,6 @@
 name: Zephyra V7 Final Acceptance — Blender, Babylon and Foundation 0.8
 # Re-run the full quality gate on each current candidate head, including material palette fixes.
+# Include the final deterministic semantic-albedo bake in the next acceptance run.
 
 on:
   pull_request:
