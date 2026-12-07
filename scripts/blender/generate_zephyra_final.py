@@ -1351,11 +1351,38 @@ def apply_complete_pbr_materials():
                  np.sin((xx+yy+seed*13)*.071)*.25)
         pattern=np.clip(pattern,-1,1)
 
+        # A few authored accent materials (notably the amber eye glints) can
+        # point at an empty placeholder image. Preserve their authored material
+        # colour instead of exporting a black texture or weakening the quality gate.
+        if base_image is not None:
+            source_w,source_h=map(int,base_image.size)
+            source_pixels=np.empty(source_w*source_h*4,dtype=np.float32)
+            base_image.pixels.foreach_get(source_pixels)
+            source_rgb=source_pixels.reshape((source_h,source_w,4))[:,:,:3]
+            if (float(source_rgb.mean())<.008 or float(source_rgb.std())<.0002
+                    or float(source_rgb.max())<.02):
+                base_image=None
+
         if base_image is None:
+            fallback_color=np.asarray(diffuse,dtype=np.float32)
+            if float(fallback_color.mean())<.02 and old_bs is not None:
+                emission_socket=old_bs.inputs.get("Emission Color") or old_bs.inputs.get("Emission")
+                if emission_socket is not None:
+                    try:
+                        emission_color=np.asarray(emission_socket.default_value[:3],dtype=np.float32)
+                        if float(emission_color.mean())>=.02:
+                            fallback_color=emission_color
+                    except (TypeError,ValueError,AttributeError):
+                        pass
+            if float(fallback_color.mean())<.02:
+                raise RuntimeError(
+                    f"Cannot recover a visible Base Color for {material.name}; "
+                    "authored base and emission colours are both near black"
+                )
             shade=(.94+.07*pattern)[...,None]
-            rgb=np.clip(shade*diffuse[None,None,:],0,1)
+            rgb=np.clip(shade*fallback_color[None,None,:],0,1)
             rgba=np.concatenate([rgb,np.ones((height,width,1),dtype=np.float32)],axis=2)
-            base_image=generated_image(f"V7_{material.name}_BaseColor",rgba,width,height,False)
+            base_image=generated_image(f"V7_{material.name}_BaseColor_Recovered",rgba,width,height,False)
         base_image.colorspace_settings.name="sRGB"
         base_image.pack()
 
