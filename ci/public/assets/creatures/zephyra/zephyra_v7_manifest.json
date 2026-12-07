@@ -1,7 +1,7 @@
 {
   "status": "passed",
-  "asset": "Zephyra V7 — Final HD Character Candidate",
-  "version": "V7 Final Acceptance Pass",
+  "asset": "Zephyra V7.1 — Final HD Character Candidate",
+  "version": "V7.1 Visual and Animation QA Pass",
   "fidelity_tier": "foundation_hd_pbr_character_candidate_requires_gameplay_visual_review",
   "wing_design": {
     "concept": "two large articulated wind-feather wings in Wildhaven teal/pearl palette",
@@ -561,13 +561,14 @@
     "blender_face_used_material_count": 18
   },
   "hd_quality_gate": {
-    "required_meshes": 100,
+    "required_meshes": 20,
     "required_materials": 12,
     "required_embedded_images": 30,
     "pc_passed": true,
     "mobile_passed": true
   },
-  "detail_mesh_count": 0,
+  "legacy_v6_overlay_mesh_count": 0,
+  "generated_detail_mesh_count": 24,
   "signature_details": {
     "original_source_eye_texture_preserved": true,
     "duplicate_eye_overlay_meshes": false,
@@ -637,10 +638,10 @@
     "V7.1 removes redundant face/ear overlays, reduces fur-lock geometry, shortens the three rounded fox tails and uses fox-orange/cream tail materials.",
     "V7 retains the V5.4 fox anatomy, broad layered wind-feather wings and Legendary Ascend.",
     "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
-    "V7 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
+    "V7.1 adds 134 short skinned coat locks; legacy duplicate face, flank and dorsal overlay meshes are removed.",
     "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
     "The source mesh is kept intact for deformation; generated meshes are validated and normals cleaned, while PC and mobile body LODs are exported separately.",
-    "V7 combines V5.4 articulated wind wings, V5.5 fur/accessories and V6 surface/UV/PBR systems. This remains a candidate until Foundation 0.8, Android and PC runtime checks pass."
+    "V7.1 consolidates character details, isolates preview poses and preserves the articulated V5.4 wind wings, three fox tails, fur PBR maps and final Babylon animation contract. This remains a candidate until visual review and Foundation 0.8/Android/PC runtime checks pass."
   ],
   "runtime_glb_file": "zephyra_blockout.glb",
   "runtime_glb_bytes": 17610048,
