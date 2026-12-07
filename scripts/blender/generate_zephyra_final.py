@@ -1380,6 +1380,18 @@ def apply_complete_pbr_materials(character_collection):
                 try: diffuse=np.asarray(old_bs.inputs["Base Color"].default_value[:3],dtype=np.float32)
                 except Exception: pass
 
+        # The authored colour metadata is the source of truth for generated
+        # Zephyra materials. Imported duplicate nodes can retain black/default
+        # Principled values, so apply this AFTER reading the old node defaults.
+        authored_color=material.get("wildhaven_authored_base_color")
+        if authored_color is not None:
+            try:
+                authored_array=np.asarray(authored_color,dtype=np.float32)[:3]
+                if authored_array.size==3 and float(authored_array.mean())>=.02:
+                    diffuse=authored_array
+            except (TypeError,ValueError):
+                pass
+
         seed=material_index+1
         pattern=(np.sin((xx+seed*7)*.19)*np.cos((yy-seed*11)*.17)*.5+
                  np.sin((xx+yy+seed*13)*.071)*.25)
