@@ -1754,6 +1754,13 @@ def main():
     }
     mats["fur_light"]=mats["fur_cream"]
     mats["ear"]=mats["ear_highlight"]
+    # The imported Bake3D source can retain an unused/original material with
+    # the same semantic name as this authored accent. Give every matching
+    # datablock the intended amber colour so a blank placeholder image can be
+    # rebuilt without guessing from Blender's stale diffuse preview.
+    for material in bpy.data.materials:
+        if material.name.startswith("ZEPHYRA | amber eye glints"):
+            material["wildhaven_authored_base_color"]=[.94,.48,.12]
     custom=[]
     fur_object,fur_geometry_report=add_fur_clumps(meshes[0],char,rig,mats)
     custom.append(fur_object)
