@@ -27,7 +27,7 @@ def read_glb(path: Path):
         offset += length
     if not chunks or chunks[0][0] != b"JSON":
         raise ValueError("GLB must start with a JSON chunk")
-    document = json.loads(chunks[0][1].decode("utf-8").rstrip(" \\x00\\t\\r\\n"))
+    document = json.loads(chunks[0][1].decode("utf-8").rstrip(" \x00\t\r\n"))
     return document, chunks[1:]
 
 
@@ -36,7 +36,7 @@ def write_glb(path: Path, document, chunks):
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
     body = struct.pack("<I4s", len(encoded), b"JSON") + encoded
     for kind, data in chunks:
-        data += b"\\0" * ((4 - len(data) % 4) % 4)
+        data += b"\x00" * ((4 - len(data) % 4) % 4)
         body += struct.pack("<I4s", len(data), kind) + data
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
