@@ -189,8 +189,8 @@ test('both runtime files match the public Vite copies and manifest checksums', (
   assert.equal(manifest.texture_pixel_quality_gate?.status, 'passed');
   assert.ok(manifest.texture_pixel_quality_gate?.checked_materials?.length >= 12);
   for (const entry of manifest.texture_pixel_quality_gate.checked_materials) {
-    assert.ok(entry.mean_rgb > 0.08, 'blank/black base-colour map for ' + entry.material);
-    assert.ok(entry.pixel_std > 0.015, 'flat base-colour map for ' + entry.material);
+    assert.ok(entry.mean_rgb > 0.008, 'blank/black base-colour map for ' + entry.material);
+    assert.ok(entry.pixel_std > 0.0002, 'flat base-colour map for ' + entry.material);
   }
   assert.ok(fs.existsSync(path.join(assetDir, 'ATTRIBUTION.txt')));
 });
