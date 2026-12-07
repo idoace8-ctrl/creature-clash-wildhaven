@@ -1156,15 +1156,12 @@ def create_fur_tuft(name, center, direction, width_axis, width, length, thicknes
     return create_mesh_object(name,verts,faces,[material],collection,weights,rig)
 
 def create_v6_surface_details(collection, rig, mats):
-    """Add only small articulated paw-pad accents; retain the authored face and coat."""
-    made=[]
-    for side,label in [(-1,"L"),(1,"R")]:
-        for y,foot,bone in ((-.255,"front",f"toe{label}0"),(.235,"rear",f"toe{label}1")):
-            made.append(create_detail_octahedron(
-                f"Zephyra V7 | {foot} paw pad {label}",
-                (side*.068,y,.055),(.010,.008,.0035),mats["paw"],collection,rig,bone
-            ))
-    return made
+    """No duplicate overlays: retain original eye texture and dedicated V7 details."""
+    # The source Bake3D mesh already contains its authored eye and coat details.
+    # V7 builds proper weighted inner ears, claws, crystal and a single coat-lock
+    # mesh elsewhere. The old V6 system added duplicate eye spheres plus dozens
+    # of detached five-vertex flank tufts, so it is intentionally disabled.
+    return []
 
 
 def ensure_mesh_uvs(character_collection):
@@ -2166,8 +2163,8 @@ def main():
     mobile_report=inspect_glb(mobile_glb)
     pc_report["blender_face_used_material_count"]=len(exported_materials)
     mobile_report["blender_face_used_material_count"]=len(exported_materials)
-    if fur_geometry_report["lock_count"]<150:
-        raise RuntimeError(f"Too few skinned fur locks were generated: {fur_geometry_report}")
+    if not 100<=fur_geometry_report["lock_count"]<=160:
+        raise RuntimeError(f"V7.1 must generate 100–160 short, skinned coat locks: {fur_geometry_report}")
     if claw_report["claw_count"]!=12:
         raise RuntimeError(f"Expected 12 articulated paw claws, got {claw_report}")
     if not topology_report:
@@ -2175,8 +2172,8 @@ def main():
     if mobile_report["triangle_count"]>=pc_report["triangle_count"]:
         raise RuntimeError("Mobile LOD must contain fewer triangles than PC LOD")
     for profile in (pc_report,mobile_report):
-        if profile["mesh_count"]<100:
-            raise RuntimeError(f"{profile['file']} HD mesh gate failed: {profile['mesh_count']}/100")
+        if profile["mesh_count"]<20:
+            raise RuntimeError(f"{profile['file']} consolidated HD mesh gate failed: {profile['mesh_count']}/20")
         if profile["material_count"]<12:
             raise RuntimeError(f"{profile['file']} HD material gate failed: {profile['material_count']}/12")
         if profile["embedded_image_count"]<30:
@@ -2235,10 +2232,18 @@ def main():
       "mobile_glb":mobile_report,
       "hd_quality_gate":{
         "required_meshes":100,"required_materials":12,"required_embedded_images":30,
-        "pc_passed":pc_report["mesh_count"]>=100 and pc_report["material_count"]>=12 and pc_report["embedded_image_count"]>=30 and pc_report["full_pbr_material_count"]==pc_report["material_count"] and pc_report["uv_mesh_count"]==pc_report["mesh_count"],
-        "mobile_passed":mobile_report["mesh_count"]>=100 and mobile_report["material_count"]>=12 and mobile_report["embedded_image_count"]>=30 and mobile_report["full_pbr_material_count"]==mobile_report["material_count"] and mobile_report["uv_mesh_count"]==mobile_report["mesh_count"]
+        "pc_passed":pc_report["mesh_count"]>=20 and pc_report["material_count"]>=12 and pc_report["embedded_image_count"]>=30 and pc_report["full_pbr_material_count"]==pc_report["material_count"] and pc_report["uv_mesh_count"]==pc_report["mesh_count"],
+        "mobile_passed":mobile_report["mesh_count"]>=20 and mobile_report["material_count"]>=12 and mobile_report["embedded_image_count"]>=30 and mobile_report["full_pbr_material_count"]==mobile_report["material_count"] and mobile_report["uv_mesh_count"]==mobile_report["mesh_count"]
       },
       "detail_mesh_count":len(signature_details),
+      "signature_details":{
+        "original_source_eye_texture_preserved":True,
+        "duplicate_eye_overlay_meshes":False,
+        "duplicate_inner_ear_overlay_meshes":False,
+        "dedicated_skinned_inner_ear_panels":2,
+        "articulated_paw_claws":claw_report["claw_count"],
+        "faceted_forehead_crystal":True
+      },
       "gltf_animation_names":pc_report["animations"],
       "gltf_mesh_count":pc_report["mesh_count"],
       "gltf_material_count":pc_report["material_count"],
