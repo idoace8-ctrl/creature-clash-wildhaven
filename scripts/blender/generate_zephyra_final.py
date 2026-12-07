@@ -1576,13 +1576,6 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(blend))
 
     # Validate both exported LODs against the same rig, animations, fur maps and hero details.
-    def inspect_glb(path):
-        raw=path.read_bytes()
-        if raw[:4]!=b"glTF": raise RuntimeError("Exported file is not a GLB: "+str(path))
-        jlen=int.from_bytes(raw[12:16],"little")
-        doc=json.loads(raw[20:20+jlen].decode("utf-8"))
-        names=[node.get("name","") for node in doc.get("nodes",[])]
-        animations=[clip.get("name","<unnamed>") for clip in doc.get("animations",[])]
     required_bones=[
       "Zephyra_Tail_L_Base","Zephyra_Tail_L_Mid","Zephyra_Tail_L_Tip",
       "Zephyra_Tail_Center_Base","Zephyra_Tail_Center_Mid","Zephyra_Tail_Center_Tip",
