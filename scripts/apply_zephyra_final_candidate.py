@@ -223,7 +223,9 @@ def main() -> None:
 
     runtime_changes = patch_runtime(source_root / "src/creatures/ZephyraCompanion.ts")
     final_test = art_root / "ci/foundation-overlays/zephyra-final.test.mjs"
-    shutil.copy2(final_test, source_root / "tests/zephyra-glb.test.mjs")
+    test_destination = source_root / "tests/zephyra-glb.test.mjs"
+    test_destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(final_test, test_destination)
 
     report = {
         "status": "prepared",
