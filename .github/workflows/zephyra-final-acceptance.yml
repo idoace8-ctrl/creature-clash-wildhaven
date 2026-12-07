@@ -119,9 +119,6 @@ jobs:
           EOF
           cp ci/assets/creatures/zephyra/ATTRIBUTION.txt ci/public/assets/creatures/zephyra/ATTRIBUTION.txt
 
-      - name: Run the complete GLB, HD PBR, UV, rig, animation and LOD acceptance suite
-        run: node --test ci/foundation-overlays/zephyra-final.test.mjs
-
       - name: Download the exact Foundation 0.8 release source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,6 +140,9 @@ jobs:
             --source-root source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
             --art-root "$GITHUB_WORKSPACE" \
             --output-report candidate/zephyra-v7-integration-report.json
+
+      - name: Run the complete GLB, HD PBR, UV, rig, animation and LOD acceptance suite
+        run: node --test ci/foundation-overlays/zephyra-final.test.mjs
 
       - name: Install Foundation dependencies
         working-directory: source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
