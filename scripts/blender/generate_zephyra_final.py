@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Zephyra V5.5 — fur, signature details and optimized LOD pass using the licensed Bake3D fox rig.
+"""Zephyra V7 — final HD acceptance candidate.
 
-Keeps the organic skinned source body and authored source texture. Adds a
-recognizable Wildhaven identity: two articulated wind tails (three-tail read
-including the original plume), paired glider membranes, baked fur maps,
-chest crest signature ear/paw/crystal detail, PC/mobile LOD exports and preserved source attribution.
+Combines the V5.4 articulated wind-feather wings and three tails, V5.5 fur maps
+and signature accessories, and V6 mesh/UV/PBR surface systems. Preserves the
+licensed skinned Bake3D fox source, UVs and animation rig.
 """
 from __future__ import annotations
 import argparse, json, math, sys, hashlib
@@ -1709,7 +1708,7 @@ def main():
       "glb_sha256":hashlib.sha256(pc_glb.read_bytes()).hexdigest(),
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
-        "V5.4 fox anatomy, articulated rounded tails, layered wind wings and Legendary Ascend are retained.",
+        "V7 retains the V5.4 fox anatomy, three rounded articulated tails, broad layered wind-feather wings and Legendary Ascend.",
         "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
         "V7 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
         "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
@@ -1717,7 +1716,7 @@ def main():
         "V7 combines V5.4 articulated wind wings, V5.5 fur/accessories and V6 surface/UV/PBR systems. This remains a candidate until Foundation 0.8, Android and PC runtime checks pass."
       ]
     }
-    (out/"zephyra_v5_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    (out/"zephyra_v7_manifest.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     print(json.dumps(report,indent=2,ensure_ascii=False))
 if __name__=="__main__":
     main()
