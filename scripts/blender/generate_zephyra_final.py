@@ -574,32 +574,120 @@ def refine_source_anatomy(body_obj):
     }
 
 
-def color_grade_source():
-    """Warm, slightly desaturate the orange fox coat without replacing its 2K texture."""
+def extract_source_albedo(source_glb, output_dir):
+    """Extract the actual glTF baseColor image bytes and load them as a real Blender image."""
+    import struct
+    import tempfile
+    raw=Path(source_glb).read_bytes()
+    if raw[:4]!=b"glTF":
+        raise RuntimeError("Bake3D source is not a GLB")
+    json_length=struct.unpack_from("<I",raw,12)[0]
+    doc=json.loads(raw[20:20+json_length].decode("utf-8").rstrip(" \x00\t\r\n"))
+    bin_header=20+json_length
+    if raw[bin_header+4:bin_header+8]!=b"BIN\x00":
+        raise RuntimeError("Bake3D source GLB has no embedded BIN chunk")
+    bin_length=struct.unpack_from("<I",raw,bin_header)[0]
+    binary=raw[bin_header+8:bin_header+8+bin_length]
+    texture_index=None
+    for material in doc.get("materials",[]):
+        pbr=material.get("pbrMetallicRoughness",{})
+        if pbr.get("baseColorTexture"):
+            texture_index=pbr["baseColorTexture"]["index"]
+            break
+    if texture_index is None:
+        raise RuntimeError("Bake3D source has no baseColorTexture")
+    source_index=doc["textures"][texture_index].get("source")
+    if source_index is None:
+        raise RuntimeError("Bake3D base colour texture has no image source")
+    image_def=doc["images"][source_index]
+    if "bufferView" not in image_def:
+        raise RuntimeError("Bake3D base colour image is not embedded in the GLB")
+    view=doc["bufferViews"][image_def["bufferView"]]
+    begin=int(view.get("byteOffset",0))
+    end=begin+int(view["byteLength"])
+    image_bytes=binary[begin:end]
+    if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError("Bake3D base colour image is not a PNG")
+    output_dir=Path(output_dir)
+    output_dir.mkdir(parents=True,exist_ok=True)
+    image_path=output_dir/"Bake3D_Source_BaseColor.png"
+    image_path.write_bytes(image_bytes)
+    image=bpy.data.images.load(str(image_path),check_existing=False)
+    image.colorspace_settings.name="sRGB"
+    image.reload()
+    image.pack()
+    pixels=np.empty(int(image.size[0])*int(image.size[1])*4,dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    rgba=pixels.reshape((int(image.size[1]),int(image.size[0]),4))
+    rgb=rgba[:,:,:3]
+    mean=rgb.mean(axis=(0,1))
+    spread=float(rgb.std())
+    if float(mean.mean())<.12 or spread<.06:
+        raise RuntimeError(f"Recovered Bake3D albedo appears blank: mean={mean.tolist()} std={spread:.4f}")
+    return image,{
+        "image_name":image.name,
+        "width":int(image.size[0]),
+        "height":int(image.size[1]),
+        "mean_rgb":[round(float(v),4) for v in mean],
+        "pixel_std":round(spread,4),
+        "recovered_from_glb_buffer_view":True
+    }
+
+
+def bind_source_albedo(body_obj, image):
+    """Attach the recovered source albedo directly to the skinned fox Principled Base Color."""
     changed=[]
+    for material in body_obj.data.materials:
+        if material is None:
+            continue
+        material.use_nodes=True
+        nodes=material.node_tree.nodes
+        links=material.node_tree.links
+        bs=nodes.get("Principled BSDF") or next(
+            (node for node in nodes if node.bl_idname=="ShaderNodeBsdfPrincipled"),None)
+        if bs is None:
+            continue
+        if material.name.lower() not in {"fox","material"}:
+            continue
+        for link in list(bs.inputs["Base Color"].links):
+            links.remove(link)
+        tex=next((node for node in nodes
+                  if node.bl_idname=="ShaderNodeTexImage"
+                  and node.name=="Wildhaven Authored Fox Albedo"),None)
+        if tex is None:
+            tex=nodes.new("ShaderNodeTexImage")
+            tex.name="Wildhaven Authored Fox Albedo"
+            tex.label="Recovered Bake3D 2K authored coat"
+            tex.location=(-620,260)
+        tex.image=image
+        tex.image.colorspace_settings.name="sRGB"
+        links.new(tex.outputs["Color"],bs.inputs["Base Color"])
+        changed.append(material.name)
+    if not changed:
+        raise RuntimeError("No Bake3D fox Principled material accepted the recovered source albedo")
+    return changed
+
+
+def color_grade_source():
+    """Keep the extracted source albedo directly connected; colour grading is baked into pixels."""
+    checked=[]
     for material in bpy.data.materials:
         if material.name.lower() not in {"fox","material"} or not material.use_nodes:
             continue
-        nodes=material.node_tree.nodes
-        links=material.node_tree.links
-        bs=nodes.get("Principled BSDF")
-        if not bs: continue
-        source=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image),None)
-        if source and not any(n.bl_idname=="ShaderNodeHueSaturation" and n.label=="Wildhaven fur grade" for n in nodes):
-            hue=nodes.new("ShaderNodeHueSaturation")
-            hue.label="Wildhaven fur grade"
-            hue.name="Wildhaven fur grade"
-            hue.inputs["Hue"].default_value=.515
-            hue.inputs["Saturation"].default_value=.84
-            hue.inputs["Value"].default_value=1.03
-            hue.location=(source.location.x+240,source.location.y)
-            links.new(source.outputs["Color"],hue.inputs["Color"])
-            # Replace only the image-to-base-color link; preserve all other original texture channels.
-            for link in list(bs.inputs["Base Color"].links):
-                links.remove(link)
-            links.new(hue.outputs["Color"],bs.inputs["Base Color"])
-        changed.append(material.name)
-    return changed
+        bs=material.node_tree.nodes.get("Principled BSDF")
+        if bs is None:
+            continue
+        linked=next((link.from_node for link in bs.inputs["Base Color"].links
+                     if link.from_node.bl_idname=="ShaderNodeTexImage"
+                     and link.from_node.image is not None),None)
+        if linked is None:
+            raise RuntimeError("Authored fox Base Color is not directly image-backed")
+        pixels=np.empty(int(linked.image.size[0])*int(linked.image.size[1])*4,dtype=np.float32)
+        linked.image.pixels.foreach_get(pixels)
+        if float(pixels[:].mean())<.10:
+            raise RuntimeError("Authored fox source image is unexpectedly blank before fur baking")
+        checked.append(material.name)
+    return checked
 
 
 def create_fur_material_maps(output_dir):
@@ -615,10 +703,16 @@ def create_fur_material_maps(output_dir):
         bs=nodes.get("Principled BSDF")
         if not bs:
             continue
-        source_node=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image),None)
-        if source_node is None:
+        source_image=linked_image(bs,"Base Color")
+        source_node=next((n for n in nodes if n.bl_idname=="ShaderNodeTexImage" and n.image==source_image),None)
+        if source_node is None or source_image is None:
             continue
-        source_image=source_node.image
+        source_image.reload()
+        source_pixels_probe=np.empty(int(source_image.size[0])*int(source_image.size[1])*4,dtype=np.float32)
+        source_image.pixels.foreach_get(source_pixels_probe)
+        source_rgb_probe=source_pixels_probe.reshape((int(source_image.size[1]),int(source_image.size[0]),4))[:,:,:3]
+        if float(source_rgb_probe.mean())<.10 or float(source_rgb_probe.std())<.05:
+            raise RuntimeError(f"Source albedo pixels are blank for {material.name}: mean={float(source_rgb_probe.mean()):.4f}, std={float(source_rgb_probe.std()):.4f}")
         width,height=map(int,source_image.size)
         if width<32 or height<32:
             continue
@@ -669,6 +763,7 @@ def create_fur_material_maps(output_dir):
         def image_from_rgba(name,array,color_space,filename):
             image=bpy.data.images.new(name,width=width,height=height,alpha=False,float_buffer=False)
             image.pixels.foreach_set(array.astype(np.float32,copy=False).reshape(-1))
+            image.update()
             image.colorspace_settings.name=color_space
             image.filepath_raw=str(output_dir/filename)
             image.file_format="PNG"
@@ -1119,6 +1214,7 @@ def generated_image(name, rgba, width, height, non_color=False):
     import tempfile
     image=bpy.data.images.new(name,width=width,height=height,alpha=True,float_buffer=False)
     image.pixels.foreach_set(np.asarray(rgba,dtype=np.float32).reshape(-1))
+    image.update()
     image.colorspace_settings.name="Non-Color" if non_color else "sRGB"
     safe="".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)
     texture_dir=Path(tempfile.gettempdir())/"wildhaven_zephyra_v7_textures"
@@ -1136,15 +1232,17 @@ def apply_complete_pbr_materials():
     yy,xx=np.mgrid[0:height,0:width].astype(np.float32)
 
     def linked_image(bs,socket_name):
-        for link in list(bs.inputs[socket_name].links):
-            node=link.from_node
+        pending=[link.from_node for link in list(bs.inputs[socket_name].links)]
+        visited=set()
+        while pending:
+            node=pending.pop()
+            if node.as_pointer() in visited:
+                continue
+            visited.add(node.as_pointer())
             if node.bl_idname=="ShaderNodeTexImage" and node.image is not None:
                 return node.image
-            if node.bl_idname=="ShaderNodeNormalMap":
-                for inner in list(node.inputs["Color"].links):
-                    tex=inner.from_node
-                    if tex.bl_idname=="ShaderNodeTexImage" and tex.image is not None:
-                        return tex.image
+            for socket in node.inputs:
+                pending.extend(link.from_node for link in list(socket.links))
         return None
 
     def copy_channel(image,channel,target_w,target_h):
@@ -1431,7 +1529,7 @@ def render_setup(scene,studio,char):
     scene.world=world
     world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(.018,.034,.052,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.34
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.58
 
     def area(name,loc,power,radius,color):
         d=bpy.data.lights.new(name,"AREA")
@@ -1447,10 +1545,10 @@ def render_setup(scene,studio,char):
     # Use softboxes without a bright floor plane; this keeps the model readable
     # and prevents a ground surface from filling/exposing the whole preview.
     span=max(float(size.length),.8)
-    area("KEY | warm sculpting softbox",target+Vector((1.6,-1.8,2.1))*span,420,2.2,(1.0,.78,.58))
-    area("FILL | sky cyan",target+Vector((-1.8,-.8,1.1))*span,300,2.6,(.46,.72,1.0))
-    area("RIM | teal edge",target+Vector((.2,1.8,1.6))*span,520,1.6,(.22,.92,.88))
-    area("TOP | soft warm",target+Vector((0,0,2.6))*span,240,2.8,(1.0,.92,.78))
+    area("KEY | warm sculpting softbox",target+Vector((1.6,-1.8,2.1))*span,850,2.8,(1.0,.78,.58))
+    area("FILL | sky cyan",target+Vector((-1.8,-.8,1.1))*span,680,3.2,(.58,.78,1.0))
+    area("RIM | teal edge",target+Vector((.2,1.8,1.6))*span,720,2.0,(.22,.92,.88))
+    area("TOP | soft warm",target+Vector((0,0,2.6))*span,420,3.2,(1.0,.92,.78))
 
     distance=max(span*1.62,1.45)
     height=max(float(size.z),.5)
@@ -1537,6 +1635,8 @@ def main():
         if obj.type in {"CAMERA","LIGHT"}:
             bpy.data.objects.remove(obj,do_unlink=True)
     anatomy_report=refine_source_anatomy(meshes[0])
+    source_albedo_image,source_albedo_report=extract_source_albedo(source,out/"source-textures")
+    source_albedo_bindings=bind_source_albedo(meshes[0],source_albedo_image)
     texture_grade=color_grade_source()
     fur_texture_report=create_fur_material_maps(out)
     # New appendage bones use world-space coordinates converted to armature local.
@@ -1614,6 +1714,30 @@ def main():
     topology_report=cleanup_custom_meshes(generated_meshes,meshes[0])
     ensure_mesh_uvs(char)
     apply_complete_pbr_materials()
+    texture_pixel_report=[]
+    for material in bpy.data.materials:
+        if not material.use_nodes:
+            continue
+        bs=material.node_tree.nodes.get("Principled BSDF")
+        if bs is None:
+            continue
+        base_image=None
+        for link in list(bs.inputs["Base Color"].links):
+            node=link.from_node
+            if node.bl_idname=="ShaderNodeTexImage" and node.image is not None:
+                base_image=node.image
+                break
+        if base_image is None:
+            raise RuntimeError("Base Color image missing after PBR rebuild: "+material.name)
+        pixel_data=np.empty(int(base_image.size[0])*int(base_image.size[1])*4,dtype=np.float32)
+        base_image.pixels.foreach_get(pixel_data)
+        rgb=pixel_data.reshape((int(base_image.size[1]),int(base_image.size[0]),4))[:,:,:3]
+        mean=float(rgb.mean())
+        spread=float(rgb.std())
+        if mean<.08 or spread<.015:
+            raise RuntimeError(f"Base Color texture pixels are blank or flat for {material.name}: mean={mean:.4f}, std={spread:.4f}")
+        texture_pixel_report.append({"material":material.name,"image":base_image.name,
+                                     "mean_rgb":round(mean,4),"pixel_std":round(spread,4)})
     live_source_meshes=[o for o in char.objects if o.type=="MESH" and o.as_pointer() in source_mesh_ids]
     if len(live_source_meshes)!=len(source_mesh_ids):
         raise RuntimeError(f"Source mesh hierarchy changed unexpectedly: expected {len(source_mesh_ids)}, found {len(live_source_meshes)}")
@@ -1760,7 +1884,10 @@ def main():
         "flight_clip":"Zephyra_Legendary_Ascend"
       },
       "anatomy_refinement":anatomy_report,
+      "source_albedo_recovery":source_albedo_report,
+      "source_albedo_material_bindings":source_albedo_bindings,
       "fur_texture":fur_texture_report,
+      "texture_pixel_quality_gate":{"status":"passed","checked_materials":texture_pixel_report},
       "fur_geometry":fur_geometry_report,
       "ear_detail":{"inner_panels":2,"weighted_to":["earL","earR"]},
       "paw_claws":claw_report,
