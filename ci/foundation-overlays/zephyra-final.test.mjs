@@ -184,6 +184,14 @@ test('both runtime files match the public Vite copies and manifest checksums', (
   assert.equal(createHash('sha256').update(pc).digest('hex'), manifest.runtime_pc_glb_sha256);
   assert.ok(manifest.hd_quality_gate?.pc_passed);
   assert.ok(manifest.hd_quality_gate?.mobile_passed);
+  assert.ok(manifest.source_albedo_recovery?.recovered_from_glb_buffer_view);
+  assert.ok(manifest.source_albedo_recovery?.pixel_std > 0.06, 'recovered source coat albedo must contain real colour variation');
+  assert.equal(manifest.texture_pixel_quality_gate?.status, 'passed');
+  assert.ok(manifest.texture_pixel_quality_gate?.checked_materials?.length >= 12);
+  for (const entry of manifest.texture_pixel_quality_gate.checked_materials) {
+    assert.ok(entry.mean_rgb > 0.08, 'blank/black base-colour map for ' + entry.material);
+    assert.ok(entry.pixel_std > 0.015, 'flat base-colour map for ' + entry.material);
+  }
   assert.ok(fs.existsSync(path.join(assetDir, 'ATTRIBUTION.txt')));
 });
 
