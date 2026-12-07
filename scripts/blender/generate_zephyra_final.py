@@ -1416,6 +1416,23 @@ def apply_complete_pbr_materials():
             rgb=np.clip(shade*fallback_color[None,None,:],0,1)
             rgba=np.concatenate([rgb,np.ones((height,width,1),dtype=np.float32)],axis=2)
             base_image=generated_image(f"V7_{material.name}_BaseColor_Recovered",rgba,width,height,False)
+
+        # Amber eye-glint datablocks can be imported as duplicate IDs whose
+        # linked image reports a valid size but contains only zero pixels. For
+        # this single semantic accent, rebuild the albedo unconditionally from
+        # its authored warm amber colour so no stale image can override it.
+        if material.name.startswith("ZEPHYRA | amber eye glints"):
+            amber=np.asarray((.94,.48,.12),dtype=np.float32)
+            amber_shade=(.965+.035*pattern)[...,None]
+            amber_rgb=np.clip(amber_shade*amber[None,None,:],0.0,1.0)
+            amber_rgba=np.concatenate(
+                [amber_rgb,np.ones((height,width,1),dtype=np.float32)],axis=2
+            )
+            base_image=generated_image(
+                f"V7_{material.name}_BaseColor_AmberAuthored",
+                amber_rgba,width,height,False
+            )
+
         base_image.colorspace_settings.name="sRGB"
         base_image.pack()
 
