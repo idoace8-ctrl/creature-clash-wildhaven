@@ -15,9 +15,11 @@ const mobilePublicPath = path.join(publicDir, 'zephyra_blockout.glb');
 const pcPublicPath = path.join(publicDir, 'zephyra_pc.glb');
 const manifestPath = path.join(assetDir, 'zephyra_v7_manifest.json');
 const runtimeSourceCandidates = [
+  path.resolve(projectRoot, 'src/creatures/ZephyraCompanion.ts'),
   path.resolve(process.cwd(), 'source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
   path.resolve(here, '../../source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
   path.resolve(process.cwd(), 'CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts'),
+  path.resolve(process.cwd(), 'src/creatures/ZephyraCompanion.ts'),
 ];
 const runtimeSourcePath = runtimeSourceCandidates.find((candidate) => fs.existsSync(candidate))
   ?? runtimeSourceCandidates[0];
@@ -188,6 +190,8 @@ test('both runtime files match the public Vite copies and manifest checksums', (
 
 test('Foundation Zephyra one-shot animations end from Babylon events, not guessed timers', () => {
   const runtime = fs.readFileSync(runtimeSourcePath, 'utf8');
+  assert.ok(runtime.includes('zephyra_pc.glb') && runtime.includes('zephyra_blockout.glb'), 'PC and mobile Zephyra LOD paths are not both selectable');
+  assert.ok(runtime.includes('window.matchMedia'), 'desktop hardware profile does not select the PC LOD');
   assert.ok(runtime.includes('playLegendaryAscend(): void'), 'Legendary Ascend is not exposed to the game');
   assert.ok(runtime.includes('next.onAnimationEndObservable.addOnce'), 'one-shot clip must use Babylon animation completion');
   assert.ok(runtime.includes("this.playLoop('Idle', 1)"), 'the companion must return to a valid locomotion loop after a one-shot');
