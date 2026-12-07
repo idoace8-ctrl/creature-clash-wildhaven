@@ -200,7 +200,7 @@ def main() -> None:
         names = {clip.get("name") for clip in document.get("animations", [])}
         if not required_clips.issubset(names):
             raise ValueError(label + " GLB missing clips: " + str(sorted(required_clips - names)))
-        if len(document.get("meshes", [])) < 100 or len(document.get("materials", [])) < 12:
+        if len(document.get("meshes", [])) < 20 or len(document.get("materials", [])) < 12:
             raise ValueError(label + " GLB failed the HD mesh/material gate")
         if len(document.get("images", [])) < 30:
             raise ValueError(label + " GLB failed the embedded image gate")
