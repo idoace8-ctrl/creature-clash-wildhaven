@@ -770,43 +770,46 @@ def create_fur_material_maps(output_dir):
         rough_rgba[:,:,:3]=rough_value[:,:,None]
 
         def image_from_rgba(name,array,color_space,filename):
-            # Save the pixel buffer to disk, then re-open the exact PNG that glTF will embed.
-            # This avoids Blender's generated-image buffer reporting zeros after packing.
+            # Write a standards-compliant RGBA PNG directly; Blender's headless
+            # generated-image save path produced black files on the CI runner.
+            import struct
+            import zlib
             array=np.ascontiguousarray(array,dtype=np.float32)
             if array.shape!=(height,width,4):
                 raise RuntimeError(f"Expected RGBA texture data for {filename}, got {array.shape}")
-            input_rgb=array[:,:,:3]
+            if not np.isfinite(array).all():
+                raise RuntimeError("Texture array contains non-finite values: "+filename)
+            input_rgb=np.clip(array[:,:,:3],0.0,1.0)
             input_mean=float(input_rgb.mean())
             input_std=float(input_rgb.std())
             if float(input_rgb.max())<.02 or input_std<.0002:
-                raise RuntimeError(f"Texture array is blank before Blender image write: {filename}, mean={input_mean:.4f}, std={input_std:.4f}")
-            # The input buffer is RGBA, so the Blender image must have alpha enabled too.
-            image=bpy.data.images.new(name,width=width,height=height,alpha=True,float_buffer=False)
-            image.pixels.foreach_set(array.reshape(-1))
-            image.update()
-            # Verify the in-memory Blender buffer before writing any image files.
-            memory_pixels=np.empty(width*height*4,dtype=np.float32)
-            image.pixels.foreach_get(memory_pixels)
-            memory_rgb=memory_pixels.reshape((height,width,4))[:,:,:3]
-            if float(memory_rgb.max())<.02 or float(memory_rgb.std())<.0002:
-                raise RuntimeError(f"Blender in-memory image buffer is blank: {filename}, max={float(memory_rgb.max()):.4f}, std={float(memory_rgb.std()):.4f}")
-            image.colorspace_settings.name=color_space
-            image.filepath_raw=str(output_dir/filename)
-            image.file_format="PNG"
-            image.save()
+                raise RuntimeError(f"Texture array is blank before PNG write: {filename}, mean={input_mean:.4f}, std={input_std:.4f}")
+
+            rgba8=np.rint(np.clip(array,0.0,1.0)*255.0).astype(np.uint8)
+            def png_chunk(kind,payload):
+                return (struct.pack(">I",len(payload))+kind+payload+
+                        struct.pack(">I",zlib.crc32(kind+payload)&0xffffffff))
+            raw_rows=b"".join(b"\\x00"+rgba8[row].tobytes() for row in range(height))
+            png=(b"\\x89PNG\\r\\n\\x1a\\n"+
+                 png_chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,6,0,0,0))+
+                 png_chunk(b"IDAT",zlib.compress(raw_rows,6))+
+                 png_chunk(b"IEND",b""))
             png_path=output_dir/filename
-            if not png_path.is_file() or png_path.stat().st_size<1024:
-                raise RuntimeError("Generated texture PNG was not written: "+str(png_path))
+            png_path.write_bytes(png)
+            if not png_path.is_file() or png_path.stat().st_size<1024 or not png_path.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                raise RuntimeError("Generated texture PNG is invalid: "+str(png_path))
+
             reloaded=bpy.data.images.load(str(png_path),check_existing=False)
             reloaded.name=name+" | FileBacked"
             reloaded.colorspace_settings.name=color_space
             pixels=np.empty(width*height*4,dtype=np.float32)
             reloaded.pixels.foreach_get(pixels)
             rgb=pixels.reshape((height,width,4))[:,:,:3]
-            if float(rgb.max())<.02 or float(rgb.std())<.0002:
-                raise RuntimeError(f"Generated texture PNG has blank pixels: {filename}, input_mean={input_mean:.4f}, input_std={input_std:.4f}, file_max={float(rgb.max()):.4f}, file_std={float(rgb.std()):.4f}")
+            file_max=float(rgb.max())
+            file_std=float(rgb.std())
+            if file_max<.02 or file_std<.0002:
+                raise RuntimeError(f"Generated texture PNG has blank pixels: {filename}, input_mean={input_mean:.4f}, input_std={input_std:.4f}, file_max={file_max:.4f}, file_std={file_std:.4f}")
             reloaded.pack()
-            bpy.data.images.remove(image)
             return reloaded
 
         albedo=image_from_rgba("ZEPHYRA | 2K fibre graded coat",albedo_rgba,"sRGB","zephyra_fur_albedo_2k.png")
