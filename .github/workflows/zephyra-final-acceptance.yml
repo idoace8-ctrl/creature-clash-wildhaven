@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: zephyra-v7-final-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  group: zephyra-v7-final-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
