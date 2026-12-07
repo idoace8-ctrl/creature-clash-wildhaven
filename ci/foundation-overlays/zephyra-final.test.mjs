@@ -14,6 +14,7 @@ const pcPath = path.join(assetDir, 'zephyra_pc.glb');
 const mobilePublicPath = path.join(publicDir, 'zephyra_blockout.glb');
 const pcPublicPath = path.join(publicDir, 'zephyra_pc.glb');
 const manifestPath = path.join(assetDir, 'zephyra_v7_manifest.json');
+const runtimeSourcePath = path.join(projectRoot, 'src/creatures/ZephyraCompanion.ts');
 
 function readGlb(filePath) {
   const bytes = fs.readFileSync(filePath);
@@ -176,4 +177,16 @@ test('both runtime files match the public Vite copies and manifest checksums', (
   assert.ok(manifest.hd_quality_gate?.pc_passed);
   assert.ok(manifest.hd_quality_gate?.mobile_passed);
   assert.ok(fs.existsSync(path.join(assetDir, 'ATTRIBUTION.txt')));
+});
+
+
+test('Foundation Zephyra one-shot animations end from Babylon events, not guessed timers', () => {
+  const runtime = fs.readFileSync(runtimeSourcePath, 'utf8');
+  assert.ok(runtime.includes('playLegendaryAscend(): void'), 'Legendary Ascend is not exposed to the game');
+  assert.ok(runtime.includes('next.onAnimationEndObservable.addOnce'), 'one-shot clip must use Babylon animation completion');
+  assert.ok(runtime.includes("this.playLoop('Idle', 1)"), 'the companion must return to a valid locomotion loop after a one-shot');
+  assert.ok(runtime.includes('if (this.overrideClip) return;'), 'active one-shot animation must not be overwritten by locomotion updates');
+  assert.ok(runtime.includes('next.start(false, 1)'), 'one-shot animation must not loop');
+  assert.ok(!runtime.includes('overrideRemaining'), 'fixed-duration animation countdown must be removed');
+  assert.ok(!runtime.includes('CLIP_SECONDS'), 'hard-coded animation duration table must be removed');
 });
