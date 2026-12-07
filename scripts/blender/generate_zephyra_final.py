@@ -1516,6 +1516,28 @@ def apply_complete_pbr_materials(character_collection):
                 amber_rgba,width,height,False
             )
 
+        if semantic_key in semantic_palette:
+            # Final deterministic image bake for named Zephyra detail materials.
+            # This occurs immediately before graph construction so no stale or
+            # duplicate imported image can be selected by the exporter.
+            palette=np.asarray(semantic_palette[semantic_key],dtype=np.float32)
+            semantic_shade=(.955+.045*pattern)[...,None]
+            semantic_rgb=np.clip(semantic_shade*palette[None,None,:],0.0,1.0)
+            semantic_rgba=np.concatenate(
+                [semantic_rgb,np.ones((height,width,1),dtype=np.float32)],axis=2
+            )
+            base_image=generated_image(
+                f"V7_{semantic_key}_SemanticAlbedo",
+                semantic_rgba,width,height,False
+            )
+            immediate=np.asarray(base_image.pixels[:],dtype=np.float32).reshape((height,width,4))[:,:,:3]
+            if float(immediate.mean())<.02 or float(immediate.max())<.05:
+                raise RuntimeError(
+                    f"Semantic albedo generation failed for {material.name}: "
+                    f"palette={palette.tolist()}, mean={float(immediate.mean()):.4f}, "
+                    f"max={float(immediate.max()):.4f}"
+                )
+
         base_image.colorspace_settings.name="sRGB"
         base_image.pack()
 
