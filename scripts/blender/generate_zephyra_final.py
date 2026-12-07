@@ -1270,8 +1270,24 @@ def generated_image(name, rgba, width, height, non_color=False):
     image.pack()
     return image
 
-def apply_complete_pbr_materials():
-    """Rebuild every material as the exact ImageTexture -> Principled glTF PBR graph."""
+def collect_exported_materials(character_collection):
+    """Return only materials referenced by actual mesh faces in the exported character."""
+    used={}
+    for obj in character_collection.objects:
+        if obj.type!="MESH":
+            continue
+        slots=obj.data.materials
+        for polygon in obj.data.polygons:
+            slot_index=polygon.material_index
+            if 0<=slot_index<len(slots):
+                material=slots[slot_index]
+                if material is not None:
+                    used[material.as_pointer()]=material
+    return list(used.values())
+
+
+def apply_complete_pbr_materials(character_collection):
+    """Rebuild every face-used material as an ImageTexture -> Principled glTF PBR graph."""
     height=512
     width=512
     yy,xx=np.mgrid[0:height,0:width].astype(np.float32)
@@ -1301,7 +1317,10 @@ def apply_complete_pbr_materials():
             array=array[np.ix_(yi,xi)]
         return array
 
-    for material_index,material in enumerate(list(bpy.data.materials)):
+    export_materials=collect_exported_materials(character_collection)
+    if len(export_materials)<12:
+        raise RuntimeError(f"Too few face-used character materials for HD export: {len(export_materials)}")
+    for material_index,material in enumerate(export_materials):
         material.use_nodes=True
         tree=material.node_tree
         old_nodes=tree.nodes
@@ -1838,9 +1857,10 @@ def main():
                       if o.type=="MESH" and o.as_pointer() not in source_mesh_ids]
     topology_report=cleanup_custom_meshes(generated_meshes,meshes[0])
     ensure_mesh_uvs(char)
-    apply_complete_pbr_materials()
+    apply_complete_pbr_materials(char)
     texture_pixel_report=[]
-    for material in bpy.data.materials:
+    exported_materials=collect_exported_materials(char)
+    for material in exported_materials:
         if not material.use_nodes:
             continue
         bs=material.node_tree.nodes.get("Principled BSDF")
@@ -1972,6 +1992,8 @@ def main():
 
     pc_report=inspect_glb(pc_glb)
     mobile_report=inspect_glb(mobile_glb)
+    pc_report["blender_face_used_material_count"]=len(exported_materials)
+    mobile_report["blender_face_used_material_count"]=len(exported_materials)
     if fur_geometry_report["lock_count"]<150:
         raise RuntimeError(f"Too few skinned fur locks were generated: {fur_geometry_report}")
     if claw_report["claw_count"]!=12:
