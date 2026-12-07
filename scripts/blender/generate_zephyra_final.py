@@ -99,7 +99,7 @@ def create_tail_feather(side, collection, rig, mats):
         max_width,max_depth=.048,.038
     else:
         base_name="Zephyra_Tail_R_Base"; mid_name="Zephyra_Tail_R_Mid"; tip_name="Zephyra_Tail_R_Tip"; label="Right"
-        max_width,max_depth=.064,.050
+        max_width,max_depth=.048,.038
 
     def center(t):
         wave=math.sin(math.pi*t)
@@ -2243,6 +2243,12 @@ def main():
       "gltf_mesh_count":pc_report["mesh_count"],
       "gltf_material_count":pc_report["material_count"],
       "render_previews":renders,
+      "preview_pose_isolation":{
+        "nla_tracks_muted_during_stills":len(preview_tracks),
+        "poses_by_view":{name:{"action":action,"frame":frame} for name,(action,frame) in preview_poses.items()},
+        "all_nla_tracks_restored_before_export":all(track.mute==state for track,state in zip(preview_tracks,preview_track_mutes)),
+        "purpose":"prevent simultaneous Idle/Walk/Sprint/Glide/Bond/Ascend blending in review renders while preserving all clips in exported GLB"
+      },
       "glb_bytes":pc_glb.stat().st_size,
       "mobile_glb_bytes":mobile_glb.stat().st_size,
       "blend_bytes":blend.stat().st_size,
