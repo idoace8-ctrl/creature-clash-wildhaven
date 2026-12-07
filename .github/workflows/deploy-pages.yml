@@ -89,6 +89,16 @@ jobs:
           Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
           PY
 
+      - name: Integrate the accepted Zephyra V7 model and animation runtime
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_zephyra_final_candidate.py \
+            --source-root .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8 \
+            --art-root "$GITHUB_WORKSPACE" \
+            --output-report /tmp/zephyra-v7-deploy-report.json
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/assets/creatures/zephyra/zephyra_blockout.glb
+          test -s .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/assets/creatures/zephyra/zephyra_pc.glb
+
       - name: Install dependencies
         working-directory: .publish-source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8
         run: npm install --no-audit --no-fund --no-progress
