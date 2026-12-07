@@ -1306,6 +1306,8 @@ def apply_complete_pbr_materials(character_collection):
     semantic_palette={
         "ZEPHYRA | ivory ruff fur locks":(.90,.76,.60),
         "ZEPHYRA | copper guard fur locks":(.67,.25,.095),
+        "ZEPHYRA | copper fox tail":(.67,.25,.095),
+        "ZEPHYRA | cream fox tail tips":(.90,.76,.60),
         "ZEPHYRA | deep umber leg fur":(.19,.075,.038),
         "ZEPHYRA | warm inner ear":(.58,.20,.17),
         "ZEPHYRA | inner ear light":(.86,.51,.38),
