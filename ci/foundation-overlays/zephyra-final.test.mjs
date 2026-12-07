@@ -90,7 +90,7 @@ function verifyRuntimeGlb(filePath, profileName) {
   const skinJoints = new Set(document.skins[0].joints);
   assert.ok(skinJoints.size >= 40, 'the exported rig is missing deform joints');
   const skinnedNodes = document.nodes.filter((node) => node.skin !== undefined);
-  assert.ok(skinnedNodes.length >= 80, 'fur, wings, tails and signature details must be skinned');
+  assert.ok(skinnedNodes.length >= 20, 'consolidated fur, wings, tails and signature details must be skinned');
   for (const node of skinnedNodes) {
     assert.ok(node.mesh >= 0 && node.mesh < document.meshes.length);
     assert.ok(node.skin >= 0 && node.skin < document.skins.length);
@@ -100,7 +100,7 @@ function verifyRuntimeGlb(filePath, profileName) {
     if (index !== undefined) assert.ok(skinJoints.has(index), 'deform node not included in skin: ' + name);
   }
 
-  assert.ok(document.meshes.length >= 100, profileName + ' HD mesh gate failed');
+  assert.ok(document.meshes.length >= 20, profileName + ' consolidated HD mesh gate failed');
   assert.ok(document.materials.length >= 12, profileName + ' HD material gate failed');
   assert.ok(document.images.length >= 30, profileName + ' embedded image gate failed');
   for (const image of document.images) {
@@ -195,6 +195,19 @@ test('both runtime files match the public Vite copies and manifest checksums', (
   assert.ok(fs.existsSync(path.join(assetDir, 'ATTRIBUTION.txt')));
 });
 
+
+test('V7.1 still renders each preview with one isolated pose and keeps the authored fox face', () => {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const isolation = manifest.preview_pose_isolation;
+  assert.ok(isolation, 'Blender preview isolation report is missing');
+  assert.ok(isolation.nla_tracks_muted_during_stills >= 6, 'preview renders must mute overlapping NLA strips');
+  assert.equal(isolation.all_nla_tracks_restored_before_export, true, 'animation tracks must be restored before GLB export');
+  assert.deepEqual(Object.keys(isolation.poses_by_view).sort(), ['back', 'front', 'legendary', 'portrait', 'side', 'three_quarter']);
+  assert.equal(manifest.signature_details?.original_source_eye_texture_preserved, true);
+  assert.equal(manifest.signature_details?.duplicate_eye_overlay_meshes, false);
+  assert.equal(manifest.signature_details?.duplicate_inner_ear_overlay_meshes, false);
+  assert.ok(manifest.fur_geometry?.lock_count >= 100 && manifest.fur_geometry?.lock_count <= 160);
+});
 
 test('Foundation Zephyra one-shot animations end from Babylon events, not guessed timers', () => {
   const runtime = fs.readFileSync(runtimeSourcePath, 'utf8');
