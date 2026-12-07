@@ -1372,6 +1372,17 @@ def apply_complete_pbr_materials():
 
         if base_image is None:
             fallback_color=np.asarray(diffuse,dtype=np.float32)
+            # Prefer the authored semantic colour stored by the detail-material
+            # factory. Imported datablocks can retain a black placeholder node
+            # even when their intended material colour is recorded correctly.
+            authored_color=material.get("wildhaven_authored_base_color")
+            if authored_color is not None:
+                try:
+                    authored_array=np.asarray(authored_color,dtype=np.float32)[:3]
+                    if authored_array.size==3 and float(authored_array.mean())>=.02:
+                        fallback_color=authored_array
+                except (TypeError,ValueError):
+                    pass
             if float(fallback_color.mean())<.02 and old_bs is not None:
                 emission_socket=old_bs.inputs.get("Emission Color") or old_bs.inputs.get("Emission")
                 if emission_socket is not None:
