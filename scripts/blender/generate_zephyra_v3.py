@@ -415,9 +415,13 @@ def add_crystal(collection, rig, mats):
     bezel=bpy.context.object
     bezel.name="Zephyra | crystal gold bezel"
     bezel.data.materials.append(mats["gold"])
+    target_collection_ptr=collection.as_pointer()
     for c in list(bezel.users_collection):
-        if c!=collection: c.objects.unlink(bezel)
-    if collection not in bezel.users_collection:
+        if c.as_pointer()!=target_collection_ptr:
+            c.objects.unlink(bezel)
+    # primitive_torus_add uses the active layer collection. It normally already
+    # belongs to the character collection, so only link if it truly has no link.
+    if not any(c.as_pointer()==target_collection_ptr for c in bezel.users_collection):
         collection.objects.link(bezel)
     vg=bezel.vertex_groups.new(name="head")
     vg.add(list(range(len(bezel.data.vertices))),1,"REPLACE")
