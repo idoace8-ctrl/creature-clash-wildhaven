@@ -1,0 +1,45 @@
+name: Inspect Foundation 0.8 Zephyra animation API
+
+on:
+  push:
+    branches:
+      - integration/zephyra-final-acceptance
+    paths:
+      - ".github/workflows/zephyra-foundation-api-inspect.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download the pinned Foundation 0.8 release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v080-pc-graphics/CREATURE_CLASH_WILDHAVEN_Foundation_0.8.zip" \
+            -o foundation.zip
+          echo "0d8bd4cea45083491f0f729ef55df08c80e669eb9bd7972ae1466ca7c8a90908  foundation.zip" | sha256sum -c -
+          unzip -q foundation.zip -d source
+      - name: Print exact Zephyra runtime animation API
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path=Path("source/CREATURE_CLASH_WILDHAVEN_Foundation_0.8/src/creatures/ZephyraCompanion.ts")
+          if not path.is_file():
+              raise SystemExit(f"Expected runtime file is absent: {path}")
+          lines=path.read_text(encoding="utf-8").splitlines()
+          needles=("playGlide","playBond","playOnce","overrideRemaining","CLIP_SECONDS",
+                   "onAnimationEndObservable","playLoop","AnimationGroup","playSprint",
+                   "playWalk","update(")
+          selected=set()
+          for i,line in enumerate(lines):
+              if any(token in line for token in needles):
+                  selected.update(range(max(0,i-3),min(len(lines),i+8)))
+          print(f"FILE={path} LINES={len(lines)}")
+          for i in sorted(selected):
+              print(f"{i+1:04d}: {lines[i]}")
+          PY
