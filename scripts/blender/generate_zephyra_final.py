@@ -773,9 +773,23 @@ def create_fur_material_maps(output_dir):
             # Save the pixel buffer to disk, then re-open the exact PNG that glTF will embed.
             # This avoids Blender's generated-image buffer reporting zeros after packing.
             array=np.ascontiguousarray(array,dtype=np.float32)
-            image=bpy.data.images.new(name,width=width,height=height,alpha=False,float_buffer=False)
+            if array.shape!=(height,width,4):
+                raise RuntimeError(f"Expected RGBA texture data for {filename}, got {array.shape}")
+            input_rgb=array[:,:,:3]
+            input_mean=float(input_rgb.mean())
+            input_std=float(input_rgb.std())
+            if float(input_rgb.max())<.02 or input_std<.0002:
+                raise RuntimeError(f"Texture array is blank before Blender image write: {filename}, mean={input_mean:.4f}, std={input_std:.4f}")
+            # The input buffer is RGBA, so the Blender image must have alpha enabled too.
+            image=bpy.data.images.new(name,width=width,height=height,alpha=True,float_buffer=False)
             image.pixels.foreach_set(array.reshape(-1))
             image.update()
+            # Verify the in-memory Blender buffer before writing any image files.
+            memory_pixels=np.empty(width*height*4,dtype=np.float32)
+            image.pixels.foreach_get(memory_pixels)
+            memory_rgb=memory_pixels.reshape((height,width,4))[:,:,:3]
+            if float(memory_rgb.max())<.02 or float(memory_rgb.std())<.0002:
+                raise RuntimeError(f"Blender in-memory image buffer is blank: {filename}, max={float(memory_rgb.max()):.4f}, std={float(memory_rgb.std()):.4f}")
             image.colorspace_settings.name=color_space
             image.filepath_raw=str(output_dir/filename)
             image.file_format="PNG"
@@ -786,12 +800,12 @@ def create_fur_material_maps(output_dir):
             reloaded=bpy.data.images.load(str(png_path),check_existing=False)
             reloaded.name=name+" | FileBacked"
             reloaded.colorspace_settings.name=color_space
-            reloaded.pack()
             pixels=np.empty(width*height*4,dtype=np.float32)
             reloaded.pixels.foreach_get(pixels)
             rgb=pixels.reshape((height,width,4))[:,:,:3]
             if float(rgb.max())<.02 or float(rgb.std())<.0002:
-                raise RuntimeError(f"Generated texture PNG has blank pixels: {filename}, max={float(rgb.max()):.4f}, std={float(rgb.std()):.4f}")
+                raise RuntimeError(f"Generated texture PNG has blank pixels: {filename}, input_mean={input_mean:.4f}, input_std={input_std:.4f}, file_max={float(rgb.max()):.4f}, file_std={float(rgb.std()):.4f}")
+            reloaded.pack()
             bpy.data.images.remove(image)
             return reloaded
 
