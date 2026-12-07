@@ -93,10 +93,10 @@ def create_tail_feather(side, collection, rig, mats):
     weights_tip=[]
     if side==0:
         base_name="Zephyra_Tail_Center_Base"; mid_name="Zephyra_Tail_Center_Mid"; tip_name="Zephyra_Tail_Center_Tip"; label="Center"
-        max_width,max_depth=.078,.060
+        max_width,max_depth=.058,.045
     elif side<0:
         base_name="Zephyra_Tail_L_Base"; mid_name="Zephyra_Tail_L_Mid"; tip_name="Zephyra_Tail_L_Tip"; label="Left"
-        max_width,max_depth=.064,.050
+        max_width,max_depth=.048,.038
     else:
         base_name="Zephyra_Tail_R_Base"; mid_name="Zephyra_Tail_R_Mid"; tip_name="Zephyra_Tail_R_Tip"; label="Right"
         max_width,max_depth=.064,.050
@@ -104,8 +104,8 @@ def create_tail_feather(side, collection, rig, mats):
     def center(t):
         wave=math.sin(math.pi*t)
         if side==0:
-            return Vector((0.0,.105+.72*t,.292+.265*t+.035*wave))
-        return Vector((side*(.035+.31*(t**1.15)),.105+.68*t,.292+.245*t+.040*wave))
+            return Vector((0.0,.105+.60*t,.292+.215*t+.028*wave))
+        return Vector((side*(.030+.26*(t**1.15)),.105+.56*t,.292+.205*t+.032*wave))
 
     def frame_at(t):
         tangent=(center(min(1.0,t+.004))-center(max(0.0,t-.004))).normalized()
@@ -151,13 +151,13 @@ def create_tail_feather(side, collection, rig, mats):
             c=(i+1)*around+(j+1)%around
             d=(i+1)*around+j
             faces.append((a,b,c,d))
-            face_mats.append(0 if t<.60 else (1 if t<.88 else 2))
+            face_mats.append(0 if t<.82 else (1 if t<.965 else 2))
     faces.append(tuple(range(around-1,-1,-1))); face_mats.append(0)
     last=rows*around
     faces.append(tuple(last+j for j in range(around))); face_mats.append(2)
 
     obj=create_mesh_object("Zephyra | "+label+" rounded gale-tail",verts,faces,
-        [mats["tail"],mats["aqua"],mats["tail_light"]],collection,
+        [mats["tail_fur"],mats["tail_cream"],mats["tail_light"]],collection,
         {base_name:weights_base,mid_name:weights_mid,tip_name:weights_tip},rig,face_mats)
     uv=obj.data.uv_layers.new(name="ZephyraTail_UV")
     for loop in obj.data.loops:
@@ -184,8 +184,8 @@ def add_tail_filaments(side, collection, rig, mats):
         label="Right"; base_name="Zephyra_Tail_R_Base"
     def center(t):
         wave=math.sin(math.pi*t)
-        if side==0: return Vector((0.0,.105+.72*t,.292+.265*t+.035*wave))
-        return Vector((side*(.035+.31*(t**1.15)),.105+.68*t,.292+.245*t+.040*wave))
+        if side==0: return Vector((0.0,.105+.60*t,.292+.215*t+.028*wave))
+        return Vector((side*(.030+.26*(t**1.15)),.105+.56*t,.292+.205*t+.032*wave))
     result=[]
     for lane in (-.38,.38):
         pts=[]
@@ -196,8 +196,8 @@ def add_tail_filaments(side, collection, rig, mats):
             up_axis=side_axis.cross(tangent).normalized()
             if up_axis.z<0: side_axis.negate(); up_axis.negate()
             wave=max(0.0,math.sin(math.pi*t))**.70
-            width=(.006+(.078 if side==0 else .064)*wave)
-            depth=(.006+(.060 if side==0 else .050)*wave)
+            width=(.006+(.058 if side==0 else .048)*wave)
+            depth=(.006+(.045 if side==0 else .038)*wave)
             p=center(t)+side_axis*(lane*width)+up_axis*(depth*math.sqrt(1-lane*lane)*.92)
             pts.append(tuple(p))
         result.append(add_curve("Zephyra | "+label+" windline "+str(lane),pts,.0013,mats["tail_light"],collection,rig,base_name))
@@ -362,7 +362,7 @@ def add_crystal(collection, rig, mats):
     faces=[]
     material_ids=[]
     weights={"head":[]}
-    center=Vector((0,-.258,.523))
+    center=Vector((0,-.322,.555))
 
     def add_gem(c,scale,primary=True):
         rings=[
@@ -414,7 +414,7 @@ def add_crystal(collection, rig, mats):
 
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.mesh.primitive_torus_add(major_radius=.030,minor_radius=.0035,
-        major_segments=40,minor_segments=10,location=(0,-.251,.513),
+        major_segments=40,minor_segments=10,location=(0,-.315,.548),
         rotation=(math.radians(90),0,0))
     bezel=bpy.context.object
     bezel.name="Zephyra | crystal gold bezel"
@@ -434,10 +434,10 @@ def add_crystal(collection, rig, mats):
 
     # Four small gold claws catch the crystal without looking like a bulky setting.
     prong_points=[
-        [(-.022,-.255,.495),(-.019,-.260,.505),(-.014,-.260,.512)],
-        [(.022,-.255,.495),(.019,-.260,.505),(.014,-.260,.512)],
-        [(-.020,-.255,.540),(-.018,-.260,.535),(-.014,-.260,.532)],
-        [(.020,-.255,.540),(.018,-.260,.535),(.014,-.260,.532)]
+        [(-.022,-.315,.525),(-.019,-.322,.535),(-.014,-.327,.540)],
+        [(.022,-.315,.525),(.019,-.322,.535),(.014,-.327,.540)],
+        [(-.020,-.315,.582),(-.018,-.322,.575),(-.014,-.327,.570)],
+        [(.020,-.315,.582),(.018,-.322,.575),(.014,-.327,.570)]
     ]
     prongs=[]
     for i,pts in enumerate(prong_points):
@@ -888,15 +888,17 @@ def add_fur_clumps(body_obj,collection,rig,mats,seed=24017):
             tri_cache.append((id_trip,p0,p1,p2,center,normal,area))
 
     regions=[
-        {"name":"cheek","count":34,"mat":0,"length":(.012,.022),"width":(.0020,.0031),
+        # These locks are a restrained silhouette accent, not large spiky tufts.
+        # The original Bake3D coat already contains the fine fur texture.
+        {"name":"cheek","count":18,"mat":0,"length":(.005,.010),"width":(.0012,.0020),
          "flow":(0,.85,-.18),"test":lambda c:.025<abs(c.x)<.125 and -.40<c.y<-.24 and .37<c.z<.56},
-        {"name":"chest_ruff","count":105,"mat":0,"length":(.020,.036),"width":(.0028,.0040),
+        {"name":"chest_ruff","count":46,"mat":0,"length":(.009,.017),"width":(.0018,.0028),
          "flow":(0,.25,-1.0),"test":lambda c:abs(c.x)<.145 and -.29<c.y<-.07 and .17<c.z<.45},
-        {"name":"shoulder","count":62,"mat":1,"length":(.015,.028),"width":(.0024,.0035),
+        {"name":"shoulder","count":26,"mat":1,"length":(.007,.013),"width":(.0014,.0022),
          "flow":(0,.82,-.25),"test":lambda c:.045<abs(c.x)<.145 and -.24<c.y<-.035 and .12<c.z<.34},
-        {"name":"haunch","count":58,"mat":1,"length":(.018,.032),"width":(.0025,.0037),
+        {"name":"haunch","count":26,"mat":1,"length":(.008,.014),"width":(.0015,.0023),
          "flow":(0,.88,-.12),"test":lambda c:.045<abs(c.x)<.145 and .035<c.y<.30 and .13<c.z<.38},
-        {"name":"leg_fringe","count":38,"mat":2,"length":(.010,.020),"width":(.0018,.0028),
+        {"name":"leg_fringe","count":18,"mat":2,"length":(.004,.009),"width":(.0011,.0018),
          "flow":(0,-.08,-1.0),"test":lambda c:.022<abs(c.x)<.13 and .015<c.z<.18 and -.28<c.y<.30}
     ]
     verts=[]
@@ -1154,91 +1156,16 @@ def create_fur_tuft(name, center, direction, width_axis, width, length, thicknes
     return create_mesh_object(name,verts,faces,[material],collection,weights,rig)
 
 def create_v6_surface_details(collection, rig, mats):
-    """Add compact, skinned fur layers and readable facial/paw details."""
+    """Add only small articulated paw-pad accents; retain the authored face and coat."""
     made=[]
-    # Low-profile fur scales follow both flanks.
-    z_rows=(.315,.385,.455)
-    y_rows=(-.19,-.115,-.04,.035,.11,.185)
-    index=0
-    for side in (-1,1):
-        for row,z in enumerate(z_rows):
-            for col,y in enumerate(y_rows):
-                index+=1
-                material=mats["fur_light"] if (row+col)%2==0 else mats["fur_shadow"]
-                center=(side*(.112+.002*(col%2)),y,z+.006*math.sin(col))
-                direction=(side*.06,.98,.06 if row==2 else .01)
-                bone="spine1" if row>=1 else "hips"
-                made.append(create_fur_tuft(
-                    f"Zephyra V6 | flank fur {index:02d}",center,direction,(1,0,-side*.06),
-                    .010,.037,.004,material,collection,rig,bone
-                ))
-
-    # A restrained dorsal crest adds separation from the back silhouette.
-    for i in range(10):
-        y=-.19+i*.052
-        x=(-1 if i%2 else 1)*.024
-        made.append(create_fur_tuft(
-            f"Zephyra V6 | dorsal crest {i+1:02d}",(x,y,.565),
-            (0,.82,.48),(1,0,0),.012,.043,.006,
-            mats["fur_shadow"],collection,rig,"spine1"
-        ))
-
-    # Short quills sit along three narrower, separately articulated tail plumes.
-    for side in (-1,0,1):
-        for k in range(1,5):
-            t=k/5
-            smooth=t*t*(3-2*t)
-            x=0.0 if side==0 else side*(.02+.265*smooth)
-            y=.185+.58*t
-            z=.305+.31*t+.035*math.sin(math.pi*t)+.010
-            bone=("Zephyra_Tail_Center_Base" if side==0 else
-                  "Zephyra_Tail_L_Base" if side<0 else "Zephyra_Tail_R_Base")
-            made.append(create_fur_tuft(
-                f"Zephyra V6 | tail plume inlay {side} {k}",(x,y,z),
-                (side*.10,1,.10),(1,0,0),.008,.032,.003,
-                mats["fur_light"] if k%2 else mats["aqua"],collection,rig,bone
-            ))
-
-    # Eight small breast locks layer the chest instead of using one flat plate.
-    for i in range(8):
-        side=-1 if i<4 else 1
-        row=i%4
-        made.append(create_fur_tuft(
-            f"Zephyra V6 | chest ruff {i+1:02d}",
-            (side*(.018+.018*row),-.235,.335+.045*row),
-            (side*.10,-.85,-.40),(1,0,0),.010,.034,.004,
-            mats["fur_light"] if row%2==0 else mats["fur_shadow"],
-            collection,rig,"chest"
-        ))
-
-    # Small face, ear and paw accents are individually weighted to the skeleton.
-    made.append(create_detail_octahedron("Zephyra V6 | left amber eye",(-.052,-.278,.505),
-                                         (.012,.006,.010),mats["eye"],collection,rig,"head"))
-    made.append(create_detail_octahedron("Zephyra V6 | right amber eye",(.052,-.278,.505),
-                                         (.012,.006,.010),mats["eye"],collection,rig,"head"))
-    made.append(create_detail_octahedron("Zephyra V6 | left inner ear",(-.070,-.205,.565),
-                                         (.014,.006,.022),mats["ear"],collection,rig,"earL"))
-    made.append(create_detail_octahedron("Zephyra V6 | right inner ear",(.070,-.205,.565),
-                                         (.014,.006,.022),mats["ear"],collection,rig,"earR"))
-    for side in (-1,1):
-        for y,foot in ((-.255,"front"),(.235,"rear")):
+    for side,label in [(-1,"L"),(1,"R")]:
+        for y,foot,bone in ((-.255,"front",f"toe{label}0"),(.235,"rear",f"toe{label}1")):
             made.append(create_detail_octahedron(
-                f"Zephyra V6 | {foot} paw pad {side}",
-                (side*.068,y,.055),(.018,.014,.006),mats["paw"],collection,rig,"hips"
-            ))
-    # Eight slim guard locks soften the transition between body and legs.
-    for side in (-1,1):
-        for index in range(4):
-            y=-.205 + index*.105
-            z=.155 + .012*(index%2)
-            made.append(create_fur_tuft(
-                f"Zephyra V7 | limb guard tuft {side} {index+1}",
-                (side*.072,y,z),(side*.10,.36,-.92),(1,0,0),
-                .006,.024,.003,
-                mats["fur_light"] if index%2==0 else mats["fur_shadow"],
-                collection,rig,"hips"
+                f"Zephyra V7 | {foot} paw pad {label}",
+                (side*.068,y,.055),(.010,.008,.0035),mats["paw"],collection,rig,bone
             ))
     return made
+
 
 def ensure_mesh_uvs(character_collection):
     """Unwrap all newly-authored meshes for reliable PBR export."""
@@ -1915,15 +1842,15 @@ def main():
     fur_texture_report=create_fur_material_maps(out)
     # New appendage bones use world-space coordinates converted to armature local.
     # Each tail has three deform segments so its silhouette bends as a living appendage.
-    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.11,.278),(-.12,.34,.36),"hips")
-    add_bone(rig,"Zephyra_Tail_L_Mid",(-.12,.34,.36),(-.25,.56,.45),"Zephyra_Tail_L_Base")
-    add_bone(rig,"Zephyra_Tail_L_Tip",(-.25,.56,.45),(-.39,.79,.52),"Zephyra_Tail_L_Mid")
-    add_bone(rig,"Zephyra_Tail_Center_Base",(0,.11,.292),(0,.36,.42),"hips")
-    add_bone(rig,"Zephyra_Tail_Center_Mid",(0,.36,.42),(0,.60,.50),"Zephyra_Tail_Center_Base")
-    add_bone(rig,"Zephyra_Tail_Center_Tip",(0,.60,.50),(0,.84,.58),"Zephyra_Tail_Center_Mid")
-    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.11,.278),(.12,.34,.36),"hips")
-    add_bone(rig,"Zephyra_Tail_R_Mid",(.12,.34,.36),(.25,.56,.45),"Zephyra_Tail_R_Base")
-    add_bone(rig,"Zephyra_Tail_R_Tip",(.25,.56,.45),(.39,.79,.52),"Zephyra_Tail_R_Mid")
+    add_bone(rig,"Zephyra_Tail_L_Base",(-.015,.11,.278),(-.11,.31,.35),"hips")
+    add_bone(rig,"Zephyra_Tail_L_Mid",(-.11,.31,.35),(-.22,.51,.42),"Zephyra_Tail_L_Base")
+    add_bone(rig,"Zephyra_Tail_L_Tip",(-.22,.51,.42),(-.32,.70,.49),"Zephyra_Tail_L_Mid")
+    add_bone(rig,"Zephyra_Tail_Center_Base",(0,.11,.292),(0,.33,.39),"hips")
+    add_bone(rig,"Zephyra_Tail_Center_Mid",(0,.33,.39),(0,.57,.46),"Zephyra_Tail_Center_Base")
+    add_bone(rig,"Zephyra_Tail_Center_Tip",(0,.57,.46),(0,.75,.52),"Zephyra_Tail_Center_Mid")
+    add_bone(rig,"Zephyra_Tail_R_Base",(.015,.11,.278),(.11,.31,.35),"hips")
+    add_bone(rig,"Zephyra_Tail_R_Mid",(.11,.31,.35),(.22,.51,.42),"Zephyra_Tail_R_Base")
+    add_bone(rig,"Zephyra_Tail_R_Tip",(.22,.51,.42),(.32,.70,.49),"Zephyra_Tail_R_Mid")
     add_bone(rig,"Zephyra_Glider_L_Base",(-.055,-.04,.405),(-.24,.02,.53),"chest")
     add_bone(rig,"Zephyra_Glider_L_Mid",(-.24,.02,.53),(-.48,.10,.68),"Zephyra_Glider_L_Base")
     add_bone(rig,"Zephyra_Glider_L_Tip",(-.48,.10,.68),(-.69,.23,.80),"Zephyra_Glider_L_Mid")
@@ -1932,12 +1859,14 @@ def main():
     add_bone(rig,"Zephyra_Glider_R_Tip",(.48,.10,.68),(.69,.23,.80),"Zephyra_Glider_R_Mid")
     mats={
       "tail":mat("ZEPHYRA | deep wind-jade",(.025,.22,.25),.55,.08),
+      "tail_fur":mat("ZEPHYRA | copper fox tail",(.67,.25,.095),.82,.0),
+      "tail_cream":mat("ZEPHYRA | cream fox tail tips",(.90,.76,.60),.84,.0),
       "aqua":mat("ZEPHYRA | luminous airstream",(.20,.69,.70),.34,.08,(.035,.20,.23),.20),
       "tail_light":mat("ZEPHYRA | pearl-cyan tail tips",(.48,.88,.86),.30,.06,(.10,.34,.36),.30),
       "membrane":mat("ZEPHYRA | glider jade membrane",(.025,.26,.28),.42,.08),
-      "wing_base":mat("ZEPHYRA | deep wind-feather",(.018,.17,.21),.46,.10),
-      "wing_aqua":mat("ZEPHYRA | turquoise flight-feather",(.11,.52,.58),.34,.08),
-      "wing_tip":mat("ZEPHYRA | pearl-cyan feather tips",(.58,.86,.84),.30,.05),
+      "wing_base":mat("ZEPHYRA | deep wind-feather",(.055,.30,.34),.46,.08),
+      "wing_aqua":mat("ZEPHYRA | turquoise flight-feather",(.18,.58,.63),.34,.07),
+      "wing_tip":mat("ZEPHYRA | pearl-cyan feather tips",(.66,.90,.88),.30,.04),
       "fur_cream":mat("ZEPHYRA | ivory ruff fur locks",(.90,.76,.60),.84,.0),
       "fur_ginger":mat("ZEPHYRA | copper guard fur locks",(.67,.25,.095),.82,.0),
       "fur_shadow":mat("ZEPHYRA | deep umber leg fur",(.19,.075,.038),.86,.0),
@@ -2115,21 +2044,42 @@ def main():
     scene.frame_set(1)
     cams=render_setup(scene,studio,char)
     renders=[]
+    # Every authored animation is stored as its own NLA strip. Leaving all
+    # strips unmuted blends Idle, Walk, Sprint, Glide, Bond and Ascend together,
+    # which visibly twists the body, pulls skinned fur away from the coat and
+    # distorts the wings/tails. Isolate exactly one action for each still render.
+    preview_tracks=list(rig.animation_data.nla_tracks)
+    preview_track_mutes=[track.mute for track in preview_tracks]
+    for track in preview_tracks:
+        track.mute=True
+
+    preview_poses={
+        "three_quarter":("Zephyra_Bond",1),
+        "front":("Zephyra_Bond",1),
+        "portrait":("Zephyra_Bond",1),
+        "side":("Zephyra_Glide",12),
+        "back":("Zephyra_Glide",12),
+        "legendary":("Zephyra_Legendary_Ascend",10)
+    }
     for name,cam in cams.items():
-        if name=="legendary":
-            hero_action=bpy.data.actions.get("Zephyra_Legendary_Ascend")
-            if hero_action:
-                rig.animation_data.action=hero_action
-                scene.frame_set(10)
-        else:
-            rig.animation_data.action=None
-            scene.frame_set(1)
+        action_name,frame=preview_poses.get(name,("Zephyra_Bond",1))
+        preview_action=bpy.data.actions.get(action_name)
+        if preview_action is None:
+            raise RuntimeError(f"Missing isolated preview action: {action_name}")
+        rig.animation_data.action=preview_action
+        scene.frame_set(frame)
         scene.camera=cam
         scene.render.filepath=str(out/f"zephyra_v5_{name}.png")
+        bpy.context.view_layer.update()
         bpy.ops.render.render(write_still=True)
         renders.append(f"zephyra_v5_{name}.png")
+
     rig.animation_data.action=None
     scene.frame_set(1)
+    # Restore every track before GLB export; the NLA strips are the runtime clips.
+    for track,was_muted in zip(preview_tracks,preview_track_mutes):
+        track.mute=was_muted
+    bpy.context.view_layer.update()
 
     def export_profile(path,ratio):
         for modifier in decimate_modifiers:
@@ -2297,7 +2247,9 @@ def main():
       "glb_sha256":hashlib.sha256(pc_glb.read_bytes()).hexdigest(),
       "notes":[
         "The organic skinned Bake3D fox body and original texture are retained as the base with CC BY 4.0 attribution.",
-        "V7 retains the V5.4 fox anatomy, three rounded articulated tails, broad layered wind-feather wings and Legendary Ascend.",
+        "V7.1 isolates one NLA action per preview render; overlapping animation clips no longer distort the hero pose or detach skinned details.",
+        "V7.1 removes redundant face/ear overlays, reduces fur-lock geometry, shortens the three rounded fox tails and uses fox-orange/cream tail materials.",
+        "V7 retains the V5.4 fox anatomy, broad layered wind-feather wings and Legendary Ascend.",
         "V7 bakes directional fur fibres into exportable 2K albedo, tangent-space normal and roughness maps.",
         "V7 adds 280+ short skinned fur locks over the cheek, chest ruff, shoulders, haunches and lower legs.",
         "V7 adds curved inset inner ears weighted to source ear bones, twelve toe-bone-driven claws and a faceted three-part forehead crystal.",
