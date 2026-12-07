@@ -770,15 +770,30 @@ def create_fur_material_maps(output_dir):
         rough_rgba[:,:,:3]=rough_value[:,:,None]
 
         def image_from_rgba(name,array,color_space,filename):
+            # Save the pixel buffer to disk, then re-open the exact PNG that glTF will embed.
+            # This avoids Blender's generated-image buffer reporting zeros after packing.
+            array=np.ascontiguousarray(array,dtype=np.float32)
             image=bpy.data.images.new(name,width=width,height=height,alpha=False,float_buffer=False)
-            image.pixels.foreach_set(array.astype(np.float32,copy=False).reshape(-1))
+            image.pixels.foreach_set(array.reshape(-1))
             image.update()
             image.colorspace_settings.name=color_space
             image.filepath_raw=str(output_dir/filename)
             image.file_format="PNG"
             image.save()
-            image.pack()
-            return image
+            png_path=output_dir/filename
+            if not png_path.is_file() or png_path.stat().st_size<1024:
+                raise RuntimeError("Generated texture PNG was not written: "+str(png_path))
+            reloaded=bpy.data.images.load(str(png_path),check_existing=False)
+            reloaded.name=name+" | FileBacked"
+            reloaded.colorspace_settings.name=color_space
+            reloaded.pack()
+            pixels=np.empty(width*height*4,dtype=np.float32)
+            reloaded.pixels.foreach_get(pixels)
+            rgb=pixels.reshape((height,width,4))[:,:,:3]
+            if float(rgb.max())<.02 or float(rgb.std())<.0002:
+                raise RuntimeError(f"Generated texture PNG has blank pixels: {filename}, max={float(rgb.max()):.4f}, std={float(rgb.std()):.4f}")
+            bpy.data.images.remove(image)
+            return reloaded
 
         albedo=image_from_rgba("ZEPHYRA | 2K fibre graded coat",albedo_rgba,"sRGB","zephyra_fur_albedo_2k.png")
         normal=image_from_rgba("ZEPHYRA | baked short-fibre normal",normal_rgba,"Non-Color","zephyra_fur_normal_2k.png")
