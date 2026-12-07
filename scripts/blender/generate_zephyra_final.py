@@ -1133,7 +1133,16 @@ def apply_complete_pbr_materials():
         links=material.node_tree.links
         bs=nodes.get("Principled BSDF")
         if bs is None:
-            continue
+            # Normalize unusual imported materials to a glTF-exportable Principled surface
+            # instead of silently skipping their PBR maps.
+            bs=nodes.new("ShaderNodeBsdfPrincipled")
+            bs.location=(180,120)
+            output=next((node for node in nodes if node.bl_idname=="ShaderNodeOutputMaterial"),None)
+            if output is None:
+                output=nodes.new("ShaderNodeOutputMaterial")
+                output.location=(480,120)
+            if not any(link.from_node==bs for link in output.inputs["Surface"].links):
+                links.new(bs.outputs["BSDF"],output.inputs["Surface"])
         seed=material_index+1
         pattern=(np.sin((xx+seed*7)*.19)*np.cos((yy-seed*11)*.17)*.5+
                  np.sin((xx+yy+seed*13)*.071)*.25)
@@ -1180,8 +1189,26 @@ def apply_complete_pbr_materials():
         links.new(separate.outputs["Green"],bs.inputs["Roughness"])
         links.new(separate.outputs["Blue"],bs.inputs["Metallic"])
 
-        # Preserve the high-resolution source-fur normal if one is already connected.
-        if not bs.inputs["Normal"].is_linked:
+        # Preserve a valid image-backed tangent normal (including the authored fur map).
+        # Procedural/group-only normal chains are not exported as glTF normalTexture,
+        # so replace only those with a packed image-backed normal chain.
+        normal_image_node=None
+        for link in list(bs.inputs["Normal"].links):
+            normal_source=link.from_node
+            if normal_source.bl_idname=="ShaderNodeNormalMap":
+                image_links=list(normal_source.inputs["Color"].links)
+                candidate=next((item.from_node for item in image_links
+                                if item.from_node.bl_idname=="ShaderNodeTexImage"
+                                and item.from_node.image is not None),None)
+                if candidate is not None:
+                    normal_image_node=candidate
+                    break
+            elif normal_source.bl_idname=="ShaderNodeTexImage" and normal_source.image is not None:
+                normal_image_node=normal_source
+                break
+        if normal_image_node is not None:
+            normal_image_node.image.pack()
+        else:
             normal_map=np.zeros((height,width,4),dtype=np.float32)
             normal_map[:,:,0]=np.clip(.5+.10*np.gradient(pattern,axis=1),0,1)
             normal_map[:,:,1]=np.clip(.5+.10*np.gradient(pattern,axis=0),0,1)
@@ -1196,11 +1223,9 @@ def apply_complete_pbr_materials():
             normal.location=(-260,-180)
             normal.inputs["Strength"].default_value=.42
             links.new(normal_node.outputs["Color"],normal.inputs["Color"])
-            links.new(normal.outputs["Normal"],bs.inputs["Normal"])
-        else:
             for link in list(bs.inputs["Normal"].links):
-                if link.from_node.bl_idname=="ShaderNodeTexImage" and link.from_node.image:
-                    link.from_node.image.pack()
+                links.remove(link)
+            links.new(normal.outputs["Normal"],bs.inputs["Normal"])
 
 
 def create_actions(rig):
