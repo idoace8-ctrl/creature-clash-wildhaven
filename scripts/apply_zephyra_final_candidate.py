@@ -28,6 +28,21 @@ def patch_runtime(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
     changes: list[str] = []
 
+    old_asset = "const ASSET_URL = 'assets/creatures/zephyra/zephyra_blockout.glb';"
+    new_asset = """const ASSET_URL = (() => {
+  const desktop = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
+  return desktop
+    ? 'assets/creatures/zephyra/zephyra_pc.glb'
+    : 'assets/creatures/zephyra/zephyra_blockout.glb';
+})();"""
+    if old_asset in source:
+        source = source.replace(old_asset, new_asset)
+        changes.append("select-pc-mobile-zephyra-lod")
+    elif new_asset not in source:
+        raise ValueError("Unexpected Zephyra asset URL; manual review required")
+
     old_root = "const rootNode = container.transformNodes.find((node) => node.name === 'Zephyra_Root');"
     new_root = """const rootNode = container.transformNodes.find((node) =>
       node.name === 'Zephyra_Rig' || node.name === 'Zephyra_Root');"""
