@@ -1043,12 +1043,29 @@ def build_atlas_export_mesh(model, output):
         material_slot.node_tree.links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
         normal_material_count += 1
 
-    decimate = export_mesh.modifiers.new("LOD0 budget reduction", "DECIMATE")
-    decimate.decimate_type = "COLLAPSE"
-    decimate.ratio = 0.24
-    decimate.use_collapse_triangulate = True
-    bpy.context.view_layer.objects.active = export_mesh
-    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    # Measure after baking, then reduce only when the mesh is actually above the LOD0 ceiling.
+    # A fixed 0.24 ratio destroyed already-budgeted meshes (e.g. 38k -> 9,120 triangles).
+    source_triangles = evaluated_triangle_count([export_mesh])
+    target_lod0_triangles = 38000
+    reduction_ratio = 1.0
+    if source_triangles < 25000:
+        raise RuntimeError(
+            f"Detailed source has only {source_triangles} triangles; cannot meet the 25k LOD0 minimum without adding geometry."
+        )
+    if source_triangles > 45000:
+        reduction_ratio = min(0.98, target_lod0_triangles / source_triangles)
+        decimate = export_mesh.modifiers.new("LOD0 budget reduction", "DECIMATE")
+        decimate.decimate_type = "COLLAPSE"
+        decimate.ratio = reduction_ratio
+        decimate.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = export_mesh
+        bpy.ops.object.modifier_apply(modifier=decimate.name)
+
+    final_triangles = evaluated_triangle_count([export_mesh])
+    if not 25000 <= final_triangles <= 45000:
+        raise RuntimeError(
+            f"LOD0 export has {final_triangles} triangles after adaptive reduction; expected 25k–45k."
+        )
 
     scene.render.engine = previous_engine
     export_mesh.hide_render = True
@@ -1057,6 +1074,9 @@ def build_atlas_export_mesh(model, output):
         "file": atlas_path.name,
         "normal_file": normal_path.name,
         "size": atlas_size,
+        "source_triangles": source_triangles,
+        "lod0_triangles": final_triangles,
+        "reduction_ratio": reduction_ratio,
         "material_texture_count": textured_material_count,
         "normal_texture_count": normal_material_count
     }
@@ -1248,7 +1268,7 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V10_DEEP_LIMB_ROOT_INTEGRATION",
+        "pipeline_version": "V11_ADAPTIVE_LOD0_REDUCTION",
         "review_focus": "buried_forelimb_and_hindlimb_roots_no_horizontal_cut_shelves",
         "review_gate": "leg_root_fusion_and_silhouette_continuity",
         "export_gate": "2k_basecolor_atlas_and_25k_45k_lod0",
@@ -1273,7 +1293,7 @@ def main():
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF",
         },
         "texture_atlas": atlas_info,
-        "lod0_triangle_target": {"min": 25000, "max": 45000, "reduction_ratio": 0.24},
+        "lod0_triangle_target": {"min": 25000, "max": 45000, "target": 38000, "source_triangles": atlas_info["source_triangles"], "reduction_ratio": atlas_info["reduction_ratio"]},
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
         "renders": [
             "thornhelm_blockout_hero.png",
