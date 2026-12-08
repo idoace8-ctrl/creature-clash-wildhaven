@@ -394,11 +394,11 @@ def make_core(mats, coll):
     parts.append(ellipsoid("Core | neck crest", (0, 1.94, 0.91), (0.245, 0.39, 0.275), mats["coat"], coll, rotation=(math.radians(25), 0, 0)))
     parts.append(ellipsoid("Core | throat plane", (0, 1.69, 0.93), (0.22, 0.33, 0.23), mats["coat_light"], coll, rotation=(math.radians(22), 0, 0)))
     # Elongated skull with cheek planes, jaw and tapered deer muzzle.
-    parts.append(ellipsoid("Core | skull", (0, 2.12, 1.10), (0.255, 0.30, 0.27), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | left cheek", (-0.13, 2.035, 1.17), (0.125, 0.145, 0.17), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | right cheek", (0.13, 2.035, 1.17), (0.125, 0.145, 0.17), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 2.00, 1.39), (0.145, 0.14, 0.34), mats["coat_light"], coll, rotation=(math.radians(7), 0, 0)))
-    parts.append(ellipsoid("Core | lower jaw", (0, 1.91, 1.32), (0.13, 0.09, 0.23), mats["coat"], coll))
+    parts.append(ellipsoid("Core | skull", (0, 2.12, 1.10), (0.225, 0.265, 0.235), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | left cheek", (-0.118, 2.035, 1.16), (0.108, 0.125, 0.145), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | right cheek", (0.118, 2.035, 1.16), (0.108, 0.125, 0.145), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 2.005, 1.355), (0.112, 0.115, 0.315), mats["coat_light"], coll, rotation=(math.radians(7), 0, 0)))
+    parts.append(ellipsoid("Core | lower jaw", (0, 1.925, 1.30), (0.105, 0.072, 0.205), mats["coat"], coll))
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
@@ -437,7 +437,7 @@ def make_leg(name, side, hind, mats, coll):
             (x * 1.04, 0.64, -0.68),
             (x, 0.15, -0.66),
         ]
-        radii = [0.225, 0.205, 0.145, 0.085, 0.071]
+        radii = [0.235, 0.190, 0.132, 0.074, 0.052]
         hoof_z = -0.60
     else:
         points = [
@@ -447,7 +447,7 @@ def make_leg(name, side, hind, mats, coll):
             (x * 1.02, 0.59, 0.73),
             (x, 0.14, 0.82),
         ]
-        radii = [0.205, 0.165, 0.122, 0.080, 0.071]
+        radii = [0.205, 0.158, 0.105, 0.066, 0.048]
         hoof_z = 0.87
 
     leg = tube_mesh(
@@ -458,7 +458,7 @@ def make_leg(name, side, hind, mats, coll):
     # A slight fetlock flare blends the cannon into the hoof instead of leaving a floating gap.
     fetlock = ellipsoid(
         "Thornhelm | " + name + " fetlock",
-        (x, 0.235, hoof_z - 0.005), (0.078, 0.105, 0.09),
+        (x, 0.235, hoof_z - 0.005), (0.064, 0.090, 0.070),
         mats["coat"], coll, 28, 18
     )
     bpy.ops.object.select_all(action="DESELECT")
@@ -483,11 +483,48 @@ def make_leg(name, side, hind, mats, coll):
         hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
             (x + toe_side * 0.052, 0.0, hoof_z + 0.025),
-            (0.102, 0.18, 0.22),
+            (0.095, 0.145, 0.175),
             mats["hoof"], coll,
             forward=1 if not hind else -1
         )
     return leg
+
+
+
+def unify_body_limbs(core, legs):
+    """Fuse the ribcage, shoulders, pelvis and all four limbs into one organic surface."""
+    bpy.ops.object.select_all(action="DESELECT")
+    core.select_set(True)
+    for leg in legs:
+        leg.select_set(True)
+    bpy.context.view_layer.objects.active = core
+    bpy.ops.object.join()
+    core = bpy.context.object
+    core.name = "Thornhelm | unified torso neck and four limbs"
+
+    # Use the coat material across the remeshed silhouette; surface colour variation is baked later.
+    coat_index = next(
+        (i for i, mat in enumerate(core.data.materials) if mat and mat.name == "THORNHELM | deep chestnut fur"),
+        0
+    )
+    for polygon in core.data.polygons:
+        polygon.material_index = coat_index
+
+    remesh = core.modifiers.new("Continuous cervid body and limb fusion", "REMESH")
+    remesh.mode = "VOXEL"
+    remesh.voxel_size = 0.014
+    bpy.context.view_layer.objects.active = core
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+
+    relax = core.modifiers.new("Organic shoulder and joint transitions", "SMOOTH")
+    relax.factor = 0.58
+    relax.iterations = 5
+    bpy.ops.object.modifier_apply(modifier=relax.name)
+
+    for polygon in core.data.polygons:
+        polygon.use_smooth = True
+        polygon.material_index = 0
+    return core
 
 
 def add_antler_burr(name, center, axis, radius, material, coll):
@@ -607,126 +644,113 @@ def build_antlers(mats, coll):
 
 
 def add_face(mats, coll):
-    # Eyes are set into the lateral skull planes; the socket and brow carry expression.
+    # Small lateral eyes sit inside the skull plane rather than projecting as spheres.
     for side in (-1, 1):
-        x = side * 0.215
-        ellipsoid("Thornhelm | " + str(side) + " recessed orbital socket",
-                  (x, 2.155, 1.255), (0.060, 0.070, 0.042),
-                  mats["face_shadow"], coll, 36, 24)
-        ellipsoid("Thornhelm | " + str(side) + " eyeball",
-                  (x + side * 0.004, 2.157, 1.280), (0.031, 0.040, 0.024),
-                  mats["eye_white"], coll, 36, 24)
-        ellipsoid("Thornhelm | " + str(side) + " amber iris",
-                  (x + side * 0.007, 2.157, 1.301), (0.021, 0.027, 0.013),
-                  mats["eye"], coll, 32, 20)
-        ellipsoid("Thornhelm | " + str(side) + " vertical pupil",
-                  (x + side * 0.008, 2.157, 1.312), (0.007, 0.020, 0.006),
-                  mats["pupil"], coll, 20, 12)
-        ellipsoid("Thornhelm | " + str(side) + " corneal glint",
-                  (x - 0.006, 2.172, 1.319), (0.005, 0.007, 0.004),
-                  mats["eye_glint"], coll, 16, 10)
-        tube_mesh(
-            "Thornhelm | " + str(side) + " upper eyelid",
-            [(side * 0.158, 2.195, 1.275), (side * 0.215, 2.222, 1.292),
-             (side * 0.271, 2.194, 1.274)],
-            [0.012, 0.016, 0.010], mats["coat"], coll, sides=10, steps_per_segment=6
+        eye_x = side * 0.205
+        ellipsoid(
+            "Thornhelm | " + str(side) + " recessed orbital socket",
+            (eye_x, 2.145, 1.185), (0.030, 0.050, 0.052),
+            mats["face_shadow"], coll, 36, 24
         )
-        tube_mesh(
-            "Thornhelm | " + str(side) + " lower eyelid",
-            [(side * 0.163, 2.130, 1.273), (side * 0.215, 2.117, 1.284),
-             (side * 0.266, 2.132, 1.271)],
-            [0.008, 0.010, 0.008], mats["coat_light"], coll, sides=8, steps_per_segment=6
+        ellipsoid(
+            "Thornhelm | " + str(side) + " dark eye",
+            (side * 0.229, 2.145, 1.185), (0.018, 0.031, 0.034),
+            mats["eye_white"], coll, 32, 20
         )
+        ellipsoid(
+            "Thornhelm | " + str(side) + " amber iris",
+            (side * 0.243, 2.145, 1.188), (0.010, 0.020, 0.021),
+            mats["eye"], coll, 28, 18
+        )
+        ellipsoid(
+            "Thornhelm | " + str(side) + " pupil",
+            (side * 0.250, 2.145, 1.188), (0.005, 0.012, 0.008),
+            mats["pupil"], coll, 20, 12
+        )
+        # A low-profile brow follows the skull contour; no raised cartoon eyebrow.
         tube_mesh(
-            "Thornhelm | " + str(side) + " natural brow plane",
-            [(side * 0.15, 2.255, 1.19), (side * 0.22, 2.270, 1.245),
-             (side * 0.285, 2.245, 1.20)],
-            [0.025, 0.033, 0.018], mats["coat"], coll, sides=10, steps_per_segment=6
+            "Thornhelm | " + str(side) + " orbital brow ridge",
+            [(side * 0.168, 2.205, 1.145),
+             (side * 0.215, 2.222, 1.175),
+             (side * 0.250, 2.200, 1.205)],
+            [0.010, 0.013, 0.006], mats["coat"], coll,
+            sides=8, steps_per_segment=5
         )
 
-        # Tapered ears with a broad root and a narrow rounded tip.
+        # Narrow tapered ears with a slight outward and backward sweep.
         ear_points = [
-            (side * 0.19, 2.30, 1.00),
-            (side * 0.36, 2.36, 0.99),
-            (side * 0.55, 2.43, 0.94),
-            (side * 0.66, 2.45, 0.90),
+            (side * 0.17, 2.285, 0.99),
+            (side * 0.31, 2.345, 0.95),
+            (side * 0.46, 2.390, 0.89),
+            (side * 0.54, 2.400, 0.85),
         ]
         tube_mesh(
             "Thornhelm | " + str(side) + " tapered ear",
-            ear_points, [0.060, 0.074, 0.045, 0.006],
-            mats["coat"], coll, sides=16, steps_per_segment=7
+            ear_points, [0.038, 0.048, 0.030, 0.003],
+            mats["coat"], coll, sides=14, steps_per_segment=7
         )
         leaf_mesh(
             "Thornhelm | " + str(side) + " inner ear",
-            (side * 0.26, 2.325, 1.037),
-            (side * 0.59, 2.435, 0.953),
-            0.042, mats["ear_inner"], coll
+            (side * 0.235, 2.315, 0.990),
+            (side * 0.485, 2.390, 0.865),
+            0.024, mats["ear_inner"], coll
         )
 
-    ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.700),
-              (0.112, 0.080, 0.075), mats["nose"], coll, 36, 24)
+    ellipsoid(
+        "Thornhelm | nose leather", (0, 2.000, 1.655),
+        (0.086, 0.060, 0.060), mats["nose"], coll, 36, 24
+    )
     for side in (-1, 1):
-        ellipsoid("Thornhelm | nostril " + str(side),
-                  (side * 0.067, 2.018, 1.756), (0.016, 0.011, 0.008),
-                  mats["face_shadow"], coll, 20, 12)
-    # Fine mouth line and chin crease complete the muzzle without a cartoon grin.
+        ellipsoid(
+            "Thornhelm | nostril " + str(side),
+            (side * 0.052, 2.017, 1.704), (0.010, 0.008, 0.006),
+            mats["face_shadow"], coll, 18, 12
+        )
     tube_mesh(
-        "Thornhelm | mouth line",
-        [(-0.105, 1.925, 1.54), (0, 1.915, 1.575), (0.105, 1.925, 1.54)],
-        [0.006, 0.007, 0.006], mats["face_shadow"], coll, sides=6, steps_per_segment=5
+        "Thornhelm | understated mouth line",
+        [(-0.080, 1.945, 1.490), (0, 1.938, 1.515), (0.080, 1.945, 1.490)],
+        [0.004, 0.005, 0.004], mats["face_shadow"], coll,
+        sides=6, steps_per_segment=5
     )
 
 
 def add_bark_and_moss(mats, coll):
-    # Small integrated living-wood growth, not a detachable armour pad.
+    # Exposed roots are narrow, contour-following lines rather than detachable armor plates.
     for side in (-1, 1):
         tube_mesh(
-            "Thornhelm | " + str(side) + " shoulder root sheath",
-            [(side * 0.30, 1.68, 0.63), (side * 0.38, 1.56, 0.70),
-             (side * 0.39, 1.42, 0.67), (side * 0.34, 1.28, 0.68)],
-            [0.074, 0.082, 0.060, 0.012],
-            mats["bark"], coll, sides=18, steps_per_segment=7
+            "Thornhelm | " + str(side) + " shoulder root vein",
+            [(side * 0.345, 1.68, 0.63),
+             (side * 0.385, 1.55, 0.68),
+             (side * 0.385, 1.42, 0.66),
+             (side * 0.335, 1.30, 0.65)],
+            [0.042, 0.038, 0.025, 0.004],
+            mats["bark"], coll, sides=12, steps_per_segment=7
         )
-        # Thin irregular wood ridges cling to the contour of the mantle.
-        for ridge in range(3):
-            offset = (ridge - 1) * 0.045
+        for ridge in range(2):
+            offset = (ridge - 0.5) * 0.026
             tube_mesh(
                 "Thornhelm | " + str(side) + " bark grain " + str(ridge),
-                [(side * 0.365, 1.66 + offset, 0.705 + offset),
-                 (side * 0.425, 1.54, 0.705 + offset * 0.5),
-                 (side * 0.405, 1.40 + offset, 0.66 + offset * 0.4)],
-                [0.010, 0.007, 0.002],
-                mats["bark_light"], coll, sides=7, steps_per_segment=6
+                [(side * 0.372, 1.64 + offset, 0.692),
+                 (side * 0.414, 1.52, 0.700),
+                 (side * 0.390, 1.39 + offset, 0.672)],
+                [0.006, 0.004, 0.0015],
+                mats["bark_light"], coll, sides=6, steps_per_segment=6
             )
-        tube_mesh(
-            "Thornhelm | " + str(side) + " exposed root vein",
-            [(side * 0.38, 1.63, 0.74), (side * 0.44, 1.51, 0.76),
-             (side * 0.42, 1.38, 0.70), (side * 0.34, 1.29, 0.72)],
-            [0.016, 0.012, 0.007, 0.002],
-            mats["bark_light"], coll, sides=8, steps_per_segment=6
-        )
-        # Moss forms small, irregular cushions close to the body surface.
-        for j in range(2):
-            loc = (side * (0.37 + 0.018 * j), 1.60 + 0.018 * j, 0.40 - 0.12 * j)
-            ellipsoid(
-                "Thornhelm | moss growth " + str(side) + " " + str(j),
-                loc, (0.050, 0.022, 0.064), mats["moss"], coll, 32, 18
-            )
-    for index, z in enumerate((-0.50, -0.16)):
+        # Moss stays sparse and embedded along the dorsal shoulder transition.
         ellipsoid(
-            "Thornhelm | spine moss seam " + str(index),
-            (0, 1.64, z), (0.063, 0.018, 0.09),
-            mats["moss_light"], coll, 28, 16
+            "Thornhelm | embedded shoulder moss " + str(side),
+            (side * 0.355, 1.585, 0.355),
+            (0.030, 0.016, 0.040), mats["moss"], coll, 24, 16
         )
-    # Layered throat hair follows the neck flow in short, tapered locks.
-    for index, side in enumerate((-1, 0, 1, -0.5, 0.5)):
-        x = side * 0.090
-        tube_mesh(
-            "Thornhelm | throat hair " + str(index),
-            [(x * 0.65, 1.50, 0.82), (x, 1.38, 0.93), (x * 1.08, 1.27, 0.97)],
-            [0.042, 0.030, 0.003],
-            mats["coat_light"], coll, sides=10, steps_per_segment=7
-        )
+
+    # The cream chest bib is a broad, shallow organic plane, not dangling pointed tufts.
+    bib = ellipsoid(
+        "Thornhelm | throat and chest bib",
+        (0, 1.485, 0.800), (0.175, 0.255, 0.105),
+        mats["coat_light"], coll, 40, 28, rotation=(math.radians(18), 0, 0)
+    )
+    bib["anatomy_role"] = "soft chest fur transition"
+
 
 
 def add_tail(mats, coll):
@@ -824,6 +848,126 @@ def evaluated_triangle_count(objects):
     return total
 
 
+
+def build_atlas_export_mesh(model, output):
+    """Duplicate the assembled source, UV unwrap it and bake procedural albedo into one PNG atlas."""
+    export_collection = collection("EXPORT | UV ATLAS READY")
+    source_meshes = [obj for obj in model.objects if obj.type == "MESH"]
+    if not source_meshes:
+        raise RuntimeError("Thornhelm export contains no mesh objects")
+
+    duplicates = []
+    for source in source_meshes:
+        duplicate = source.copy()
+        duplicate.data = source.data.copy()
+        duplicate.parent = None
+        export_collection.objects.link(duplicate)
+        duplicate.matrix_world = source.matrix_world.copy()
+        duplicates.append(duplicate)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in duplicates:
+        obj.select_set(True)
+    active = duplicates[0]
+    bpy.context.view_layer.objects.active = active
+    bpy.ops.object.join()
+    export_mesh = bpy.context.object
+    export_mesh.name = "Thornhelm | unified atlas-ready game mesh"
+    export_mesh.data.name = "Thornhelm_LOD0_Atlas_Mesh"
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    export_mesh.select_set(True)
+    bpy.context.view_layer.objects.active = export_mesh
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(
+        angle_limit=66.0,
+        island_margin=0.012,
+        area_weight=0.0,
+        correct_aspect=True,
+        scale_to_bounds=False
+    )
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Copy material datablocks so the editable source keeps its original procedural shaders.
+    for index, source_material in enumerate(list(export_mesh.data.materials)):
+        if source_material is None:
+            continue
+        atlas_material = source_material.copy()
+        atlas_material.name = source_material.name + " | Baked Atlas"
+        export_mesh.data.materials[index] = atlas_material
+
+    atlas_size = 2048
+    atlas = bpy.data.images.new(
+        "Thornhelm_BaseColor_Atlas_2K",
+        width=atlas_size,
+        height=atlas_size,
+        alpha=False,
+        float_buffer=False
+    )
+    atlas.colorspace_settings.name = "sRGB"
+
+    for material_slot in export_mesh.data.materials:
+        if material_slot is None or not material_slot.use_nodes:
+            continue
+        nodes = material_slot.node_tree.nodes
+        image_node = nodes.new("ShaderNodeTexImage")
+        image_node.name = "THORNHELM_BAKED_BASECOLOR_ATLAS"
+        image_node.label = "Baked Base Color Atlas (2K)"
+        image_node.image = atlas
+        for node in nodes:
+            node.select = False
+        image_node.select = True
+        nodes.active = image_node
+
+    scene = bpy.context.scene
+    previous_engine = scene.render.engine
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 16
+    if hasattr(scene.cycles, "use_denoising"):
+        scene.cycles.use_denoising = False
+    scene.render.bake.margin = 8
+    scene.render.bake.use_clear = True
+    scene.render.bake.use_pass_color = True
+    scene.render.bake.use_pass_direct = False
+    scene.render.bake.use_pass_indirect = False
+
+    bpy.ops.object.select_all(action="DESELECT")
+    export_mesh.select_set(True)
+    bpy.context.view_layer.objects.active = export_mesh
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"})
+
+    atlas_path = output / "thornhelm_basecolor_atlas.png"
+    atlas.filepath_raw = str(atlas_path)
+    atlas.file_format = "PNG"
+    atlas.save()
+    atlas.pack()
+
+    textured_material_count = 0
+    for material_slot in export_mesh.data.materials:
+        if material_slot is None or not material_slot.use_nodes:
+            continue
+        nodes = material_slot.node_tree.nodes
+        shader = next((node for node in nodes if node.type == "BSDF_PRINCIPLED"), None)
+        image_node = nodes.get("THORNHELM_BAKED_BASECOLOR_ATLAS")
+        if shader is None or image_node is None:
+            continue
+        nodes.active = image_node
+        nodes.get("THORNHELM_BAKED_BASECOLOR_ATLAS").select = True
+        material_slot.node_tree.links.new(image_node.outputs["Color"], shader.inputs["Base Color"])
+        textured_material_count += 1
+
+    scene.render.engine = previous_engine
+    export_mesh.hide_render = True
+    export_mesh.hide_set(True)
+    return export_mesh, export_collection, {
+        "file": atlas_path.name,
+        "size": atlas_size,
+        "material_texture_count": textured_material_count
+    }
+
+
 def main():
     args = parse_args()
     output = Path(args.output_dir).resolve()
@@ -851,7 +995,7 @@ def main():
         "antler_burr": material("THORNHELM | darker antler burr", (0.105, 0.055, 0.022), 0.88),
         "hoof": material("THORNHELM | worn keratin hoof", (0.055, 0.034, 0.020), 0.78),
         "face_shadow": material("THORNHELM | deep facial shadow", (0.028, 0.018, 0.012), 0.62),
-        "eye_white": material("THORNHELM | warm sclera", (0.46, 0.34, 0.20), 0.35),
+        "eye_white": material("THORNHELM | dark eye surface", (0.12, 0.065, 0.025), 0.42),
         "eye": material("THORNHELM | amber iris", (0.72, 0.34, 0.055), 0.24),
         "pupil": material("THORNHELM | dark pupil", (0.010, 0.006, 0.004), 0.19),
         "eye_glint": material("THORNHELM | eye catchlight", (0.95, 0.82, 0.60), 0.10),
@@ -907,6 +1051,7 @@ def main():
     for hind, region in ((False, "front"), (True, "rear")):
         for side in (-1, 1):
             legs.append(make_leg(region + (" L" if side < 0 else " R"), side, hind, mats, model))
+    core = unify_body_limbs(core, legs)
 
     add_face(mats, model)
     add_bark_and_moss(mats, model)
@@ -921,7 +1066,7 @@ def main():
         if obj != root and obj.parent is None:
             obj.parent = root
     root["wildhaven_creature"] = "Thornhelm"
-    root["wildhaven_stage"] = "naturalistic_anatomy_material_review"
+    root["wildhaven_stage"] = "unified_body_texture_atlas_review"
     root["wildhaven_forward_axis"] = "+Z"
     root["wildhaven_up_axis"] = "+Y"
     root["wildhaven_scale_unit"] = "1 Blender unit = 1 metre"
@@ -943,25 +1088,8 @@ def main():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    # Export only character objects; presentation floor, cameras and lights stay in .blend.
-    bpy.ops.object.select_all(action="DESELECT")
-    export_objects = []
-    for obj in model.objects:
-        if obj == root:
-            continue
-        obj.select_set(True)
-        export_objects.append(obj)
-    bpy.context.view_layer.objects.active = core
-    glb_path = output / "thornhelm_blockout.glb"
-    bpy.ops.export_scene.gltf(
-        filepath=str(glb_path),
-        export_format="GLB",
-        use_selection=True,
-        export_yup=False,
-        export_apply=True,
-    )
-
-    blend_path = output / "thornhelm_blockout.blend"
+    # Build a separate joined export mesh. The source model remains editable by component.
+    export_mesh, export_collection, atlas_info = build_atlas_export_mesh(model, output)
 
     render_view(
         "Review | hero three quarter",
@@ -993,13 +1121,35 @@ def main():
     aim_camera(hero_camera, (0, 1.55, 0.25))
     hero_data.lens = 55
     scene.camera = hero_camera
+
+    # Export the atlas-ready duplicate only; hide it again in the editable source scene.
+    export_collection.hide_viewport = False
+    export_mesh.hide_set(False)
+    export_mesh.hide_render = False
+    bpy.ops.object.select_all(action="DESELECT")
+    export_mesh.select_set(True)
+    bpy.context.view_layer.objects.active = export_mesh
+    glb_path = output / "thornhelm_blockout.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(glb_path),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=False,
+        export_apply=True,
+        export_image_format="AUTO",
+    )
+    export_mesh.hide_render = True
+    export_mesh.hide_set(True)
+    export_collection.hide_viewport = True
+
+    blend_path = output / "thornhelm_blockout.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
-    mesh_objects = [obj for obj in export_objects if obj.type == "MESH"]
+    mesh_objects = [export_mesh]
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "stage": "PART_2_NATURALISTIC_REFINEMENT",
+        "stage": "PART_2_UNIFIED_BODY_AND_TEXTURE_BAKE",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1019,6 +1169,7 @@ def main():
             "bytes": glb_path.stat().st_size,
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF",
         },
+        "texture_atlas": atlas_info,
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
         "renders": [
             "thornhelm_blockout_hero.png",
@@ -1028,8 +1179,9 @@ def main():
         ],
         "included_features": [
             "unified torso/chest/withers/croup/neck/skull/muzzle body mass",
-            "four tapered deer limbs with joint transitions",
+            "one voxel-fused torso, shoulder, pelvis, neck and four-limb silhouette",
             "four cloven hooves",
+            "UV-unwrapped export duplicate with 2K baked base-colour atlas",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
             "asymmetric branching living-wood antler crown",
             "localised shoulder bark plates, root veins and moss islands",
@@ -1037,12 +1189,12 @@ def main():
         ],
         "excluded_features": [
             "final sculpt and hand-painted textures",
-            "final UV atlas and baked normal/roughness maps",
+            "baked tangent-space normal and roughness atlases",
             "deformation rig and animation clips",
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Naturalistic anatomy and procedural PBR refinement candidate. It is still not final sculpt, topology, hand-painted texture, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
+        "quality_note": "Unified body and baked base-colour atlas review candidate. It is not final sculpt, retopology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
