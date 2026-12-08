@@ -1157,6 +1157,7 @@ def main():
         "asset": "Thornhelm original anatomy blockout",
         "pipeline_version": "V9_LOFTED_ANATOMY_FUSION",
         "review_focus": "continuous_torso_neck_skull_and_leg_junctions",
+        "review_gate": "continuous_loft_anatomy_and_joint_blending",
         "stage": "PART_2_LOFTED_ANATOMY_FUSION",
         "status": "generated_review_required",
         "not_final_art": True,
