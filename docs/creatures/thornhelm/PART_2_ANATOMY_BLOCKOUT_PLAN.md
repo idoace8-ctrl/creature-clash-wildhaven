@@ -131,3 +131,24 @@ The third visual review showed real improvement in the continuous torso-to-croup
 The fourth refinement therefore restores a thick volumetric stag ear with a visible inner surface, reduces the shoulder and upper-foreleg bark masses, lowers the raised bark grain, and seats moss patches closer to the body surface.
 
 **Fourth render review is required before Part 2 can pass.** The current generated files remain a blockout candidate. No final sculpt, UVs, PBR maps, rig, animation or runtime integration has been accepted.
+
+
+## 11. Naturalistic realism upgrade — fifth production pass
+
+The fourth review still read as a toy-like / cartoon quadruped. The visual direction has therefore moved from basic smooth blockout toward naturalistic anatomy and material response, while retaining the wider Wildhaven premium-fantasy style.
+
+Changes authored for the fifth candidate:
+
+- Increased the resolution of the unified torso/neck/head remesh and added shoulder girdle, breast keel, scapula, pelvis and throat masses before blending.
+- Rebuilt the legs with clearer fore-knee / rear-hock logic, thicker upper anatomy, a fetlock transition and deliberate overlap into the cloven hoof.
+- Increased hoof bevel and added a darker, more varied keratin surface profile.
+- Recessed and reduced the eyes, added a warm sclera, amber iris, vertical pupil, corneal catchlight and less exaggerated eyelid/brow geometry.
+- Refined the muzzle and nose leather, with nostril placement and a subtle mouth line.
+- Rebuilt ears as tapered anatomical forms rather than broad oval pads or flat leaf fins.
+- Rebuilt the antler crown with gradual beam taper, irregular tine spacing, small asymmetries and a darker pedicle burr / growth rings. Removed floating leaf buds from the antler tips.
+- Replaced flat colour-only surfaces with distinct restrained procedural PBR profiles for fur, bark, moss, antler, burr and hoof, including colour variation, roughness response and fine bump.
+- Raised review render resolution and improved soft canopy / forest fill lighting with Eevee ambient occlusion.
+
+**Important:** Procedural shader detail inside Blender is not automatically a finished GLB texture set. The glTF export must be checked for supported image-based textures, UVs and material fidelity. If the export drops procedural detail, a separate UV / bake / texture-atlas stage must be completed before any gameplay integration.
+
+The fifth candidate has not been visually accepted until the new render package and GLB material output are inspected. Do not mark the model final, do not add it to `main`, and do not deploy it from this branch yet.
