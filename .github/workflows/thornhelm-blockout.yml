@@ -1,0 +1,112 @@
+name: Thornhelm Anatomy Blockout
+
+on:
+  push:
+    branches:
+      - feature/thornhelm-design-bible-v1
+    paths:
+      - "scripts/blender/generate_thornhelm_blockout.py"
+      - ".github/workflows/thornhelm-blockout.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thornhelm-blockout-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    name: Generate and validate original Thornhelm blockout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the Thornhelm development branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Install Blender and headless rendering dependencies
+        run: |
+          set -euo pipefail
+          APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
+          timeout 180 sudo apt-get "${APT_OPTS[@]}" update
+          timeout 900 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender libegl1 libegl-mesa0 libgl1
+          blender --version
+
+      - name: Compile-check the independent Thornhelm generator
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/blender/generate_thornhelm_blockout.py
+
+      - name: Generate the editable Blender scene, GLB and review renders
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/thornhelm-blockout
+          blender --background --factory-startup --python-exit-code 1 \
+            --python scripts/blender/generate_thornhelm_blockout.py -- \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout"
+
+      - name: Validate GLB, Blender source and visual review outputs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+
+          root = Path("cloud_output/thornhelm-blockout")
+          manifest = json.loads((root / "thornhelm_blockout_manifest.json").read_text())
+          required = [
+              "thornhelm_blockout.blend",
+              "thornhelm_blockout.glb",
+              "thornhelm_blockout_hero.png",
+              "thornhelm_blockout_front.png",
+              "thornhelm_blockout_side.png",
+              "thornhelm_blockout_back.png",
+              "thornhelm_blockout_manifest.json",
+          ]
+          for name in required:
+              path = root / name
+              assert path.is_file() and path.stat().st_size > 100, f"Missing or empty output: {name}"
+
+          blend = (root / "thornhelm_blockout.blend").read_bytes()
+          assert blend[:7] == b"BLENDER", "Invalid Blender project header"
+
+          glb = (root / "thornhelm_blockout.glb").read_bytes()
+          assert glb[:4] == b"glTF", "Invalid GLB magic"
+          version, total_length = struct.unpack_from("<II", glb, 4)
+          assert version == 2, f"Expected glTF 2.0, got {version}"
+          assert total_length == len(glb), "GLB declared length does not match file size"
+          json_length, json_type = struct.unpack_from("<II", glb, 12)
+          assert json_type == 0x4E4F534A, "GLB first chunk must be JSON"
+          gltf = json.loads(glb[20:20 + json_length].decode("utf-8").rstrip(" \\0"))
+          assert gltf.get("meshes"), "GLB has no meshes"
+          assert gltf.get("materials"), "GLB has no materials"
+          assert gltf.get("nodes"), "GLB has no nodes"
+
+          assert manifest["stage"] == "PART_2_BLOCKOUT"
+          assert manifest["status"] == "generated_review_required"
+          assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
+          assert manifest["triangle_count"] > 1000, "Unexpectedly low blockout triangle count"
+          assert manifest["material_count"] >= 8, "Missing planned material separation"
+          assert manifest["glb"]["valid_magic"] is True
+
+          print("Thornhelm blockout validation passed")
+          print("Meshes:", manifest["mesh_object_count"])
+          print("Materials:", manifest["material_count"])
+          print("Triangles:", manifest["triangle_count"])
+          print("GLB bytes:", len(glb))
+          PY
+
+      - name: Upload Thornhelm review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-thornhelm-anatomy-blockout
+          path: cloud_output/thornhelm-blockout/
+          if-no-files-found: error
+          retention-days: 14
