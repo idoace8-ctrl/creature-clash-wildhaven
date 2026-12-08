@@ -1,4 +1,4 @@
-name: Thornhelm Anatomy Blockout
+name: Thornhelm Anatomy Blockout # V7 anatomy review
 
 on:
   push:
