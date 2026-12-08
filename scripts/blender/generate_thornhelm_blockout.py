@@ -329,9 +329,10 @@ def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
     cx, cy, cz = location
     width, height, length = dimensions
     outline = [
-        (-0.30, -0.50), (-0.46, -0.27), (-0.48, 0.24),
-        (-0.30, 0.46), (0.0, 0.52), (0.30, 0.46),
-        (0.48, 0.24), (0.46, -0.27), (0.30, -0.50),
+        (-0.16, -0.52), (-0.34, -0.42), (-0.44, -0.14),
+        (-0.43, 0.18), (-0.27, 0.44), (0.0, 0.56),
+        (0.27, 0.44), (0.43, 0.18), (0.44, -0.14),
+        (0.34, -0.42), (0.16, -0.52),
     ]
     verts, faces = [], []
     for y_level, shrink in ((0.015, 1.0), (height, 0.78)):
@@ -354,8 +355,8 @@ def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
     obj = bpy.data.objects.new(name, mesh)
     coll.objects.link(obj)
     bevel = obj.modifiers.new("Soft keratin edge", "BEVEL")
-    bevel.width = min(width, height, length) * 0.28
-    bevel.segments = 5
+    bevel.width = min(width, height, length) * 0.36
+    bevel.segments = 6
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.modifier_apply(modifier=bevel.name)
@@ -391,15 +392,15 @@ def make_core(mats, coll):
     parts.append(ellipsoid("Core | right scapula", (0.235, 1.45, 0.30), (0.155, 0.255, 0.285), mats["coat"], coll, rotation=(math.radians(-8), 0, 0)))
     parts.append(ellipsoid("Core | pelvic muscle", (0, 1.31, -0.66), (0.365, 0.355, 0.345), mats["coat"], coll))
     # The neck slopes forward out of the withers; the throat plane stays shallow.
-    parts.append(ellipsoid("Core | neck base", (0, 1.68, 0.68), (0.275, 0.435, 0.300), mats["coat"], coll, rotation=(math.radians(32), 0, 0)))
-    parts.append(ellipsoid("Core | neck crest", (0, 1.91, 0.98), (0.215, 0.345, 0.245), mats["coat"], coll, rotation=(math.radians(33), 0, 0)))
-    parts.append(ellipsoid("Core | throat plane", (0, 1.65, 0.91), (0.185, 0.275, 0.185), mats["coat_light"], coll, rotation=(math.radians(29), 0, 0)))
-    # Compact cervid skull with a short, widened muzzle bridge and natural jaw line.
-    parts.append(ellipsoid("Core | skull", (0, 2.095, 1.145), (0.215, 0.245, 0.220), mats["coat"], coll))
-    parts.append(ellipsoid("Core | left cheek", (-0.112, 2.020, 1.195), (0.105, 0.120, 0.135), mats["coat"], coll))
-    parts.append(ellipsoid("Core | right cheek", (0.112, 2.020, 1.195), (0.105, 0.120, 0.135), mats["coat"], coll))
-    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 1.995, 1.385), (0.120, 0.100, 0.245), mats["coat_light"], coll, rotation=(math.radians(10), 0, 0)))
-    parts.append(ellipsoid("Core | lower jaw", (0, 1.925, 1.345), (0.112, 0.075, 0.185), mats["coat"], coll))
+    parts.append(ellipsoid("Core | neck base", (0, 1.67, 0.70), (0.245, 0.405, 0.265), mats["coat"], coll, rotation=(math.radians(39), 0, 0)))
+    parts.append(ellipsoid("Core | neck crest", (0, 1.89, 0.985), (0.190, 0.315, 0.215), mats["coat"], coll, rotation=(math.radians(40), 0, 0)))
+    parts.append(ellipsoid("Core | throat plane", (0, 1.64, 0.91), (0.165, 0.245, 0.165), mats["coat_light"], coll, rotation=(math.radians(34), 0, 0)))
+    # Compact cervid skull with a broad cheek and short, tapered muzzle.
+    parts.append(ellipsoid("Core | skull", (0, 2.085, 1.145), (0.220, 0.250, 0.225), mats["coat"], coll))
+    parts.append(ellipsoid("Core | left cheek", (-0.115, 2.010, 1.190), (0.108, 0.125, 0.130), mats["coat"], coll))
+    parts.append(ellipsoid("Core | right cheek", (0.115, 2.010, 1.190), (0.108, 0.125, 0.130), mats["coat"], coll))
+    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 1.990, 1.365), (0.132, 0.105, 0.205), mats["coat_light"], coll, rotation=(math.radians(9), 0, 0)))
+    parts.append(ellipsoid("Core | lower jaw", (0, 1.920, 1.335), (0.118, 0.078, 0.165), mats["coat"], coll))
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
@@ -484,7 +485,7 @@ def make_leg(name, side, hind, mats, coll):
         hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
             (x + toe_side * 0.052, 0.0, hoof_z + 0.025),
-            (0.095, 0.145, 0.175),
+            (0.105, 0.135, 0.195),
             mats["hoof"], coll,
             forward=1 if not hind else -1
         )
@@ -518,8 +519,8 @@ def unify_body_limbs(core, legs):
     bpy.ops.object.modifier_apply(modifier=remesh.name)
 
     relax = core.modifiers.new("Organic shoulder and joint transitions", "SMOOTH")
-    relax.factor = 0.68
-    relax.iterations = 8
+    relax.factor = 0.32
+    relax.iterations = 3
     bpy.ops.object.modifier_apply(modifier=relax.name)
 
     for polygon in core.data.polygons:
@@ -628,48 +629,37 @@ def build_antlers(mats, coll):
             "Thornhelm | " + prefix + " root collar",
             (sign*0.205,2.365,1.125),base_axis,0.066,mats["antler_burr"],coll
         )
-        if side < 0:
-            leaf_mesh(
-                "Thornhelm | " + prefix + " antler leaf",
-                (sign*0.575,2.715,1.245),(sign*0.690,2.790,1.300),
-                0.025,mats["moss"],coll
-            )
-        else:
-            leaf_mesh(
-                "Thornhelm | " + prefix + " antler leaf",
-                (sign*0.730,2.850,1.205),(sign*0.835,2.930,1.260),
-                0.022,mats["moss"],coll
-            )
+        # Leaf clusters are held for a later nature-detail pass; the branch silhouette leads here.
 
 
 
 def add_face(mats, coll):
-    # Deep-set eyes follow the side planes of the skull instead of projecting as globes.
+    # The eye is mostly inside the skull, with only a thin amber surface visible.
     for side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + str(side) + " orbital shadow",
-            (side*0.190,2.125,1.205),(0.020,0.043,0.041),
+            (side*0.174,2.125,1.205),(0.015,0.041,0.038),
             mats["face_shadow"],coll,32,20
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " inset eye",
-            (side*0.201,2.125,1.205),(0.008,0.025,0.023),
-            mats["eye_white"],coll,32,20
+            (side*0.180,2.125,1.205),(0.005,0.022,0.020),
+            mats["eye_white"],coll,28,18
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " amber iris",
-            (side*0.207,2.125,1.208),(0.0045,0.015,0.015),
+            (side*0.184,2.125,1.207),(0.003,0.013,0.013),
             mats["eye"],coll,24,16
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " pupil",
-            (side*0.210,2.125,1.208),(0.0025,0.009,0.007),
+            (side*0.186,2.125,1.207),(0.0018,0.008,0.006),
             mats["pupil"],coll,16,10
         )
         tube_mesh(
             "Thornhelm | " + str(side) + " upper orbital ridge",
-            [(side*0.155,2.177,1.175),(side*0.198,2.192,1.205),(side*0.226,2.172,1.228)],
-            [0.008,0.010,0.004],mats["coat"],coll,sides=8,steps_per_segment=5
+            [(side*0.143,2.176,1.175),(side*0.181,2.190,1.205),(side*0.207,2.171,1.228)],
+            [0.007,0.009,0.0035],mats["coat"],coll,sides=8,steps_per_segment=5
         )
         ear_points=[
             (side*0.155,2.275,1.025),
@@ -687,64 +677,57 @@ def add_face(mats, coll):
             (side*0.225,2.315,1.025),(side*0.455,2.475,0.950),
             0.016,mats["ear_inner"],coll
         )
-
     ellipsoid(
-        "Thornhelm | nose leather",(0,1.995,1.615),(0.078,0.045,0.028),
+        "Thornhelm | nose leather",(0,1.990,1.555),(0.082,0.046,0.025),
         mats["nose"],coll,40,24
     )
     for side in (-1,1):
         ellipsoid(
             "Thornhelm | nostril " + str(side),
-            (side*0.047,2.008,1.636),(0.007,0.006,0.004),
+            (side*0.050,2.004,1.575),(0.007,0.006,0.004),
             mats["face_shadow"],coll,16,10
         )
     tube_mesh(
         "Thornhelm | natural mouth line",
-        [(-0.078,1.935,1.470),(0,1.930,1.492),(0.078,1.935,1.470)],
+        [(-0.083,1.930,1.435),(0,1.925,1.456),(0.083,1.930,1.435)],
         [0.0035,0.004,0.0035],mats["face_shadow"],coll,sides=6,steps_per_segment=5
     )
 
 
 
 def add_bark_and_moss(mats, coll):
+    # Exposed rootwood is reduced to shallow grain lines embedded in the shoulder surface.
     for side in (-1,1):
         tube_mesh(
-            "Thornhelm | " + str(side) + " shoulder root mantle",
+            "Thornhelm | " + str(side) + " embedded shoulder root grain",
             [
-                (side*0.245,1.70,0.38),
-                (side*0.345,1.66,0.49),
-                (side*0.405,1.55,0.62),
-                (side*0.392,1.41,0.72),
-                (side*0.310,1.30,0.72),
+                (side*0.265,1.69,0.42),
+                (side*0.315,1.63,0.51),
+                (side*0.345,1.52,0.61),
+                (side*0.320,1.41,0.68),
             ],
-            [0.040,0.070,0.060,0.034,0.004],
-            mats["bark"],coll,sides=14,steps_per_segment=8
+            [0.018,0.018,0.012,0.002],
+            mats["bark"],coll,sides=10,steps_per_segment=7
         )
         tube_mesh(
-            "Thornhelm | " + str(side) + " upper root fork",
-            [(side*0.345,1.65,0.49),(side*0.430,1.68,0.42),(side*0.455,1.73,0.31)],
-            [0.026,0.018,0.0025],mats["bark_light"],coll,sides=10,steps_per_segment=7
-        )
-        tube_mesh(
-            "Thornhelm | " + str(side) + " lower root fork",
-            [(side*0.405,1.54,0.62),(side*0.455,1.48,0.53),(side*0.425,1.39,0.44)],
-            [0.021,0.013,0.002],mats["bark_light"],coll,sides=9,steps_per_segment=7
+            "Thornhelm | " + str(side) + " fine root split",
+            [
+                (side*0.315,1.62,0.51),
+                (side*0.365,1.65,0.46),
+                (side*0.382,1.68,0.39),
+            ],
+            [0.010,0.006,0.0015],
+            mats["bark_light"],coll,sides=8,steps_per_segment=6
         )
         ellipsoid(
             "Thornhelm | sheltered shoulder moss " + str(side),
-            (side*0.390,1.625,0.505),(0.034,0.018,0.046),
-            mats["moss"],coll,24,16
-        )
-    for index,z in enumerate((-0.48,-0.12,0.24)):
-        ellipsoid(
-            "Thornhelm | dorsal moss island " + str(index),
-            (0,1.77 if z>0 else 1.69,z),(0.032,0.016,0.050),
-            mats["moss"],coll,24,16
+            (side*0.330,1.625,0.535),(0.018,0.012,0.026),
+            mats["moss"],coll,20,12
         )
     bib=ellipsoid(
         "Thornhelm | throat bib",
-        (0,1.475,0.805),(0.155,0.205,0.095),
-        mats["coat_light"],coll,36,24,rotation=(math.radians(22),0,0)
+        (0,1.455,0.795),(0.145,0.185,0.080),
+        mats["coat_light"],coll,36,24,rotation=(math.radians(24),0,0)
     )
     bib["anatomy_role"]="shallow throat fur transition"
 
@@ -1153,8 +1136,8 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V7_ANATOMY_CROWN_LOD0",
-        "stage": "PART_2_ANATOMY_CROWN_AND_LOD0_REFINEMENT",
+        "pipeline_version": "V8_ORGANIC_HEAD_HOOF_REFINEMENT",
+        "stage": "PART_2_ORGANIC_HEAD_HOOF_REFINEMENT",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1190,7 +1173,7 @@ def main():
             "UV-unwrapped export duplicate with 2K baked base-colour atlas",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
             "asymmetric branching living-wood antler crown with secondary branchlets",
-            "contour-following shoulder root mantle",
+            "subtle embedded shoulder root grain",
             "localised shoulder bark plates, root veins and moss islands",
             "short deer tail and throat fur forms",
         ],
@@ -1201,7 +1184,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Anatomy, antler and LOD0 refinement candidate with baked 2K base colour. It is not final sculpt, hand-authored topology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
+        "quality_note": "Organic head, hoof and silhouette refinement candidate with baked 2K base colour and LOD0 triangle budget. It is not final sculpt, hand-authored topology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
