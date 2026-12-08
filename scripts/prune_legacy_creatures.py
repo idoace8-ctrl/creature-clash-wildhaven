@@ -157,7 +157,13 @@ export interface KeyValueStorage {
 export const GAME_SAVE_KEY = 'creature-clash-wildhaven-save-v1';
 
 export class GameSaveStore {
-  constructor(private readonly storage: KeyValueStorage, private readonly key = GAME_SAVE_KEY) {}
+  private readonly storage: KeyValueStorage;
+  private readonly key: string;
+
+  constructor(storage: KeyValueStorage, key = GAME_SAVE_KEY) {
+    this.storage = storage;
+    this.key = key;
+  }
 
   load(): GameSaveData | null {
     try {
