@@ -70,3 +70,48 @@ Final sculpting, retopology, UV layout, hand-painted albedo, baked normal/roughn
 ## 7. Quality rule
 
 Correct anatomy and silhouette outrank decorative detail. If the head, body or legs need changing, do that before adding more bark, moss, leaves or texture noise. Only after front/side/back and hero renders pass review should the base mesh proceed to high-detail sculpt and topology work.
+
+
+## 8. First visual review and refinement pass
+
+The first generated review package exposed a presentation-coordinate issue: the original review camera used Blender's default world-up convention while the creature asset contract is Y-up. The camera basis and review floor were corrected and the package regenerated. The corrected four-view set now shows the creature upright with the ground plane horizontal.
+
+The first correctly oriented images then revealed anatomy / shape issues that automated GLB checks could not detect:
+
+- Eyes read as protruding spheres rather than recessed, expressive cervid eyes.
+- The neck-to-chest transition was too upright and tubular.
+- Shoulder bark read as faceted rock chunks rather than living wood.
+- Throat fur read as repeated rounded beads.
+- Hooves had overly square corners.
+- Coat and antler value separation needed stronger control.
+
+A second geometry pass was authored to address these observations:
+
+- Smaller, recessed amber eyes with upper/lower eyelid rims and brow ridges.
+- A forward-leaning neck mass and longer tapered cervid muzzle.
+- Smooth shoulder bark mantles with raised grain lines and slender root veins.
+- Lower moss cushions seated into protected seams.
+- Three tapered throat-fur plumes rather than repeated ellipsoids.
+- More rounded split-hoof halves.
+- Darker chestnut coat, hoof keratin and living-antler palette.
+
+**This is an iteration in progress, not an accepted final sculpt.** The next CI package must be visually inspected again. Automated success only confirms the generator/export/structural checks. It does not prove that the character looks premium, has final anatomy, or is ready for rigging.
+
+## 9. Next review decisions
+
+On the second render package, review these items explicitly:
+
+- [ ] Face expression is calm and guardian-like, not bug-eyed or toy-like.
+- [ ] Eyes are integrated into the skull and have visible eyelid volume.
+- [ ] The muzzle reads as a stag muzzle with a tapered bridge and clear nose plane.
+- [ ] Neck slopes from the shoulder toward the head with a natural cervid profile.
+- [ ] Ribcage, withers and croup read as distinct but connected anatomical masses.
+- [ ] Forelegs and hindlegs retain distinct joint and muscle profiles.
+- [ ] Hooves sit on the ground and the cloven split reads clearly.
+- [ ] Antler bases emerge from the skull; tines remain clean and do not obscure the ears or face.
+- [ ] Bark reads as fibrous wood, not faceted rock.
+- [ ] Moss appears embedded in seams, not as floating green beads.
+- [ ] The chest/throat coat transition reads as fur tufts, not stacked tubes.
+- [ ] Silhouette remains strong from hero, front, side and rear views.
+
+Do not begin high-detail sculpt, texture baking or rigging until this review has either passed or produced a documented correction list.
