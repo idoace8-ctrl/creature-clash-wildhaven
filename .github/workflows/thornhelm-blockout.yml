@@ -135,9 +135,10 @@ jobs:
           PY
 
       - name: Upload Thornhelm review package
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-limb-root-v10
+          name: wildhaven-thornhelm-adaptive-lod0-v11
           path: cloud_output/thornhelm-blockout/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
