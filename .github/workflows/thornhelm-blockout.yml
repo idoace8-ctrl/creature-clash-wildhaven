@@ -72,6 +72,7 @@ jobs:
               "thornhelm_blockout_back.png",
               "thornhelm_blockout_manifest.json",
               "thornhelm_basecolor_atlas.png",
+    "thornhelm_normal_atlas.png",
           ]
           for name in required:
               path = root / name
@@ -97,7 +98,7 @@ jobs:
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
           assert len(images) >= 2, "GLB must embed both base-colour and tangent-normal atlases"
-          assert base_textures == 1, f"Expected one baked atlas material, got {base_textures}"
+          assert base_textures >= 8, f"Expected baked atlas on material groups, got {base_textures}"
 
           image_count = len(gltf.get("images", []))
           base_color_texture_count = sum(
@@ -107,14 +108,14 @@ jobs:
           normal_texture_count = sum(
               1 for material in gltf.get("materials", []) if material.get("normalTexture")
           )
-          assert base_color_texture_count == 1, "Missing packed base-colour texture binding"
-          assert normal_texture_count == 1, "Missing packed tangent-normal texture binding"
+          assert base_color_texture_count >= 8, "Missing packed base-colour texture bindings"
+          assert normal_texture_count >= 8, "Missing packed tangent-normal texture bindings"
 
           assert manifest["stage"] == "PART_3_TEXTURE_BAKED_NATURALISTIC_REVIEW"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
-          assert manifest["material_count"] == 1, "Expected a single baked game material"
+          assert manifest["material_count"] >= 8, "Missing planned material separation"
           assert manifest["glb"]["valid_magic"] is True
 
           print("Thornhelm blockout validation passed")
