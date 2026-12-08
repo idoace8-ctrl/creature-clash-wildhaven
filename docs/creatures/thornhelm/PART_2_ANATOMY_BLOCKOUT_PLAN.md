@@ -1,0 +1,72 @@
+# PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
+
+**Project:** CREATURE CLASH: WILDHAVEN  
+**Status:** Generator and isolated CI workflow authored; first Blender run under validation  
+**Branch:** `feature/thornhelm-design-bible-v1`
+
+This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
+
+## 1. Modeling rule
+
+Thornhelm is an original cervid build. Do not import, retopologize or reskin Zephyra's Bake3D fox body. Use the existing art direction contract for stylized fantasy, +Y up, +Z forward and 1 Blender unit = 1 metre.
+
+## 2. Anatomy build order
+
+1. **Primary body mass:** unify ribcage, chest, withers, croup, neck, skull and muzzle into a smooth organic base. The voxel union is only a blockout bridge; final sculpting and topology cleanup are later tasks.
+2. **Four deer limbs:** construct forelimbs and hindlimbs with visible anatomical transitions and tapered profiles. Keep knee, hock, ankle and hoof alignment clear from front and side.
+3. **Cloven hooves:** two separate keratin halves per hoof. Hooves must sit at the ground plane without a floating gap or buried toes.
+4. **Head identity:** place orbital surrounds, amber eyes, dark pupils, muzzle, nose and nostrils. Later sculpting must replace any primitive-looking facial transitions.
+5. **Antler crown:** two primary beams with tapered branch tines, intentional asymmetry and visible roots at the skull. Preserve the central face opening and a readable external contour.
+6. **Living-wood armour:** restrict bark plates to shoulder and upper forelimb areas. Keep the back predominantly fur; no shell or carapace.
+7. **Secondary natural detail:** short throat fur, small moss islands, root-vein accents, selected leaf buds and a short deer tail. These are accents, not a substitute for anatomy.
+
+## 3. Proportion checks
+
+Use the provisional targets from the Character Design Bible as a starting point:
+
+| Measure | Target |
+|---|---:|
+| Shoulder height | 1.55 m |
+| Skull top | 2.05 m |
+| Antler tips | 3.05 m |
+| Nose-to-rump length | about 2.35 m |
+| Antler span | about 1.85 m |
+
+These are intended proportions, not verified measurements. The generated mesh bounds and in-game comparison with the player and Zephyra must be recorded before the blockout is accepted.
+
+## 4. Review package
+
+The generator is expected to create:
+
+- `thornhelm_blockout.blend` — editable Blender source scene with a reusable hero camera.
+- `thornhelm_blockout.glb` — character-only review export using the project's Y-up / Z-forward contract.
+- `thornhelm_blockout_hero.png` — three-quarter presentation render.
+- `thornhelm_blockout_front.png` — front orthographic silhouette.
+- `thornhelm_blockout_side.png` — side anatomy and leg profile.
+- `thornhelm_blockout_back.png` — rear anatomy and crown spacing.
+- `thornhelm_blockout_manifest.json` — measured object/material/triangle counts, output sizes and stage status.
+
+GitHub Actions runs Blender headlessly, validates file headers and GLB structure, checks for meshes/materials/nodes, and stores the review package as a temporary artifact. A successful CI job confirms that the generator ran and produced structurally valid outputs; it does not by itself approve the art.
+
+## 5. Acceptance checklist
+
+- [ ] Main body reads as a stag, not a quadruped blob.
+- [ ] Chest, shoulder, ribcage, waist and croup have deliberate anatomical transitions.
+- [ ] Forelegs and hindlegs have different shapes and correct joint logic.
+- [ ] Four cloven hooves are visible and grounded.
+- [ ] Head and eyes read clearly from the hero view.
+- [ ] Antler crown is recognisable from front, side and three-quarter views.
+- [ ] Antler roots emerge naturally from the skull; tines do not obscure the face.
+- [ ] Bark armour is localised and does not resemble a shell.
+- [ ] Meshes and materials remain separate enough for sculpting, UVs and rigging.
+- [ ] GLB keeps the agreed axis and scale convention.
+- [ ] The Blender source opens with the intended camera and material setup.
+- [ ] The character remains legible at game-camera distance.
+
+## 6. Not part of this blockout
+
+Final sculpting, retopology, UV layout, hand-painted albedo, baked normal/roughness maps, deformation rig, animation clips, PC/mobile LODs, abilities, VFX and Babylon runtime integration are later milestones. Do not mark any of those complete from the existence of this blockout generator.
+
+## 7. Quality rule
+
+Correct anatomy and silhouette outrank decorative detail. If the head, body or legs need changing, do that before adding more bark, moss, leaves or texture noise. Only after front/side/back and hero renders pass review should the base mesh proceed to high-detail sculpt and topology work.
