@@ -567,7 +567,7 @@ def main():
 
     make_presentation(mats, presentation)
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1100
     scene.render.resolution_y = 1100
     scene.render.resolution_percentage = max(30, min(100, int(args.render_scale * 100)))
