@@ -4,7 +4,7 @@ import re
 
 def require_replace(text, old, new, label):
     if old not in text:
-        if new and new in text: return text
+        if not new or new in text: return text
         raise RuntimeError(f"Expected block not found: {label}")
     if text.count(old)!=1: raise RuntimeError(f"Expected one block for {label}, got {text.count(old)}")
     return text.replace(old, "", 1) if new == "" else text.replace(old, new, 1)
