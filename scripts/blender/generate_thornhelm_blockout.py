@@ -1153,6 +1153,7 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
+        "pipeline_version": "V7_ANATOMY_CROWN_LOD0",
         "stage": "PART_2_ANATOMY_CROWN_AND_LOD0_REFINEMENT",
         "status": "generated_review_required",
         "not_final_art": True,
