@@ -31,9 +31,12 @@ jobs:
       - name: Install Blender and headless rendering dependencies
         run: |
           set -euo pipefail
-          APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
-          timeout 180 sudo apt-get "${APT_OPTS[@]}" update
-          timeout 900 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
+          # The default EC2 regional mirror repeatedly timed out while downloading Blender's 189 MB dependency set.
+          # Switch to the official Ubuntu archive mirror and allow the full install to complete.
+          sudo sed -i 's#us-west-2.ec2.archive.ubuntu.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          APT_OPTS=(-o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60)
+          timeout 240 sudo apt-get "${APT_OPTS[@]}" update
+          timeout 1800 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
