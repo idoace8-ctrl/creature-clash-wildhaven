@@ -72,7 +72,7 @@ jobs:
               "thornhelm_blockout_back.png",
               "thornhelm_blockout_manifest.json",
               "thornhelm_basecolor_atlas.png",
-    "thornhelm_normal_atlas.png",
+              "thornhelm_normal_atlas.png",
           ]
           for name in required:
               path = root / name
