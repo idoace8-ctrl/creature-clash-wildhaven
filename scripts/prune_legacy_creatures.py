@@ -270,8 +270,8 @@ test('Zephyra is the only creature shipped in both asset roots', () => {
 
 test('main runtime only loads and updates Zephyra', () => {
   const game = fs.readFileSync(path.join(root, 'src/app/GameApp.ts'), 'utf8');
-  assert.match(game, /ZephyraCompanion\\.load/);
-  assert.match(game, /this\\.zephyra\\?\\.update/);
+  assert.ok(game.includes('ZephyraCompanion.load'));
+  assert.ok(game.includes('this.zephyra?.update'));
   for (const retired of ['Aquoris', 'aquoris', 'Pyroclaw', 'pyroclaw', 'TrainingSentinel', 'targetVitals']) {
     assert.ok(!game.includes(retired), 'legacy runtime reference remains: ' + retired);
   }
@@ -361,7 +361,7 @@ test('player cannot be healed after reaching zero', () => {
             shutil.move(str(old), str(archive / name))
     (archive / "README.md").write_text(
         "Aquoris and Pyroclaw are retired prototypes. Their old design notes are kept here only for historical reference. "
-        "No legacy creature model, ability, or runtime is shipped in Foundation 0.8. Future creatures will be created from scratch to the new quality bar.\\n",
+        "No legacy creature model, ability, or runtime is shipped in Foundation 0.8. Future creatures will be created from scratch to the new quality bar.\n",
         encoding="utf-8",
     )
 
