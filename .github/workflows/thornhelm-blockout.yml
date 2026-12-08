@@ -71,6 +71,7 @@ jobs:
               "thornhelm_blockout_side.png",
               "thornhelm_blockout_back.png",
               "thornhelm_blockout_manifest.json",
+              "thornhelm_basecolor_atlas.png",
           ]
           for name in required:
               path = root / name
@@ -90,6 +91,13 @@ jobs:
           assert gltf.get("meshes"), "GLB has no meshes"
           assert gltf.get("materials"), "GLB has no materials"
           assert gltf.get("nodes"), "GLB has no nodes"
+          images = gltf.get("images", [])
+          base_textures = sum(
+              1 for material in gltf.get("materials", [])
+              if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+          )
+          assert images, "GLB must contain an embedded base-colour image"
+          assert base_textures >= 4, f"Expected baked atlas on multiple materials, got {base_textures}"
 
           image_count = len(gltf.get("images", []))
           base_color_texture_count = sum(
@@ -97,7 +105,7 @@ jobs:
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
 
-          assert manifest["stage"] == "PART_2_NATURALISTIC_REFINEMENT"
+          assert manifest["stage"] == "PART_2_UNIFIED_BODY_AND_TEXTURE_BAKE"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert manifest["triangle_count"] > 1000, "Unexpectedly low blockout triangle count"
@@ -109,16 +117,15 @@ jobs:
           print("Materials:", manifest["material_count"])
           print("Triangles:", manifest["triangle_count"])
           print("GLB bytes:", len(glb))
-          print("Embedded images:", image_count)
-          print("Materials with base-colour textures:", base_color_texture_count)
-          if image_count == 0:
-              print("NOTE: Procedural Blender shader detail is not baked into GLB images; UV and texture baking remain a later production step.")
+          print("Embedded images:", len(images))
+          print("Materials with baked base-colour atlas:", base_textures)
+          print("Texture atlas:", manifest["texture_atlas"])
           PY
 
       - name: Upload Thornhelm review package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-naturalistic-v5
+          name: wildhaven-thornhelm-unified-textured-v6
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: error
           retention-days: 14
