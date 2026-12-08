@@ -545,3 +545,17 @@ The V14 technical build passed its automated export checks, but the render remai
 
 **Review status:** V15 is a new anatomy and visual-direction candidate only. It must pass a fresh Blender render review before it can be approved for retopology, final sculpt, rigging or game integration.
 
+## V15 visual rejection and V16 silhouette reset — 2026-12-08
+
+V15 passed the automated technical gate (38,000 LOD0 triangles, one export mesh, 17 materials, and embedded 2K base-colour plus tangent-normal atlases), but its renders were **not visually accepted**. The repeated flat leaves read as a tiled strip, the neck/shoulder root lines appeared exposed, and the torso still looked too inflated and generic.
+
+V16 is therefore a silhouette reset rather than another decorative pass:
+
+- Flatten the backline and reduce the depth of the belly through an asymmetric torso cross-section.
+- Remove separate scapular and gluteal ellipsoid caps entirely; let the continuous torso and limb roots carry the form.
+- Replace the repeated flat leaf strip with irregular, solid, raised-vein leaf clusters in varied directions and sizes.
+- Shorten and embed root growth so it follows the neck/shoulder surface instead of reading as loose wires.
+- Keep the connected cloven-hoof treatment and the deer-like stifle/hock/carpus landmarks from V15.
+
+V16 remains a review candidate. Automated success confirms that the scene, GLB and texture atlases were produced; it does not mean the creature has passed visual approval. The next gate is direct inspection of hero, front, side and rear renders against the supplied cervid anatomy and forest-guardian references.
+
