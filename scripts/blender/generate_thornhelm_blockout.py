@@ -221,13 +221,13 @@ def leaf_mesh(name, base, tip, width, mat, coll):
 def make_core(mats, coll):
     """Build and voxel-unify the torso, chest, shoulder, neck and skull masses."""
     parts = []
-    parts.append(ellipsoid("Core | ribcage", (0, 1.26, -0.02), (0.43, 0.47, 0.88), mats["coat"], coll))
-    parts.append(ellipsoid("Core | chest", (0, 1.34, 0.53), (0.48, 0.49, 0.52), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | croup", (0, 1.25, -0.66), (0.41, 0.43, 0.52), mats["coat"], coll))
-    parts.append(ellipsoid("Core | withers", (0, 1.48, 0.25), (0.47, 0.36, 0.42), mats["coat"], coll))
-    parts.append(ellipsoid("Core | neck", (0, 1.78, 0.92), (0.31, 0.58, 0.40), mats["coat"], coll, rotation=(math.radians(-18), 0, 0)))
-    parts.append(ellipsoid("Core | skull", (0, 2.15, 1.33), (0.30, 0.34, 0.34), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | muzzle bridge", (0, 2.02, 1.62), (0.205, 0.19, 0.39), mats["coat_light"], coll, rotation=(math.radians(12), 0, 0)))
+    parts.append(ellipsoid("Core | ribcage", (0, 1.26, -0.02), (0.43, 0.47, 0.72), mats["coat"], coll))
+    parts.append(ellipsoid("Core | chest", (0, 1.34, 0.45), (0.48, 0.49, 0.42), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | croup", (0, 1.25, -0.52), (0.41, 0.43, 0.34), mats["coat"], coll))
+    parts.append(ellipsoid("Core | withers", (0, 1.48, 0.20), (0.47, 0.36, 0.36), mats["coat"], coll))
+    parts.append(ellipsoid("Core | neck", (0, 1.78, 0.82), (0.31, 0.58, 0.34), mats["coat"], coll, rotation=(math.radians(-18), 0, 0)))
+    parts.append(ellipsoid("Core | skull", (0, 2.15, 1.10), (0.30, 0.34, 0.28), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | muzzle bridge", (0, 2.02, 1.31), (0.205, 0.19, 0.25), mats["coat_light"], coll, rotation=(math.radians(12), 0, 0)))
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
@@ -301,11 +301,11 @@ def build_antlers(mats, coll):
         s = side
         prefix = "Left" if side < 0 else "Right"
         beam = [
-            (s * 0.20, 2.39, 1.34),
-            (s * 0.34, 2.54, 1.34),
-            (s * 0.57, 2.62, 1.31),
-            (s * 0.76, 2.78, 1.29),
-            (s * 0.83, 3.00, 1.26),
+            (s * 0.20, 2.39, 1.10),
+            (s * 0.34, 2.54, 1.10),
+            (s * 0.57, 2.62, 1.08),
+            (s * 0.76, 2.78, 1.07),
+            (s * 0.83, 3.00, 1.05),
         ]
         tube_mesh(
             "Thornhelm | " + prefix + " primary living antler beam",
@@ -314,15 +314,15 @@ def build_antlers(mats, coll):
         )
         branches = [
             (
-                [(s * 0.43, 2.57, 1.34), (s * 0.43, 2.76, 1.31), (s * 0.37, 2.94, 1.26)],
+                [(s * 0.43, 2.57, 1.10), (s * 0.43, 2.76, 1.08), (s * 0.37, 2.94, 1.05)],
                 [0.060, 0.040, 0.009],
             ),
             (
-                [(s * 0.61, 2.66, 1.31), (s * 0.66, 2.86, 1.28), (s * 0.60, 3.02, 1.22)],
+                [(s * 0.61, 2.66, 1.08), (s * 0.66, 2.86, 1.05), (s * 0.60, 3.02, 1.02)],
                 [0.050, 0.032, 0.008],
             ),
             (
-                [(s * 0.72, 2.75, 1.29), (s * 0.89, 2.83, 1.27), (s * 0.98, 2.98, 1.22)],
+                [(s * 0.72, 2.75, 1.07), (s * 0.89, 2.83, 1.05), (s * 0.98, 2.98, 1.02)],
                 [0.044, 0.027, 0.007],
             ),
         ]
@@ -335,14 +335,14 @@ def build_antlers(mats, coll):
         if side > 0:
             tube_mesh(
                 "Thornhelm | right crown split tine",
-                [(0.56, 2.66, 1.31), (0.52, 2.79, 1.42), (0.56, 2.93, 1.48)],
+                [(0.56, 2.66, 1.08), (0.52, 2.79, 1.18), (0.56, 2.93, 1.23)],
                 [0.036, 0.022, 0.006], mats["antler"], coll, sides=10
             )
         # Small living buds at selected forks; the antler silhouette remains primary.
         leaf_mesh(
             "Thornhelm | " + prefix + " antler bud",
-            (s * 0.60, 2.89, 1.30),
-            (s * 0.55, 3.02, 1.34),
+            (s * 0.60, 2.89, 1.06),
+            (s * 0.55, 3.02, 1.10),
             0.055, mats["leaf"], coll
         )
 
@@ -352,23 +352,23 @@ def add_face(mats, coll):
     for side in (-1, 1):
         x = side * 0.245
         ellipsoid("Thornhelm | " + str(side) + " eye socket",
-                  (x, 2.205, 1.535), (0.095, 0.105, 0.055),
+                  (x, 2.205, 1.305), (0.095, 0.105, 0.055),
                   mats["face_shadow"], coll, 28, 18)
         ellipsoid("Thornhelm | " + str(side) + " amber iris",
-                  (x + side * 0.008, 2.207, 1.579), (0.060, 0.066, 0.034),
+                  (x + side * 0.008, 2.207, 1.349), (0.060, 0.066, 0.034),
                   mats["eye"], coll, 28, 18)
         ellipsoid("Thornhelm | " + str(side) + " pupil",
-                  (x + side * 0.008, 2.207, 1.607), (0.022, 0.041, 0.013),
+                  (x + side * 0.008, 2.207, 1.377), (0.022, 0.041, 0.013),
                   mats["pupil"], coll, 20, 12)
         ellipsoid("Thornhelm | " + str(side) + " eye glint",
-                  (x - 0.012, 2.232, 1.618), (0.013, 0.014, 0.008),
+                  (x - 0.012, 2.232, 1.388), (0.013, 0.014, 0.008),
                   mats["eye_glint"], coll, 16, 10)
 
         # Long, flattened deer ear emerging behind the antler base.
         ear_points = [
-            (side * 0.23, 2.30, 1.16),
-            (side * 0.39, 2.39, 1.08),
-            (side * 0.59, 2.45, 0.99),
+            (side * 0.23, 2.30, 0.98),
+            (side * 0.39, 2.39, 0.91),
+            (side * 0.59, 2.45, 0.82),
         ]
         tube_mesh(
             "Thornhelm | " + str(side) + " ear outer",
@@ -377,17 +377,17 @@ def add_face(mats, coll):
         )
         leaf_mesh(
             "Thornhelm | " + str(side) + " ear inset",
-            (side * 0.31, 2.36, 1.15),
-            (side * 0.55, 2.43, 1.00),
+            (side * 0.31, 2.36, 0.97),
+            (side * 0.55, 2.43, 0.83),
             0.070, mats["ear_inner"], coll
         )
 
-    ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.972),
+    ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.565),
               (0.155, 0.105, 0.105), mats["nose"], coll, 28, 18)
     # Nostril dimples use small inset dark ellipsoids on each side.
     for side in (-1, 1):
         ellipsoid("Thornhelm | nostril " + str(side),
-                  (side * 0.083, 2.025, 2.054), (0.022, 0.017, 0.012),
+                  (side * 0.083, 2.025, 1.650), (0.022, 0.017, 0.012),
                   mats["face_shadow"], coll, 16, 10)
 
 
@@ -428,11 +428,11 @@ def add_bark_and_moss(mats, coll):
 def add_tail(mats, coll):
     tube_mesh(
         "Thornhelm | short deer tail",
-        [(0, 1.34, -1.00), (0, 1.31, -1.18), (0, 1.22, -1.30)],
+        [(0, 1.34, -0.78), (0, 1.31, -0.92), (0, 1.22, -1.02)],
         [0.10, 0.075, 0.025], mats["coat_light"], coll, sides=12
     )
-    ellipsoid("Thornhelm | tail tip", (0, 1.20, -1.31),
-              (0.09, 0.08, 0.10), mats["coat_light"], coll, 20, 12)
+    ellipsoid("Thornhelm | tail tip", (0, 1.20, -1.03),
+              (0.09, 0.08, 0.07), mats["coat_light"], coll, 20, 12)
 
 
 def make_presentation(mats, presentation):
