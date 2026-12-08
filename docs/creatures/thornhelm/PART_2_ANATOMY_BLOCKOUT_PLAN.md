@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** V8 organic head, hoof and silhouette refinement pipeline running; visual/art acceptance pending  
+**Status:** V9 lofted anatomy fusion pipeline running; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -268,3 +268,33 @@ The eighth candidate makes a narrower set of corrections:
 - Preserve the baked 2K base-colour atlas and the 25–45k LOD0 triangle requirement.
 
 **V8 remains a review candidate.** Inspect the new views for a clearer stag head, less rounded neck, unobtrusive shoulder roots, and recognisable cloven hooves. Do not proceed to rigging, animation or deployment on CI success alone.
+
+
+## 19. Eighth visual review — technical pass, anatomy still rejected
+
+The eighth candidate completed generation, GLB validation and artifact upload. Its export remained inside the companion LOD0 budget at 39,160 triangles and retained the embedded 2K base-colour atlas.
+
+The V8 render was **not visually accepted**:
+
+- The recessed eye placement became too deep; the visible eye and guardian expression were nearly lost.
+- The skull and muzzle still read as a generic toy-like quadruped rather than a recognisable stag.
+- The neck and chest retained an overly rounded, stacked-volume appearance.
+- The leg-to-body connections still showed hard horizontal shelves.
+- The hoof silhouette remained too block-like despite the bevel adjustment.
+
+**Decision:** keep the successful texture/LOD0 export process, but replace the torso–neck–skull construction method. Do not add further bark or decorative detail before the main anatomy reads correctly.
+
+## 20. Ninth production pass — lofted anatomy fusion
+
+V9 replaces the stacked head/neck ellipsoids with cross-section lofts:
+
+1. A continuous torso loft defines ribcage, waist and croup.
+2. A separate sloping neck loft is fused into the torso.
+3. A cervid skull-to-muzzle loft gives the head a continuous profile.
+4. The cheek, jaw and muzzle accents are kept small and are remeshed into the unified core.
+5. The core is fused with all four limbs and given a controlled relaxation pass to soften shoulder and joint transitions.
+6. The eye placement is brought forward enough to retain a readable amber gaze while remaining inside the skull silhouette.
+7. Large shoulder roots and antler leaf ornaments remain removed until the anatomical silhouette passes review.
+8. The baked 2K base-colour atlas and post-bake LOD0 decimation pipeline are retained.
+
+The V9 gate remains visual and technical: inspect all four review views, confirm the stag profile and eye expression, then validate the GLB's embedded atlas and 25–45k triangle export. A successful CI run is not an art approval.
