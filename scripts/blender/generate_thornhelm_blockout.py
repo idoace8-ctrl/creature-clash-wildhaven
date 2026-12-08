@@ -265,6 +265,7 @@ def tube_mesh(name, points, radii, mat, coll, sides=12, steps_per_segment=5):
 
 
 def leaf_mesh(name, base, tip, width, mat, coll):
+    """Create a gently curved, solid leaf with a raised central vein and tapered ends."""
     start, end = Vector(base), Vector(tip)
     axis = (end - start).normalized()
     helper = Vector((0, 1, 0))
@@ -272,32 +273,60 @@ def leaf_mesh(name, base, tip, width, mat, coll):
         helper = Vector((1, 0, 0))
     side = axis.cross(helper).normalized()
     normal = axis.cross(side).normalized()
-    verts, faces = [], []
+
     rows = 9
-    for row in range(rows):
-        t = row / (rows - 1)
-        center = start.lerp(end, t) + normal * (math.sin(math.pi * t) * width * 0.12)
-        half = max(0.006, width * (math.sin(math.pi * t) ** 0.8))
-        verts.extend([
-            tuple(center - side * half),
-            tuple(center + side * half),
-            tuple(center + normal * (half * 0.14)),
-        ])
+    cross_profile = [-1.0, -0.5, 0.0, 0.5, 1.0]
+    ridge_profile = [0.0, 0.45, 1.0, 0.45, 0.0]
+    verts, faces = [], []
+    for layer in range(2):
+        for row in range(rows):
+            t = row / (rows - 1)
+            center = start.lerp(end, t) + normal * (math.sin(math.pi * t) * width * 0.16)
+            half = max(0.0015, width * (math.sin(math.pi * t) ** 0.82))
+            for across, ridge in zip(cross_profile, ridge_profile):
+                point = center + side * (across * half)
+                point += normal * (ridge * width * 0.105)
+                if layer == 1:
+                    point -= normal * (width * 0.075)
+                verts.append(tuple(point))
+
+    layer_size = rows * len(cross_profile)
+    for layer in range(2):
+        offset = layer * layer_size
+        for row in range(rows - 1):
+            for col in range(len(cross_profile) - 1):
+                a = offset + row * 5 + col
+                b = a + 1
+                d = offset + (row + 1) * 5 + col
+                c = d + 1
+                faces.append((a, b, c, d) if layer == 0 else (d, c, b, a))
+
+    # Close the two long edges and the base/tip.
     for row in range(rows - 1):
-        a = row * 3
-        b = a + 3
-        faces.append((a, b, b + 2, a + 2))
-        faces.append((a + 2, b + 2, b + 1, a + 1))
+        a = row * 5
+        b = (row + 1) * 5
+        faces.append((a, b, layer_size + b, layer_size + a))
+        a = row * 5 + 4
+        b = (row + 1) * 5 + 4
+        faces.append((a, layer_size + a, layer_size + b, b))
+    for col in range(4):
+        faces.append((col, layer_size + col, layer_size + col + 1, col + 1))
+        a = (rows - 1) * 5 + col
+        b = a + 1
+        faces.append((a, b, layer_size + b, layer_size + a))
+
     mesh = bpy.data.meshes.new(name + "_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(mat)
     mesh.update()
     obj = bpy.data.objects.new(name, mesh)
     coll.objects.link(obj)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
     return obj
 
 
-def loft_organic_body(name, stations, mat, coll, ring_sides=48, steps_per_segment=7):
+def loft_organic_body(name, stations, mat, coll, ring_sides=48, steps_per_segment=7, top_flatten=0.0, belly_tuck=0.0):
     """Create a single sculptable ribcage-to-croup surface from elliptical cross-sections."""
     samples = []
     for index in range(len(stations) - 1):
@@ -322,9 +351,14 @@ def loft_organic_body(name, stations, mat, coll, ring_sides=48, steps_per_segmen
     for z, center_y, radius_x, radius_y in samples:
         for side in range(ring_sides):
             angle = math.tau * side / ring_sides
+            vertical = math.sin(angle)
+            if vertical > 0.0:
+                vertical -= top_flatten * (vertical ** 2)
+            else:
+                vertical *= (1.0 - belly_tuck)
             verts.append((
                 radius_x * math.cos(angle),
-                center_y + radius_y * math.sin(angle),
+                center_y + radius_y * vertical,
                 z,
             ))
     for row in range(len(samples) - 1):
@@ -404,22 +438,22 @@ def make_core(mats, coll):
     parts=[]
 
     torso_stations=[
-        (-1.23,1.28,0.030,0.050),
-        (-1.08,1.30,0.155,0.160),
-        (-0.86,1.34,0.235,0.225),
-        (-0.62,1.37,0.275,0.260),
-        (-0.36,1.39,0.255,0.245),
-        (-0.10,1.41,0.235,0.245),
-        ( 0.16,1.44,0.265,0.310),
-        ( 0.42,1.47,0.305,0.345),
-        ( 0.62,1.47,0.295,0.335),
-        ( 0.81,1.43,0.190,0.250),
-        ( 0.96,1.39,0.100,0.140),
-        ( 1.03,1.37,0.020,0.040),
+        (-1.23,1.29,0.025,0.040),
+        (-1.07,1.31,0.135,0.135),
+        (-0.84,1.35,0.205,0.195),
+        (-0.60,1.38,0.235,0.225),
+        (-0.34,1.40,0.225,0.218),
+        (-0.08,1.42,0.215,0.215),
+        ( 0.16,1.44,0.235,0.265),
+        ( 0.40,1.47,0.255,0.295),
+        ( 0.62,1.47,0.245,0.285),
+        ( 0.82,1.43,0.160,0.215),
+        ( 0.97,1.39,0.080,0.120),
+        ( 1.04,1.37,0.020,0.040),
     ]
     torso=loft_organic_body(
         "Core | shaped ribcage waist and croup",
-        torso_stations,mats["coat"],coll,ring_sides=56,steps_per_segment=8
+        torso_stations,mats["coat"],coll,ring_sides=64,steps_per_segment=9,top_flatten=0.13,belly_tuck=0.22
     )
     parts.append(torso)
 
@@ -573,20 +607,8 @@ def make_leg(name, side, hind, mats, coll):
 
 
 def make_muscle_masses(mats, coll):
-    """Subtle anatomical transitions, avoiding spherical shoulder and rump caps."""
-    masses = []
-    for side in (-1, 1):
-        masses.append(ellipsoid(
-            "Thornhelm | integrated scapular transition " + str(side),
-            (side * 0.205, 1.405, 0.385),
-            (0.150, 0.205, 0.235), mats["coat"], coll, 40, 28
-        ))
-        masses.append(ellipsoid(
-            "Thornhelm | integrated gluteal transition " + str(side),
-            (side * 0.185, 1.300, -0.790),
-            (0.155, 0.225, 0.225), mats["coat"], coll, 40, 28
-        ))
-    return masses
+    """No separate muscle blobs: anatomical form is carried by the continuous torso loft."""
+    return []
 
 
 def unify_body_limbs(core, legs):
@@ -807,77 +829,71 @@ def add_face(mats, coll):
 
 
 def add_bark_and_moss(mats, coll):
-    """Lay a restrained living-wood and leaf mantle over the deer anatomy."""
-    # Fine roots track the neck and shoulder contours instead of sitting as separate armour.
+    """Embed restrained rootwood and irregular solid foliage into the guardian's coat."""
     for side in (-1, 1):
+        # Roots stay close to the neck and shoulder surface; no long exposed wire-like strands.
         tube_mesh(
-            "Thornhelm | " + str(side) + " neck-to-scapula root",
-            [(side * 0.145, 2.015, 1.12),
-             (side * 0.195, 1.915, 0.98),
-             (side * 0.245, 1.795, 0.78),
-             (side * 0.300, 1.695, 0.57),
-             (side * 0.315, 1.575, 0.34)],
-            [0.026, 0.022, 0.017, 0.011, 0.002],
+            "Thornhelm | " + str(side) + " embedded neck root",
+            [(side * 0.137, 2.045, 1.105),
+             (side * 0.158, 1.975, 1.005),
+             (side * 0.182, 1.875, 0.855),
+             (side * 0.220, 1.765, 0.665)],
+            [0.018, 0.014, 0.009, 0.0015],
             mats["bark"], coll, sides=10, steps_per_segment=8
         )
         tube_mesh(
-            "Thornhelm | " + str(side) + " shoulder root branch",
-            [(side * 0.315, 1.59, 0.40),
-             (side * 0.335, 1.48, 0.26),
-             (side * 0.315, 1.36, 0.14)],
-            [0.014, 0.009, 0.0015],
+            "Thornhelm | " + str(side) + " short shoulder root",
+            [(side * 0.245, 1.615, 0.545),
+             (side * 0.254, 1.545, 0.425),
+             (side * 0.238, 1.465, 0.305)],
+            [0.012, 0.007, 0.0012],
             mats["bark_light"], coll, sides=8, steps_per_segment=7
         )
 
-    # A narrow, broken canopy of leaves follows the back and withers.
-    # It leaves the ribcage and flank readable rather than turning Thornhelm into a bush.
-    mantle_rows = [
-        (-0.78, 1.555, 0.245),
-        (-0.54, 1.625, 0.260),
-        (-0.29, 1.635, 0.255),
-        (-0.04, 1.660, 0.255),
-        ( 0.20, 1.745, 0.300),
-        ( 0.43, 1.820, 0.315),
+    # Irregular clusters sit over the withers and upper back instead of forming a tiled strip.
+    clusters = [
+        (-0.66, 1.565, 0.235),
+        (-0.37, 1.625, 0.225),
+        (-0.06, 1.655, 0.220),
+        ( 0.23, 1.735, 0.245),
+        ( 0.46, 1.755, 0.245),
     ]
     leaf_mats = [mats["leaf"], mats["moss_light"], mats["moss"]]
-    for row_index, (z, top_y, half_width) in enumerate(mantle_rows):
+    for cluster_index, (z, top_y, side_extent) in enumerate(clusters):
         for side in (-1, 1):
-            for lane in range(3):
-                z_shift = (lane - 1) * 0.075
-                base = (side * half_width * 0.34, top_y + 0.020, z + z_shift - 0.035)
-                tip = (side * (half_width * (0.92 + 0.06 * (lane % 2))),
-                       top_y - 0.105 - 0.018 * (lane % 2),
-                       z + z_shift + 0.085)
+            for leaf_index in range(5):
+                start_z = z + random.uniform(-0.115, 0.115)
+                start_x = side * random.uniform(0.025, 0.095)
+                tip_x = side * random.uniform(side_extent * 0.78, side_extent * 1.05)
+                tip_y = top_y - random.uniform(0.055, 0.155)
+                tip_z = start_z + random.uniform(-0.155, 0.115)
+                base = (start_x, top_y + random.uniform(-0.015, 0.018), start_z)
+                tip = (tip_x, tip_y, tip_z)
+                width = random.uniform(0.042, 0.071)
                 leaf_mesh(
-                    "Thornhelm | dorsal mantle leaf %02d %s %d" %
-                    (row_index, "L" if side < 0 else "R", lane),
-                    base, tip, 0.078 + 0.012 * ((row_index + lane) % 2),
-                    leaf_mats[(row_index + lane) % len(leaf_mats)], coll
+                    "Thornhelm | mantle cluster %02d %s leaf %d" %
+                    (cluster_index, "L" if side < 0 else "R", leaf_index),
+                    base, tip, width,
+                    leaf_mats[(cluster_index + leaf_index + (1 if side > 0 else 0)) % len(leaf_mats)],
+                    coll
                 )
 
-    # Small moss pockets sit at the root bases and along the upper mantle edge.
+    # Moss remains as small embedded patches at the foliage roots.
     for side in (-1, 1):
         ellipsoid(
-            "Thornhelm | sheltered moss seam " + str(side),
-            (side * 0.292, 1.635, 0.445),
-            (0.025, 0.020, 0.055), mats["moss"], coll, 24, 16
+            "Thornhelm | hidden moss root " + str(side),
+            (side * 0.222, 1.705, 0.515),
+            (0.018, 0.018, 0.032), mats["moss"], coll, 20, 14
         )
 
-    # A soft pale rump marking remains low contrast and subordinate to the coat.
-    ellipsoid(
-        "Thornhelm | pale rump marking",
-        (0, 1.385, -1.015), (0.135, 0.070, 0.050),
-        mats["coat_light"], coll, 36, 22
-    )
-
-    # A few short root forms sit at the antler bases, not across the face.
+    # Two short root forks grow from the antler burrs into the crown, not across the face.
     for side in (-1, 1):
         tube_mesh(
-            "Thornhelm | " + str(side) + " crown root accent",
-            [(side * 0.135, 2.255, 1.095),
-             (side * 0.175, 2.315, 1.115),
-             (side * 0.225, 2.390, 1.105)],
-            [0.020, 0.014, 0.002],
+            "Thornhelm | " + str(side) + " antler root fork",
+            [(side * 0.132, 2.270, 1.105),
+             (side * 0.160, 2.325, 1.105),
+             (side * 0.192, 2.370, 1.090)],
+            [0.016, 0.010, 0.0015],
             mats["bark"], coll, sides=8, steps_per_segment=7
         )
 
@@ -1366,11 +1382,11 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V15_CERVID_PROPORTION_HOOF_AND_CANOPY_MANTLE",
-        "review_focus": "slimmer_cervid_ribcage_reduced_scapular_gluteal_bulges_connected_cloven_hooves_and_broken_leaf_canopy",
-        "review_gate": "no_spherical_shoulder_or_rump_caps_connected_cloven_hooves_and_natural_deer_leg_angles",
+        "pipeline_version": "V16_FLATTER_CERVID_BODY_AND_SCULPTED_FOLIAGE",
+        "review_focus": "flat_dorsal_line_shallow_belly_no_round_muscle_caps_solid_irregular_foliage_and_embedded_roots",
+        "review_gate": "flat_deer_topline_shallow_underline_no_exposed_root_wires_and_no_tiled_leaf_strip",
         "export_gate": "2k_basecolor_plus_tangent_normal_atlases_and_25k_45k_lod0_with_readable_deer_silhouette",
-        "stage": "PART_4_DEER_SILHOUETTE_AND_FOREST_MANTLE",
+        "stage": "PART_5_CERVID_SILHOUETTE_AND_ORGANIC_MANTLE",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1404,7 +1420,8 @@ def main():
             "unified torso/chest/withers/croup/neck/skull/muzzle body mass",
             "one voxel-fused torso, shoulder, pelvis, neck and four-limb silhouette",
             "four cloven hooves connected to the pastern",
-            "slimmer cervid ribcage with reduced scapular and gluteal transitions",
+            "flatter cervid topline, shallow belly contour and no separate round muscle caps",
+            "irregular solid leaf clusters with raised central veins",
             "broken dorsal leaf canopy and fine neck-to-scapula root growth",
             "UV-unwrapped export duplicate with 2K baked base-colour and tangent-normal atlases",
             "four tiny posterior dewclaw pairs set high behind the ring-built cloven hoof halves",
@@ -1421,7 +1438,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "V15 proportion and forest-mantle review candidate. The cervid ribcage is slimmer, scapular and gluteal transitions are reduced, leg landmarks and stance are more deer-like, cloven hooves connect to the pastern and a broken leaf canopy plus fine root growth establishes the guardian identity without obscuring anatomy. Embedded 2K base-colour/tangent-normal atlases and adaptive LOD0 are retained. Visual approval and final sculpt/LOD/rig/animation/runtime work remain outstanding.",
+        "quality_note": "V16 silhouette and organic-foliage review candidate. The torso loft uses a flatter dorsal contour and shallower underline; separate round muscle caps are removed; hoof connections and deer joint landmarks are retained; foliage is rebuilt as irregular, solid leaves with short embedded root growth rather than a repeated strip. Embedded 2K base-colour/tangent-normal atlases and adaptive LOD0 are retained. Visual approval and final sculpt/LOD/rig/animation/runtime work remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
