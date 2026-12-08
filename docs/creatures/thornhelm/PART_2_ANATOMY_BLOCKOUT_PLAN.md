@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** V9 lofted anatomy fusion pipeline running; visual/art acceptance pending  
+**Status:** V10 deep limb-root integration pipeline running; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -298,3 +298,34 @@ V9 replaces the stacked head/neck ellipsoids with cross-section lofts:
 8. The baked 2K base-colour atlas and post-bake LOD0 decimation pipeline are retained.
 
 The V9 gate remains visual and technical: inspect all four review views, confirm the stag profile and eye expression, then validate the GLB's embedded atlas and 25–45k triangle export. A successful CI run is not an art approval.
+
+
+## 21. Ninth visual review — anatomy improved, limb junctions rejected
+
+The ninth candidate completed Blender generation, GLB validation and artifact upload. The measured package contains:
+
+- One export mesh with 33,108 triangles, within the 25–45k LOD0 target.
+- A 2K base-colour atlas connected to the exported materials.
+- A continuous lofted torso, sloping neck and skull/muzzle core.
+- Four review renders and the editable Blender source.
+
+V9 is a real anatomical improvement over V8: the neck and head read as one sloping form, and the amber eye is visible in the three-quarter view. It is still **not visually accepted**:
+
+- The tops of the forelimbs and hindlimbs form obvious horizontal shelves where their tube roots meet the torso.
+- The shoulder and croup appear to have hard cut planes instead of organic muscle transitions.
+- The head is cleaner but still too smooth and lacks the layered facial planes and fur breakup of the concept.
+- The cloven hooves still need a more natural keratin silhouette.
+
+The V9 side and rear views made the leg-root issue especially clear. The upper limb tube stations begin too far outside the torso, so the remesh preserves a visible shelf instead of letting the leg emerge from the lower chest and pelvis.
+
+## 22. Tenth production pass — deep limb-root integration
+
+V10 keeps the V9 lofted torso/neck/skull and 2K/LOD0 pipeline, but changes where the limbs begin:
+
+- Forelimb roots start deeper inside the chest/shoulder volume, then move outward and down as they emerge.
+- Hindlimb roots start inside the pelvis and transition into the hock/cannon profile below the croup.
+- Upper root radii are slightly reduced to prevent a wide horizontal ring from protruding beyond the torso surface.
+- The fused torso/leg remesh remains responsible for making the attachment continuous.
+- The export still must contain an embedded 2K base-colour image and remain between 25k and 45k triangles.
+
+**V10 review focus:** no horizontal shelf at the upper front or rear legs in side/front/rear views. Keep the V9 improvements to the long neck, continuous skull/muzzle and visible inset eye. Do not add bark armour until the four leg junctions pass.
