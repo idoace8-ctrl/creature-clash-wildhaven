@@ -111,7 +111,7 @@ jobs:
           assert base_color_texture_count >= 8, "Missing packed base-colour texture bindings"
           assert normal_texture_count >= 8, "Missing packed tangent-normal texture bindings"
 
-          assert manifest["stage"] == "PART_3_TEXTURE_BAKED_NATURALISTIC_REVIEW"
+          assert manifest["stage"] == "PART_3_SHOULDER_FACE_EAR_REFINEMENT"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
@@ -132,13 +132,14 @@ jobs:
           print("Pipeline version:", manifest["pipeline_version"])
           print("Review focus:", manifest["review_focus"])
           print("Review gate:", manifest["review_gate"])
+          print("Review gate:", manifest["review_gate"])
           PY
 
       - name: Upload Thornhelm review package
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-adaptive-lod0-v11
+          name: wildhaven-thornhelm-organic-face-v12
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
