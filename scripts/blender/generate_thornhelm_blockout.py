@@ -490,16 +490,17 @@ def add_face(mats, coll):
             [0.018, 0.024, 0.014], mats["coat"], coll, sides=10, steps_per_segment=5
         )
 
-        # Tapered leaf-shaped ears follow the natural cervid ear line.
-        leaf_mesh(
+        # Broad, thick deer ears with a gentle upward sweep and visible inner surface.
+        ear_rotation = (0, 0, side * math.radians(22))
+        ellipsoid(
             "Thornhelm | " + str(side) + " ear outer",
-            (side * 0.20, 2.30, 1.02), (side * 0.62, 2.43, 0.91),
-            0.105, mats["coat"], coll
+            (side * 0.385, 2.345, 0.995), (0.195, 0.060, 0.090),
+            mats["coat"], coll, 40, 24, rotation=ear_rotation
         )
-        leaf_mesh(
+        ellipsoid(
             "Thornhelm | " + str(side) + " ear inset",
-            (side * 0.28, 2.325, 1.015), (side * 0.57, 2.415, 0.93),
-            0.055, mats["ear_inner"], coll
+            (side * 0.405, 2.355, 1.018), (0.132, 0.026, 0.048),
+            mats["ear_inner"], coll, 32, 18, rotation=ear_rotation
         )
 
     ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.695),
@@ -516,12 +517,12 @@ def add_bark_and_moss(mats, coll):
     for side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + str(side) + " shoulder bark mantle",
-            (side * 0.385, 1.53, 0.47), (0.145, 0.245, 0.34),
+            (side * 0.375, 1.53, 0.45), (0.092, 0.205, 0.275),
             mats["bark"], coll, 36, 24
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " upper foreleg bark",
-            (side * 0.345, 1.17, 0.62), (0.115, 0.19, 0.15),
+            (side * 0.335, 1.17, 0.61), (0.088, 0.155, 0.125),
             mats["bark_light"], coll, 32, 20
         )
         # Three tapered raised grain lines describe living bark growth.
@@ -529,10 +530,10 @@ def add_bark_and_moss(mats, coll):
             offset = (ridge - 1) * 0.070
             tube_mesh(
                 "Thornhelm | " + str(side) + " bark grain " + str(ridge),
-                [(side * 0.50, 1.71 + offset * 0.45, 0.74 + offset),
-                 (side * 0.535, 1.58, 0.72 + offset),
-                 (side * 0.49, 1.43 + offset * 0.25, 0.68 + offset * 0.6)],
-                [0.014, 0.010, 0.003],
+                [(side * 0.452, 1.68 + offset * 0.45, 0.69 + offset),
+                 (side * 0.468, 1.56, 0.64 + offset),
+                 (side * 0.448, 1.44 + offset * 0.25, 0.59 + offset * 0.6)],
+                [0.008, 0.006, 0.002],
                 mats["bark_light"], coll, sides=7, steps_per_segment=5
             )
         # Root-veins grow from the mantle into the coat; keep them slender and irregular.
@@ -545,16 +546,16 @@ def add_bark_and_moss(mats, coll):
         )
         # Moss sits in sheltered seams as low cushions instead of floating beads.
         for j in range(3):
-            loc = (side * (0.42 + 0.025 * j), 1.68 + 0.025 * j, 0.43 - 0.13 * j)
+            loc = (side * (0.405 + 0.018 * j), 1.645 + 0.018 * j, 0.40 - 0.11 * j)
             ellipsoid(
                 "Thornhelm | moss cushion " + str(side) + " " + str(j),
-                loc, (0.075, 0.035, 0.095), mats["moss"], coll, 28, 16
+                loc, (0.060, 0.026, 0.075), mats["moss"], coll, 28, 16
             )
     # A narrow broken moss line follows the spine, avoiding a continuous shell.
     for index, z in enumerate((-0.55, -0.20, 0.12)):
         ellipsoid(
             "Thornhelm | dorsal moss patch " + str(index),
-            (0, 1.66, z), (0.105, 0.030, 0.14),
+            (0, 1.625, z), (0.078, 0.020, 0.11),
             mats["moss_light"], coll, 28, 16
         )
     # Layered chest fur locks are broad at the root and softly rounded at their tips.
