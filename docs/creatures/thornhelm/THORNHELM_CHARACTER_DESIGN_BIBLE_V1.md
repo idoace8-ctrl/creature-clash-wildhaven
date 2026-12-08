@@ -463,3 +463,35 @@ The following sources informed the forest quality standard. They are references 
 ---
 
 **Expanded quality commitment:** every visible asset around Thornhelm — not only the creature — must have a designed silhouette, believable material response, purposeful placement and a reason to exist in the composition. Detail is added in layers and reviewed at close, gameplay and distance views. More geometry or more foliage is not automatically more quality.
+
+
+## 12. Naturalistic realism refinement — production direction update
+
+The first four blockout renders were reviewed. They proved the basic stag silhouette and crown direction, but the generated model still read too much like a toy / cartoon quadruped. That visual result does not meet the intended quality bar.
+
+The production target is therefore refined:
+
+**Naturalistic anatomy and material realism inside the premium-fantasy art direction.** Thornhelm should remain readable and visually authored for the game, but its anatomy, face, joints, antler growth, fur response, bark and hoof materials must follow believable natural forms. Do not pursue photorealism through noisy shaders alone; realism must begin with silhouette, proportions, volume transitions and contact.
+
+### Required anatomy corrections
+
+- Continuous ribcage, shoulder girdle, breast keel, waist, pelvis and croup with no primitive-looking seams.
+- Forward-leaning cervid neck with a clear crest and throat plane.
+- Realistic leg hierarchy: upper muscle mass, knee/carpus, cannon, hock, fetlock and grounded cloven hoof.
+- Hoof and limb must overlap correctly; no floating ankle or detached foot.
+- Recessed lateral eyes, real eyelid volume, understated brow, tapered muzzle, nose leather, nostrils and mouth line.
+- Volumetric, tapered ears with a visible inner surface; avoid flat leaf fins or mouse-like oval paddles.
+- Antlers need a believable pedicle/burr, gradual beam taper, irregular tine placement and an authored asymmetrical crown.
+
+### Required surface language
+
+- Coat: subtle directional variation, low-frequency colour changes, restrained fine bump and soft sheen. No plastic highlight and no noisy rock-like relief.
+- Antler: aged keratin/bone variation, growth rings near the burr and subtle weathering.
+- Bark: fibrous growth and shallow raised grain integrated with the shoulder contour, not detachable oval armour.
+- Moss: small embedded patches in protected seams, not bright floating beads.
+- Hoof: dark keratin with rounded wear edges and a clearly split toe.
+- Eyes and nose: separate physically plausible roughness and specular response.
+
+### Production gate change
+
+The current blockout method is allowed only as a proportion / rigging guide. The naturalistic refinement pass must be judged separately from simple CI success. A valid GLB or a completed render job does not automatically mean that Thornhelm has been visually accepted. High-detail sculpt, retopology, final UVs, hand-authored texture maps and rigging remain blocked until naturalistic silhouette and anatomy pass front, side, rear, hero and gameplay-distance review.
