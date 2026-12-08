@@ -346,3 +346,25 @@ V11 introduces the adaptive triangle-budget rule and records the source triangle
 The upload step now runs even when validation fails, so a failed review build can still provide renders and source files for diagnosis when generation itself completed.
 
 **V11 is not visually accepted yet.** The next review must inspect hero/front/side/rear images, verify the shoulder and croup transitions, confirm that the stag head and eyes read naturally, inspect both atlas images, and test the GLB in the Babylon runtime. Rigging, animation and deployment remain blocked until those checks pass.
+
+
+## 25. Eleventh preview review — face readability still blocked
+
+The partial V11 preview package contains hero, front and side renders plus both 2K atlas images. The Blender job was cancelled by a subsequent source push before the rear render, GLB, Blender scene and manifest were finished, so this is a **preview-only review**, not a completed V11 export.
+
+What improved in the preview:
+- The torso-to-limb transition is more continuous than the V6 blockout.
+- The chestnut coat and branch-like antler silhouette are closer to the intended forest-warden direction.
+- The rear leg profile now has a clearer hock bend.
+
+What remains visibly wrong:
+- From the front view, the eyes disappear into the skull; the head has almost no readable expression.
+- The muzzle and nose read as a blank rounded end rather than a cervid nose plane with visible nostrils.
+- The chest and neck remain smooth and bulbous, with insufficient layered fur breakup.
+- The cloven hoof halves still read as small block-like feet.
+- The shoulder root accents remain thin, visibly separate strips instead of integrated bark grain.
+- The preview's dewclaw position is not accepted. A later source change corrects hoof forward orientation and moves dewclaws toward the posterior heel; this must be rechecked in the next complete render set.
+
+**Next anatomy pass:** relocate the eyes to the lateral skull surface so they remain visible in three-quarter and front views; move the nose leather and nostrils to the actual muzzle tip; define the lower muzzle and mouth line; refine the rounded hoof toe profile and verify the posterior dewclaws; add restrained layered chest fur only after the face reads clearly.
+
+The current candidate remains **not visually accepted**. No rigging, animation or main-branch integration is allowed yet.
