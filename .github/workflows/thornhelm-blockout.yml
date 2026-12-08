@@ -52,7 +52,7 @@ jobs:
           mkdir -p cloud_output/thornhelm-blockout
           blender --background --factory-startup --python-exit-code 1 \
             --python scripts/blender/generate_thornhelm_blockout.py -- \
-            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout"
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8
 
       - name: Validate GLB, Blender source and visual review outputs
         run: |
@@ -91,7 +91,13 @@ jobs:
           assert gltf.get("materials"), "GLB has no materials"
           assert gltf.get("nodes"), "GLB has no nodes"
 
-          assert manifest["stage"] == "PART_2_BLOCKOUT"
+          image_count = len(gltf.get("images", []))
+          base_color_texture_count = sum(
+              1 for material in gltf.get("materials", [])
+              if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+          )
+
+          assert manifest["stage"] == "PART_2_NATURALISTIC_REFINEMENT"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert manifest["triangle_count"] > 1000, "Unexpectedly low blockout triangle count"
@@ -103,12 +109,16 @@ jobs:
           print("Materials:", manifest["material_count"])
           print("Triangles:", manifest["triangle_count"])
           print("GLB bytes:", len(glb))
+          print("Embedded images:", image_count)
+          print("Materials with base-colour textures:", base_color_texture_count)
+          if image_count == 0:
+              print("NOTE: Procedural Blender shader detail is not baked into GLB images; UV and texture baking remain a later production step.")
           PY
 
       - name: Upload Thornhelm review package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-anatomy-blockout
+          name: wildhaven-thornhelm-naturalistic-v5
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: error
           retention-days: 14
