@@ -1,0 +1,61 @@
+{
+  "asset": "Thornhelm — CC0 high-detail deer base adaptation",
+  "pipeline_version": "V17_CC0_HIGH_DETAIL_DEER_BASE_AND_NATURE_GUARDIAN",
+  "stage": "PART_6_HIGH_DETAIL_CC0_DEER_BASE",
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_count": 1,
+  "source_triangle_count": 745466,
+  "source_dimensions_m": {
+    "x": 0.5911,
+    "y": 1.7,
+    "z": 1.5639
+  },
+  "lod0_triangle_target": {
+    "min": 25000,
+    "max": 45000,
+    "target": 38000
+  },
+  "triangle_count": 44543,
+  "mesh_object_count": 35,
+  "material_count": 4,
+  "texture_preservation": "Original CC0 4K PBR textures retained on the decimated low mesh; additional root and leaf materials generated procedurally",
+  "rigging": {
+    "present": false,
+    "animation_clips": [],
+    "next_step": "Create a quadruped deformation rig and weight-paint after silhouette approval"
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre"
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 9726308,
+    "valid_magic": true
+  },
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 79233017
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png"
+  ],
+  "review_gate": "natural_cervid_silhouette_preserved_original_PBR_textures_retained_and_guardian_details_do_not_cover_the_animal",
+  "quality_note": "V17 uses a high-detail CC0 white-tailed deer source with 4K PBR textures as the anatomical base, preserving the untouched source inside the editable Blender file and exporting a reduced LOD0 duplicate. The source maker discloses AI-assisted generation followed by Blender cleanup; this is recorded transparently. The model is static and has no rig or animation yet. Visual approval remains required before rigging or game integration."
+}
