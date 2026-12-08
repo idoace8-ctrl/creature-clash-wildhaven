@@ -105,10 +105,10 @@ jobs:
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
 
-          assert manifest["stage"] == "PART_2_UNIFIED_BODY_AND_TEXTURE_BAKE"
+          assert manifest["stage"] == "PART_2_ANATOMY_CROWN_AND_LOD0_REFINEMENT"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
-          assert manifest["triangle_count"] > 1000, "Unexpectedly low blockout triangle count"
+          assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
           assert manifest["material_count"] >= 8, "Missing planned material separation"
           assert manifest["glb"]["valid_magic"] is True
 
@@ -120,12 +120,13 @@ jobs:
           print("Embedded images:", len(images))
           print("Materials with baked base-colour atlas:", base_textures)
           print("Texture atlas:", manifest["texture_atlas"])
+          print("LOD0 triangle target:", manifest["lod0_triangle_target"])
           PY
 
       - name: Upload Thornhelm review package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-unified-textured-v6
+          name: wildhaven-thornhelm-anatomy-lod0-v7
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: error
           retention-days: 14
