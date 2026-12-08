@@ -1137,6 +1137,7 @@ def main():
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
         "pipeline_version": "V8_ORGANIC_HEAD_HOOF_REFINEMENT",
+        "review_focus": "head_integration_hoof_silhouette_shoulder_transition",
         "stage": "PART_2_ORGANIC_HEAD_HOOF_REFINEMENT",
         "status": "generated_review_required",
         "not_final_art": True,
