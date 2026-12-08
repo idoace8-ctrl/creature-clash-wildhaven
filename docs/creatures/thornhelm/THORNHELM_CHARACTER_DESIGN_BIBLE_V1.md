@@ -585,3 +585,20 @@ Vinish.dev publishes a free deer-family set under CC BY 4.0. Its Red Deer Stag /
 - Required credit: “Red Deer Stag” by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0 (use the exact selected model name and its supplied credit line).
 - This asset is **not** the V17 high-detail geometry source. Keep it as a potential rig/animation donor only, subject to a deformation and scale compatibility test.
 - Any adaptation must retain CC BY 4.0 attribution and note modifications. Do not overwrite the high-detail deer source mesh with the lower-detail donor geometry.
+## V17 review, durable backup and V18 next pass — 2026-12-08
+
+V17 uses the Grab3D CC0 White-Tailed Deer as the anatomical source. Automated validation passed: the source mesh contains 745,466 triangles; the review export contains 44,543 triangles, preserves the source PBR maps, and includes a 79.2 MB editable Blender file. The source is static and unrigged. Its AI-assisted origin and CC0 licence are retained in the backup.
+
+V17 hero/side/front review showed a convincing natural deer base but the generated leaf accents appeared disconnected around the chest/neck, the original antlers still lacked the intended living-wood identity, and the creature occupied too little of the review frame. V17 was therefore not accepted as final Thornhelm art.
+
+V17 is preserved as a durable compressed development backup at `development_assets/creatures/thornhelm/v17/Thornhelm_V17_Working_Backup.zip`. The editable Blender file, GLB, source images, renders, manifest, licence and provenance are inside it. The repository contains it only on the Thornhelm development branch; it is not in the Foundation 0.8 release ZIP or the GitHub Pages runtime.
+
+### V18 review targets
+
+- Sample the actual dorsal surface from the imported source mesh and attach the leaf mantle there; remove the floating chest-level leaves.
+- Run short root growth along the back line and wrap only the bases of the original antlers, leaving the recognisable deer anatomy visible.
+- Tighten the hero and orthographic render framing so the complete model fills the review image.
+- Reserve triangle budget for nature details so the optimized LOD0 stays comfortably within 25k–45k triangles.
+- Keep the original high-detail deer and packed PBR source textures untouched in the editable .blend backup.
+
+V18 remains a static, unrigged candidate. The next gates remain visual acceptance, topology/LOD review, quadruped rigging, weight painting, animation and only then separate game integration.
