@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** V7 anatomy, crown and LOD0 refinement pipeline running; visual/art acceptance pending  
+**Status:** V8 organic head, hoof and silhouette refinement pipeline running; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -235,3 +235,36 @@ The seventh candidate changes the large forms and export budget:
 The CI workflow now validates the new stage name, requires an embedded base-colour image, and rejects the export if its triangle count is outside the agreed LOD0 range.
 
 **V7 remains a review candidate only.** A successful generation and budget check still cannot approve the model. The hero/front/side/rear silhouettes must be inspected, followed by a Babylon import test for material and texture fidelity.
+
+
+## 17. Seventh visual review — LOD0 pass, anatomy still rejected
+
+The seventh candidate completed generation, GLB validation and artifact upload. The measured export was:
+
+- 39,702 triangles, within the 25–45k companion LOD0 budget.
+- One mesh object and 14 material slots.
+- One embedded 2K base-colour image referenced by the exported materials.
+- Editable Blender source, four review views, GLB and the atlas included in the artifact.
+
+The seventh candidate is **not visually accepted**. The main improvements were a darker chestnut coat, a more irregular antler crown and a valid LOD0-sized export. The remaining visible problems were:
+
+- Shoulder root branches protruded like separate spikes or armour fins.
+- The head still read too much like a generic dog-like quadruped instead of a stag.
+- The neck/chest area still felt too rounded and upright.
+- Hooves still read as small block-shaped feet.
+
+**Decision:** preserve the LOD0 and base-colour bake pipeline, but remove the exaggerated shoulder ornaments and revise the face/hoof shapes before adding more decorative nature details.
+
+## 18. Eighth production pass — organic head and hoof refinement
+
+The eighth candidate makes a narrower set of corrections:
+
+- Reduce the final body/limb smoothing pass to retain anatomical planes and muscle transitions.
+- Slim and angle the neck, shorten and widen the muzzle bridge, and broaden the cheek/jaw transition.
+- Recess the eye assembly further into the skull.
+- Reshape the cloven hoof halves with a fuller, more oval plan profile and stronger rounded bevel.
+- Remove the large exposed shoulder-root mantle and leave only shallow root-grain lines embedded in the coat surface.
+- Remove the small bright antler leaf decorations until the crown shape itself is approved.
+- Preserve the baked 2K base-colour atlas and the 25–45k LOD0 triangle requirement.
+
+**V8 remains a review candidate.** Inspect the new views for a clearer stag head, less rounded neck, unobtrusive shoulder roots, and recognisable cloven hooves. Do not proceed to rigging, animation or deployment on CI success alone.
