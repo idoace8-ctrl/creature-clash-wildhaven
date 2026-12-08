@@ -105,7 +105,7 @@ jobs:
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
 
-          assert manifest["stage"] == "PART_2_LOFTED_ANATOMY_FUSION"
+          assert manifest["stage"] == "PART_2_DEEP_LIMB_ROOT_INTEGRATION"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
@@ -123,12 +123,13 @@ jobs:
           print("LOD0 triangle target:", manifest["lod0_triangle_target"])
           print("Pipeline version:", manifest["pipeline_version"])
           print("Review focus:", manifest["review_focus"])
+          print("Review gate:", manifest["review_gate"])
           PY
 
       - name: Upload Thornhelm review package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-lofted-anatomy-v9
+          name: wildhaven-thornhelm-limb-root-v10
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: error
           retention-days: 14
