@@ -522,3 +522,26 @@ The fantasy treatment is limited to the living-wood antler accents, small bark-r
 - Wildlife Online — red deer appearance and coat variation: https://www.wildlifeonline.me.uk/animals/article/red-deer-appearance
 
 These references guide anatomical proportions and material cues only; they are not source 3D meshes or textures.
+
+## 2026-12-08 — User reference review and V15 direction
+
+The two newly supplied visual references define complementary targets:
+
+- **Cervid anatomy reference:** retain a recognisable real-deer silhouette: elongated but compact ribcage, a modest waist taper, a sloping shoulder-to-neck transition, clear hind stifle and hock landmarks, narrow lower cannons, and connected cloven hooves. The wireframe reference also reinforces the need for clean, intentional edge flow around the torso, shoulder, joints, muzzle and antler bases.
+- **Forest guardian concept reference:** introduce the fantasy identity through branching living-wood antlers, embedded root growth and a broken leaf mantle over the dorsal line and withers. Keep the animal body readable; do not cover the entire torso in foliage or replace anatomy with a tree-like shell.
+
+### V14 visual rejection
+
+The V14 technical build passed its automated export checks, but the render remained visually unacceptable. The scapular and gluteal masses read as spherical pads, the torso/chest appeared too inflated, the limbs lacked convincing cervid proportions, and a visible gap separated the lower pasterns from the hoof forms. Passing a mesh/texture validation is not a substitute for visual approval.
+
+### V15 modelling changes
+
+- Reduce the ribcage and chest volume while preserving the withers and hindquarter silhouette.
+- Reduce scapular and gluteal transition masses so they blend into the torso rather than reading as round caps.
+- Rework hind-leg landmarks around thigh, stifle, hock and pastern; keep the forelimb straighter through elbow, carpus and cannon.
+- Extend the hoof forms upward to meet the pastern and embed the posterior dewclaws.
+- Add a narrow, broken canopy of leaves along the dorsal line and restrained root growth from the crown into the neck/shoulder region.
+- Keep the project coordinate contract unchanged: +Y up, +Z forward, 1 Blender unit = 1 metre.
+
+**Review status:** V15 is a new anatomy and visual-direction candidate only. It must pass a fresh Blender render review before it can be approved for retopology, final sculpt, rigging or game integration.
+
