@@ -11,9 +11,9 @@ Thornhelm is an in-progress creature asset. Nothing in this archive is part of t
 
 ## Current base
 
-V17 uses the Grab3D White-Tailed Deer source asset as an anatomical base. Its source package is CC0-1.0 and discloses AI-assisted generation (Meshy base mesh/textures followed by Blender clean-up). The full source mesh and packed source images are retained in the editable Blender file. The output package includes the original vendor licence and source metadata.
+The anatomical base is the Grab3D White-Tailed Deer source. Its source package is CC0-1.0 and discloses AI-assisted generation (Meshy base mesh/textures followed by Blender clean-up). The full source mesh and packed source images are retained in the editable Blender file. Each versioned backup includes the vendor licence and source metadata.
 
-V17 is a static, unrigged review candidate. Do not treat it as final Thornhelm art or a playable companion.
+V17: high-detail source adaptation. Archived and preserved at [v17](v17/README.md).
+V18: dorsal leaf mantle and antler-root integration, awaiting Blender render validation. [V18 notes](v18/README.md).
 
-Versions:
-- [V17 backup and review package](v17/README.md)
+All versions are static review candidates unless explicitly stated otherwise. None is currently rigged or playable.
