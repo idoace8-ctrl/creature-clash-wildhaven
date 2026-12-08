@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** V10 deep limb-root integration pipeline running; visual/art acceptance pending  
+**Status:** V12 shoulder, face, ear and surface refinement running; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -368,3 +368,30 @@ What remains visibly wrong:
 **Next anatomy pass:** relocate the eyes to the lateral skull surface so they remain visible in three-quarter and front views; move the nose leather and nostrils to the actual muzzle tip; define the lower muzzle and mouth line; refine the rounded hoof toe profile and verify the posterior dewclaws; add restrained layered chest fur only after the face reads clearly.
 
 The current candidate remains **not visually accepted**. No rigging, animation or main-branch integration is allowed yet.
+
+
+## 25. Eleventh production pass — adaptive LOD0 and dual-atlas technical pass
+
+The V11 candidate completed generation and all structural validation:
+
+- One unified export mesh.
+- 38,000 triangles, within the required 25–45k companion LOD0 budget.
+- 13 material groups.
+- One embedded 2K base-colour atlas and one embedded 2K tangent-normal atlas.
+- 13 base-colour bindings and 13 tangent-normal bindings in the GLB.
+- The detailed source measured 213,400 triangles and was reduced once using an adaptive ratio of 0.178069.
+
+**Visual acceptance was not granted.** The render showed detached-looking shoulder/croup masses, tiny or invisible eyes, thin ears and overly mottled fur. Green moss points read as dots rather than growth. The hoof orientation and posterior dewclaw positions were corrected in the follow-up branch commit and require review in the next complete render package.
+
+## 26. Twelfth production pass — shoulder, face, ear and surface cleanup
+
+V12 focuses on the defects visible in V11:
+
+- Remove the four separate scapular/gluteal ellipsoid additions that produced hard shoulder and croup plates. Preserve body mass through the continuous torso loft and buried limb roots.
+- Move the amber eye assembly to the lateral skull surface so the gaze is visible in three-quarter and side views without using oversized protruding globes.
+- Replace narrow tube-like ears with volumetric oval deer ears and a restrained inner-ear surface.
+- Remove isolated moss beads and back dots until the underlying anatomy is accepted. Keep only fine embedded shoulder root grain.
+- Reduce large cloudy fur colour patches by using finer, lower-contrast colour noise and weaker bump.
+- Preserve the V11 adaptive LOD0 logic and both packed 2K texture maps.
+
+**V12 remains a candidate.** Review all four views, then parse the GLB to confirm one mesh, 25–45k triangles, embedded albedo/normal images and matching material bindings. Do not rig, animate or deploy until the face, shoulder transitions, ears and body silhouette pass visual review.
