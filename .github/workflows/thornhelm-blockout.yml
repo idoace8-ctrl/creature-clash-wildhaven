@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: thornhelm-blockout-${{ github.ref }}
@@ -148,6 +148,28 @@ jobs:
           print("AI-assisted origin disclosed:", manifest["source_asset"]["origin_method"])
           print("Rig present:", manifest["rigging"]["present"])
           PY
+
+      - name: Save validated Blender work as a development-only repository backup
+        if: success()
+        run: |
+          set -euo pipefail
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/v17"
+          mkdir -p "$ARCHIVE_DIR"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V17_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V17_hero_preview.png"
+          # One compressed ZIP preserves the editable .blend, optimized GLB, packed source
+          # textures, four review views, manifest, licence and AI-origin disclosure.
+          zip -qr "$ARCHIVE_DIR/Thornhelm_V17_Working_Backup.zip" cloud_output/thornhelm-blockout
+          ls -lh "$ARCHIVE_DIR"/*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ARCHIVE_DIR/Thornhelm_V17_Working_Backup.zip" "$ARCHIVE_DIR/V17_manifest.json" "$ARCHIVE_DIR/V17_hero_preview.png"
+          if git diff --cached --quiet; then
+            echo "Development archive already contains this exact version."
+          else
+            git commit -m "Archive validated Thornhelm V17 Blender source and review package"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
 
       - name: Upload Thornhelm review package
         if: always()
