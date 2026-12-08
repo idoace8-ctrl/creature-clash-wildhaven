@@ -32,8 +32,9 @@ jobs:
           set -euo pipefail
           APT_OPTS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
           timeout 180 sudo apt-get "${APT_OPTS[@]}" update
-          timeout 900 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender libegl1 libegl-mesa0 libgl1
+          timeout 900 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
+          python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
       - name: Compile-check the independent Thornhelm generator
         run: |
@@ -45,6 +46,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
           MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
           mkdir -p cloud_output/thornhelm-blockout
