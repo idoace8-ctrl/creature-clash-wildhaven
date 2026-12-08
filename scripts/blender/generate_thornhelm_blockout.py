@@ -929,8 +929,8 @@ def main():
     make_presentation(mats, presentation)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1400
-    scene.render.resolution_y = 1400
+    scene.render.resolution_x = 1200
+    scene.render.resolution_y = 1200
     scene.render.resolution_percentage = max(30, min(100, int(args.render_scale * 100)))
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
@@ -939,7 +939,7 @@ def main():
         scene.eevee.use_gtao = True
         scene.eevee.gtao_distance = 3.0
         scene.eevee.gtao_factor = 1.28
-        scene.eevee.taa_render_samples = 96
+        scene.eevee.taa_render_samples = 48
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
