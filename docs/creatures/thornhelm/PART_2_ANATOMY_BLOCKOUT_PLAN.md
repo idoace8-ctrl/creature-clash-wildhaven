@@ -329,3 +329,20 @@ V10 keeps the V9 lofted torso/neck/skull and 2K/LOD0 pipeline, but changes where
 - The export still must contain an embedded 2K base-colour image and remain between 25k and 45k triangles.
 
 **V10 review focus:** no horizontal shelf at the upper front or rear legs in side/front/rear views. Keep the V9 improvements to the long neck, continuous skull/muzzle and visible inset eye. Do not add bark armour until the four leg junctions pass.
+
+
+## 23. Tenth production run — export gate failure
+
+The V10 generator completed and produced its review outputs, but the workflow rejected the export before artifact publication. The manifest recorded **9,120 triangles**, below the required 25k–45k LOD0 range.
+
+The failure was caused by a fixed 0.24 decimation ratio being applied to a mesh that had already been reduced during an earlier stage. The texture checks passed far enough for the workflow to reach the triangle-budget assertion; the art review was not performed because the artifact was not uploaded.
+
+**Decision:** retain the V10 geometry direction and both baked atlas maps, but replace the fixed ratio with adaptive LOD reduction. The detailed mesh is measured immediately before reduction. If it is already within 25k–45k, no further decimation is applied. If it exceeds 45k, it is reduced toward 38k. If it is below 25k, generation fails with an explicit diagnostic rather than silently exporting an under-budget mesh.
+
+## 24. Eleventh production pass — adaptive LOD0 validation
+
+V11 introduces the adaptive triangle-budget rule and records the source triangle count, final LOD0 count and actual reduction ratio in the manifest. The workflow retains checks for the embedded 2K base-colour and tangent-normal maps, the expected material groups, the Y-up/Z-forward contract, and the 25k–45k triangle target.
+
+The upload step now runs even when validation fails, so a failed review build can still provide renders and source files for diagnosis when generation itself completed.
+
+**V11 is not visually accepted yet.** The next review must inspect hero/front/side/rear images, verify the shoulder and croup transitions, confirm that the stag head and eyes read naturally, inspect both atlas images, and test the GLB in the Babylon runtime. Rigging, animation and deployment remain blocked until those checks pass.
