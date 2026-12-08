@@ -993,9 +993,55 @@ def build_atlas_export_mesh(model, output):
         if shader is None or image_node is None:
             continue
         nodes.active = image_node
-        nodes.get("THORNHELM_BAKED_BASECOLOR_ATLAS").select = True
+        image_node.select = True
         material_slot.node_tree.links.new(image_node.outputs["Color"], shader.inputs["Base Color"])
         textured_material_count += 1
+
+    # Bake the source material and sculpt surface normals into a matching tangent-space atlas.
+    normal_atlas = bpy.data.images.new(
+        "Thornhelm_Normal_Atlas_2K", width=atlas_size, height=atlas_size,
+        alpha=False, float_buffer=False
+    )
+    normal_atlas.colorspace_settings.name = "Non-Color"
+    scene.render.bake.use_pass_color = False
+    scene.render.bake.use_pass_direct = False
+    scene.render.bake.use_pass_indirect = False
+    scene.render.bake.normal_space = "TANGENT"
+    for material_slot in export_mesh.data.materials:
+        if material_slot is None or not material_slot.use_nodes:
+            continue
+        nodes = material_slot.node_tree.nodes
+        for node in nodes:
+            node.select = False
+        target = nodes.new("ShaderNodeTexImage")
+        target.name = "THORNHELM_BAKED_NORMAL_ATLAS"
+        target.label = "Baked Tangent Normal Atlas (2K)"
+        target.image = normal_atlas
+        nodes.active = target
+        target.select = True
+
+    bpy.ops.object.bake(type="NORMAL")
+    normal_path = output / "thornhelm_normal_atlas.png"
+    normal_atlas.filepath_raw = str(normal_path)
+    normal_atlas.file_format = "PNG"
+    normal_atlas.save()
+    normal_atlas.pack()
+
+    normal_material_count = 0
+    for material_slot in export_mesh.data.materials:
+        if material_slot is None or not material_slot.use_nodes:
+            continue
+        nodes = material_slot.node_tree.nodes
+        shader = next((node for node in nodes if node.type == "BSDF_PRINCIPLED"), None)
+        image_node = nodes.get("THORNHELM_BAKED_NORMAL_ATLAS")
+        if shader is None or image_node is None:
+            continue
+        image_node.image.colorspace_settings.name = "Non-Color"
+        normal_map = nodes.new("ShaderNodeNormalMap")
+        normal_map.inputs["Strength"].default_value = 0.72
+        material_slot.node_tree.links.new(image_node.outputs["Color"], normal_map.inputs["Color"])
+        material_slot.node_tree.links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+        normal_material_count += 1
 
     decimate = export_mesh.modifiers.new("LOD0 budget reduction", "DECIMATE")
     decimate.decimate_type = "COLLAPSE"
@@ -1009,130 +1055,15 @@ def build_atlas_export_mesh(model, output):
     export_mesh.hide_set(True)
     return export_mesh, export_collection, {
         "file": atlas_path.name,
+        "normal_file": normal_path.name,
         "size": atlas_size,
-        "material_texture_count": textured_material_count
+        "material_texture_count": textured_material_count,
+        "normal_texture_count": normal_material_count
     }
 
 
 
-def bake_character_texture_atlas(model):
-    """Join the creature, unwrap it, and bake transferable base-colour and tangent-normal maps."""
-    mesh_objects = [obj for obj in model.objects if obj.type == "MESH"]
-    if not mesh_objects:
-        raise RuntimeError("No character meshes available for atlas baking")
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in mesh_objects:
-        obj.select_set(True)
-    preferred = next(
-        (obj for obj in mesh_objects if "unified torso neck" in obj.name),
-        mesh_objects[0]
-    )
-    bpy.context.view_layer.objects.active = preferred
-    bpy.ops.object.join()
-    character = bpy.context.object
-    character.name = "Thornhelm | unified atlas-ready character"
-    character.data.name = "Thornhelm_Unified_UV_Mesh"
 
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(
-        angle_limit=math.radians(66.0), island_margin=0.008,
-        area_weight=0.0, correct_aspect=True, scale_to_bounds=False
-    )
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    scene = bpy.context.scene
-    original_engine = scene.render.engine
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 8
-    scene.render.bake.margin = 12
-    scene.render.bake.use_clear = True
-    scene.render.bake.use_pass_color = True
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-
-    base_image = bpy.data.images.new("Thornhelm_BaseColor_Atlas", width=2048, height=2048, alpha=False)
-    for mat in character.data.materials:
-        if not mat:
-            continue
-        mat.use_nodes = True
-        nodes = mat.node_tree.nodes
-        for node in nodes:
-            node.select = False
-        target = nodes.new("ShaderNodeTexImage")
-        target.name = "BAKE_TARGET_BASECOLOR"
-        target.image = base_image
-        nodes.active = target
-        target.select = True
-    bpy.ops.object.select_all(action="DESELECT")
-    character.select_set(True)
-    bpy.context.view_layer.objects.active = character
-    bpy.ops.object.bake(type="DIFFUSE")
-
-    normal_image = bpy.data.images.new("Thornhelm_Normal_Atlas", width=2048, height=2048, alpha=False)
-    scene.render.bake.use_pass_color = False
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-    scene.render.bake.normal_space = "TANGENT"
-    for mat in character.data.materials:
-        if not mat:
-            continue
-        nodes = mat.node_tree.nodes
-        for node in nodes:
-            node.select = False
-        target = nodes.new("ShaderNodeTexImage")
-        target.name = "BAKE_TARGET_NORMAL"
-        target.image = normal_image
-        nodes.active = target
-        target.select = True
-    bpy.ops.object.bake(type="NORMAL")
-
-    base_image.pack()
-    normal_image.colorspace_settings.name = "Non-Color"
-    normal_image.pack()
-    game_material = bpy.data.materials.new("THORNHELM | baked game PBR atlas")
-    game_material.use_nodes = True
-    nodes = game_material.node_tree.nodes
-    links = game_material.node_tree.links
-    shader = nodes.get("Principled BSDF")
-    shader.inputs["Roughness"].default_value = 0.84
-
-    base_tex = nodes.new("ShaderNodeTexImage")
-    base_tex.name = "Packed BaseColor Atlas"
-    base_tex.image = base_image
-    base_tex.interpolation = "Linear"
-    links.new(base_tex.outputs["Color"], shader.inputs["Base Color"])
-
-    normal_tex = nodes.new("ShaderNodeTexImage")
-    normal_tex.name = "Packed Tangent Normal Atlas"
-    normal_tex.image = normal_image
-    normal_tex.interpolation = "Linear"
-    normal_tex.image.colorspace_settings.name = "Non-Color"
-    normal_map = nodes.new("ShaderNodeNormalMap")
-    normal_map.inputs["Strength"].default_value = 0.72
-    links.new(normal_tex.outputs["Color"], normal_map.inputs["Color"])
-    links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
-
-    character.data.materials.clear()
-    character.data.materials.append(game_material)
-    for polygon in character.data.polygons:
-        polygon.material_index = 0
-
-    # Bake first on the detailed surface, then reduce to the approved LOD0 budget.
-    detailed_triangles = evaluated_triangle_count([character])
-    target_lod0_triangles = 38000
-    decimate = character.modifiers.new("LOD0 production retopology reduction", "DECIMATE")
-    decimate.decimate_type = "COLLAPSE"
-    decimate.ratio = min(0.95, target_lod0_triangles / max(1, detailed_triangles))
-    bpy.context.view_layer.objects.active = character
-    bpy.ops.object.modifier_apply(modifier=decimate.name)
-
-    character["wildhaven_lod0_target_triangles"] = target_lod0_triangles
-    character["wildhaven_uv_atlas"] = "2048x2048"
-    character["wildhaven_baked_maps"] = "base_color+tangent_normal"
-    scene.render.engine = original_engine
-    return character, base_image, normal_image
 
 
 def main():
@@ -1233,8 +1164,6 @@ def main():
     for obj in list(model.objects):
         if obj != root and obj.parent is None:
             obj.parent = root
-    character, base_atlas, normal_atlas = bake_character_texture_atlas(model)
-    character.parent = root
     root["wildhaven_creature"] = "Thornhelm"
     root["wildhaven_stage"] = "texture_baked_naturalistic_review"
     root["wildhaven_forward_axis"] = "+Z"
@@ -1337,12 +1266,6 @@ def main():
         },
         "mesh_object_count": len(mesh_objects),
         "material_count": len({m.name for obj in mesh_objects for m in obj.data.materials if m}),
-        "texture_atlas": {
-            "resolution": "2048x2048",
-            "base_color": "Thornhelm_BaseColor_Atlas",
-            "tangent_normal": "Thornhelm_Normal_Atlas",
-            "packed_in_blend_and_glb": True
-        },
         "triangle_count": triangles,
         "glb": {
             "file": glb_path.name,
@@ -1371,12 +1294,12 @@ def main():
         ],
         "excluded_features": [
             "final sculpt and hand-painted textures",
-            "baked tangent-space normal and roughness atlases",
+            "final hand-authored roughness/ORM atlas and texture polish",
             "deformation rig and animation clips",
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Naturalistic anatomy with a baked 2K base-colour/tangent-normal atlas and decimated LOD0 candidate near the 38k triangle target. Still review-required; final sculpt polish, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
+        "quality_note": "Naturalistic anatomy with 2K base-colour and tangent-normal atlases on the separate LOD0 export duplicate. The source Blender components remain editable. Review is still required; final sculpt polish, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
