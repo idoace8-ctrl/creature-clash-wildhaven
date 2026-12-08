@@ -369,36 +369,37 @@ def make_core(mats, coll):
     """Build a shaped cervid torso and blend its neck, skull and long muzzle."""
     parts = []
     torso_stations = [
-        (-1.10, 1.22, 0.07, 0.11),
-        (-0.98, 1.25, 0.27, 0.25),
-        (-0.80, 1.28, 0.38, 0.35),
-        (-0.55, 1.30, 0.42, 0.40),
-        (-0.25, 1.31, 0.42, 0.40),
-        ( 0.05, 1.33, 0.39, 0.41),
-        ( 0.34, 1.37, 0.40, 0.45),
-        ( 0.56, 1.42, 0.37, 0.44),
-        ( 0.76, 1.43, 0.29, 0.34),
-        ( 0.90, 1.40, 0.16, 0.20),
-        ( 0.96, 1.38, 0.04, 0.08),
+        (-1.12, 1.22, 0.055, 0.085),
+        (-1.00, 1.27, 0.24, 0.23),
+        (-0.80, 1.31, 0.37, 0.36),
+        (-0.58, 1.33, 0.405, 0.385),
+        (-0.34, 1.33, 0.372, 0.355),
+        (-0.10, 1.32, 0.345, 0.350),
+        ( 0.15, 1.35, 0.375, 0.425),
+        ( 0.40, 1.40, 0.425, 0.490),
+        ( 0.60, 1.43, 0.405, 0.465),
+        ( 0.77, 1.43, 0.300, 0.355),
+        ( 0.91, 1.40, 0.155, 0.190),
+        ( 0.98, 1.38, 0.035, 0.065),
     ]
     body = loft_organic_body("Core | continuous cervid torso", torso_stations, mats["coat"], coll)
     parts.append(body)
     # Shoulder, chest keel and pelvic masses are blended into the torso before sculpt cleanup.
-    parts.append(ellipsoid("Core | shoulder girdle", (0, 1.48, 0.28), (0.415, 0.32, 0.39), mats["coat"], coll))
-    parts.append(ellipsoid("Core | breast keel", (0, 1.12, 0.48), (0.295, 0.27, 0.36), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | left scapula", (-0.255, 1.46, 0.30), (0.20, 0.30, 0.34), mats["coat"], coll))
-    parts.append(ellipsoid("Core | right scapula", (0.255, 1.46, 0.30), (0.20, 0.30, 0.34), mats["coat"], coll))
-    parts.append(ellipsoid("Core | pelvic muscle", (0, 1.30, -0.66), (0.40, 0.40, 0.37), mats["coat"], coll))
-    # A long, forward-leaning neck with separate crest and throat masses.
-    parts.append(ellipsoid("Core | neck base", (0, 1.72, 0.66), (0.30, 0.49, 0.34), mats["coat"], coll, rotation=(math.radians(24), 0, 0)))
-    parts.append(ellipsoid("Core | neck crest", (0, 1.94, 0.91), (0.245, 0.39, 0.275), mats["coat"], coll, rotation=(math.radians(25), 0, 0)))
-    parts.append(ellipsoid("Core | throat plane", (0, 1.69, 0.93), (0.22, 0.33, 0.23), mats["coat_light"], coll, rotation=(math.radians(22), 0, 0)))
-    # Elongated skull with cheek planes, jaw and tapered deer muzzle.
-    parts.append(ellipsoid("Core | skull", (0, 2.12, 1.10), (0.225, 0.265, 0.235), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | left cheek", (-0.118, 2.035, 1.16), (0.108, 0.125, 0.145), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | right cheek", (0.118, 2.035, 1.16), (0.108, 0.125, 0.145), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 2.005, 1.355), (0.112, 0.115, 0.315), mats["coat_light"], coll, rotation=(math.radians(7), 0, 0)))
-    parts.append(ellipsoid("Core | lower jaw", (0, 1.925, 1.30), (0.105, 0.072, 0.205), mats["coat"], coll))
+    parts.append(ellipsoid("Core | shoulder girdle", (0, 1.45, 0.30), (0.390, 0.285, 0.355), mats["coat"], coll))
+    parts.append(ellipsoid("Core | breast keel", (0, 1.16, 0.48), (0.245, 0.235, 0.305), mats["coat"], coll))
+    parts.append(ellipsoid("Core | left scapula", (-0.235, 1.45, 0.30), (0.155, 0.255, 0.285), mats["coat"], coll, rotation=(math.radians(-8), 0, 0)))
+    parts.append(ellipsoid("Core | right scapula", (0.235, 1.45, 0.30), (0.155, 0.255, 0.285), mats["coat"], coll, rotation=(math.radians(-8), 0, 0)))
+    parts.append(ellipsoid("Core | pelvic muscle", (0, 1.31, -0.66), (0.365, 0.355, 0.345), mats["coat"], coll))
+    # The neck slopes forward out of the withers; the throat plane stays shallow.
+    parts.append(ellipsoid("Core | neck base", (0, 1.68, 0.68), (0.275, 0.435, 0.300), mats["coat"], coll, rotation=(math.radians(32), 0, 0)))
+    parts.append(ellipsoid("Core | neck crest", (0, 1.91, 0.98), (0.215, 0.345, 0.245), mats["coat"], coll, rotation=(math.radians(33), 0, 0)))
+    parts.append(ellipsoid("Core | throat plane", (0, 1.65, 0.91), (0.185, 0.275, 0.185), mats["coat_light"], coll, rotation=(math.radians(29), 0, 0)))
+    # Compact cervid skull with a short, widened muzzle bridge and natural jaw line.
+    parts.append(ellipsoid("Core | skull", (0, 2.095, 1.145), (0.215, 0.245, 0.220), mats["coat"], coll))
+    parts.append(ellipsoid("Core | left cheek", (-0.112, 2.020, 1.195), (0.105, 0.120, 0.135), mats["coat"], coll))
+    parts.append(ellipsoid("Core | right cheek", (0.112, 2.020, 1.195), (0.105, 0.120, 0.135), mats["coat"], coll))
+    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 1.995, 1.385), (0.120, 0.100, 0.245), mats["coat_light"], coll, rotation=(math.radians(10), 0, 0)))
+    parts.append(ellipsoid("Core | lower jaw", (0, 1.925, 1.345), (0.112, 0.075, 0.185), mats["coat"], coll))
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
@@ -431,23 +432,23 @@ def make_leg(name, side, hind, mats, coll):
     x = side * (0.315 if hind else 0.325)
     if hind:
         points = [
-            (x * 0.90, 1.40, -0.62),
-            (x * 1.03, 1.15, -0.60),
-            (x * 1.08, 0.88, -0.48),
-            (x * 1.04, 0.64, -0.68),
-            (x, 0.15, -0.66),
+            (x * 0.82, 1.52, -0.61),
+            (x * 1.00, 1.22, -0.58),
+            (x * 1.10, 0.91, -0.43),
+            (x * 1.04, 0.62, -0.64),
+            (x, 0.15, -0.67),
         ]
-        radii = [0.235, 0.190, 0.132, 0.074, 0.052]
+        radii = [0.245, 0.205, 0.128, 0.068, 0.046]
         hoof_z = -0.60
     else:
         points = [
-            (x * 0.92, 1.48, 0.43),
-            (x, 1.18, 0.50),
-            (x * 0.98, 0.86, 0.60),
-            (x * 1.02, 0.59, 0.73),
-            (x, 0.14, 0.82),
+            (x * 0.88, 1.57, 0.40),
+            (x, 1.22, 0.48),
+            (x * 0.98, 0.89, 0.61),
+            (x * 1.02, 0.59, 0.76),
+            (x, 0.14, 0.84),
         ]
-        radii = [0.205, 0.158, 0.105, 0.066, 0.048]
+        radii = [0.215, 0.170, 0.108, 0.064, 0.046]
         hoof_z = 0.87
 
     leg = tube_mesh(
@@ -517,8 +518,8 @@ def unify_body_limbs(core, legs):
     bpy.ops.object.modifier_apply(modifier=remesh.name)
 
     relax = core.modifiers.new("Organic shoulder and joint transitions", "SMOOTH")
-    relax.factor = 0.58
-    relax.iterations = 5
+    relax.factor = 0.68
+    relax.iterations = 8
     bpy.ops.object.modifier_apply(modifier=relax.name)
 
     for polygon in core.data.polygons:
@@ -546,218 +547,214 @@ def add_antler_burr(name, center, axis, radius, material, coll):
 
 
 def build_antlers(mats, coll):
-    """Natural, tapered stag beams with uneven tine spacing and subtle burrs."""
+    """Create an irregular crown of living rootwood with staggered secondary forks."""
     for side in (-1, 1):
         sign = side
         prefix = "Left" if side < 0 else "Right"
-        asym = 0.0 if side < 0 else 0.035
+        asym = -0.025 if side < 0 else 0.055
 
         beam = [
-            (sign * 0.16, 2.34, 1.08),
-            (sign * 0.25, 2.46, 1.09),
-            (sign * 0.42, 2.55, 1.10),
-            (sign * 0.60, 2.67, 1.08),
-            (sign * 0.76, 2.82 + asym, 1.04),
-            (sign * 0.82, 2.99 + asym, 1.00),
-            (sign * 0.77, 3.12 + asym, 0.97),
+            (sign * 0.145, 2.31, 1.115),
+            (sign * 0.255, 2.43, 1.135),
+            (sign * 0.435, 2.56, 1.145),
+            (sign * 0.635, 2.70, 1.125),
+            (sign * 0.805, 2.87 + asym, 1.090),
+            (sign * 0.875, 3.055 + asym, 1.035),
+            (sign * 0.790, 3.205 + asym, 0.985),
         ]
         tube_mesh(
-            "Thornhelm | " + prefix + " main antler beam",
-            beam, [0.086, 0.079, 0.069, 0.054, 0.039, 0.023, 0.006],
-            mats["antler"], coll, sides=18, steps_per_segment=8
+            "Thornhelm | " + prefix + " living antler main beam",
+            beam, [0.078, 0.073, 0.063, 0.051, 0.037, 0.021, 0.0045],
+            mats["antler"], coll, sides=20, steps_per_segment=9
         )
 
         tines = [
             (
-                [
-                    (sign * 0.29, 2.48, 1.10),
-                    (sign * 0.32, 2.61, 1.18),
-                    (sign * 0.31, 2.78, 1.25),
-                ],
-                [0.043, 0.029, 0.005],
+                [(sign*0.265,2.435,1.145),(sign*0.235,2.585,1.185),(sign*0.205,2.765,1.225)],
+                [0.036,0.023,0.0035],
             ),
             (
-                [
-                    (sign * 0.46, 2.57, 1.10),
-                    (sign * 0.48, 2.71, 1.08),
-                    (sign * 0.47, 2.91, 1.06),
-                ],
-                [0.038, 0.025, 0.005],
+                [(sign*0.425,2.555,1.145),(sign*0.425,2.735,1.205),(sign*0.465,2.925,1.245)],
+                [0.034,0.022,0.0032],
             ),
             (
-                [
-                    (sign * 0.61, 2.68, 1.08),
-                    (sign * 0.68, 2.79, 1.04),
-                    (sign * 0.77, 2.94, 1.00),
-                ],
-                [0.034, 0.021, 0.0045],
+                [(sign*0.605,2.685,1.125),(sign*0.685,2.835,1.170),(sign*0.770,3.015,1.190)],
+                [0.030,0.019,0.0030],
             ),
             (
-                [
-                    (sign * 0.74, 2.81 + asym, 1.04),
-                    (sign * 0.88, 2.89 + asym, 1.00),
-                    (sign * 0.99, 3.06 + asym, 0.96),
-                ],
-                [0.028, 0.018, 0.004],
+                [(sign*0.770,2.835+asym,1.095),(sign*0.930,2.925+asym,1.065),(sign*1.055,3.105+asym,1.025)],
+                [0.026,0.016,0.0028],
             ),
         ]
-        # The inner brow tine and outer crown tine are intentionally not mirror-identical.
-        if side > 0:
-            tines[0] = (
-                [
-                    (sign * 0.30, 2.49, 1.10),
-                    (sign * 0.37, 2.63, 1.20),
-                    (sign * 0.40, 2.80, 1.24),
-                ],
-                [0.041, 0.026, 0.005],
-            )
+        if side < 0:
             tines.append((
-                [
-                    (sign * 0.64, 2.70, 1.09),
-                    (sign * 0.58, 2.84, 1.16),
-                    (sign * 0.55, 2.98, 1.20),
-                ],
-                [0.025, 0.016, 0.004],
+                [(sign*0.635,2.705,1.125),(sign*0.560,2.865,1.205),(sign*0.515,3.035,1.255)],
+                [0.024,0.015,0.0028],
             ))
-
-        for index, (points, radii) in enumerate(tines):
+        else:
+            tines[1] = (
+                [(sign*0.420,2.565,1.145),(sign*0.485,2.735,1.190),(sign*0.535,2.915,1.215)],
+                [0.033,0.020,0.0030],
+            )
+        for index,(points,radii) in enumerate(tines):
             tube_mesh(
-                "Thornhelm | " + prefix + " antler tine " + str(index + 1),
-                points, radii, mats["antler"], coll, sides=12, steps_per_segment=7
+                "Thornhelm | " + prefix + " crown tine " + str(index+1),
+                points,radii,mats["antler"],coll,sides=14,steps_per_segment=8
             )
 
-        base_axis = Vector(beam[1]) - Vector(beam[0])
-        add_antler_burr(
-            "Thornhelm | " + prefix + " antler burr",
-            (sign * 0.20, 2.38, 1.085),
-            base_axis, 0.082, mats["antler_burr"], coll
-        )
-        # Two narrow growth rings break the clean tube silhouette at the pedicle.
-        for ring_index, (center, radius) in enumerate((
-            ((sign * 0.235, 2.425, 1.09), 0.073),
-            ((sign * 0.275, 2.465, 1.095), 0.064),
-        )):
-            add_antler_burr(
-                "Thornhelm | " + prefix + " growth ring " + str(ring_index + 1),
-                center, base_axis, radius, mats["antler_burr"], coll
+        branchlets = [
+            (
+                [(sign*0.515,2.615,1.137),(sign*0.600,2.695,1.205),(sign*0.665,2.805,1.255)],
+                [0.018,0.011,0.0022],
+            ),
+            (
+                [(sign*0.745,2.785+asym,1.095),(sign*0.815,2.865+asym,1.155),(sign*0.855,2.985+asym,1.205)],
+                [0.015,0.009,0.0018],
+            ),
+        ]
+        if side > 0:
+            branchlets[0] = (
+                [(sign*0.545,2.635,1.145),(sign*0.485,2.745,1.215),(sign*0.455,2.875,1.270)],
+                [0.016,0.010,0.0020],
             )
+        for index,(points,radii) in enumerate(branchlets):
+            tube_mesh(
+                "Thornhelm | " + prefix + " fine crown branch " + str(index+1),
+                points,radii,mats["antler"],coll,sides=10,steps_per_segment=7
+            )
+
+        base_axis=Vector(beam[1])-Vector(beam[0])
+        add_antler_burr(
+            "Thornhelm | " + prefix + " root collar",
+            (sign*0.205,2.365,1.125),base_axis,0.066,mats["antler_burr"],coll
+        )
+        if side < 0:
+            leaf_mesh(
+                "Thornhelm | " + prefix + " antler leaf",
+                (sign*0.575,2.715,1.245),(sign*0.690,2.790,1.300),
+                0.025,mats["moss"],coll
+            )
+        else:
+            leaf_mesh(
+                "Thornhelm | " + prefix + " antler leaf",
+                (sign*0.730,2.850,1.205),(sign*0.835,2.930,1.260),
+                0.022,mats["moss"],coll
+            )
+
 
 
 def add_face(mats, coll):
-    # Small lateral eyes sit inside the skull plane rather than projecting as spheres.
+    # Deep-set eyes follow the side planes of the skull instead of projecting as globes.
     for side in (-1, 1):
-        eye_x = side * 0.205
         ellipsoid(
-            "Thornhelm | " + str(side) + " recessed orbital socket",
-            (eye_x, 2.145, 1.185), (0.030, 0.050, 0.052),
-            mats["face_shadow"], coll, 36, 24
+            "Thornhelm | " + str(side) + " orbital shadow",
+            (side*0.190,2.125,1.205),(0.020,0.043,0.041),
+            mats["face_shadow"],coll,32,20
         )
         ellipsoid(
-            "Thornhelm | " + str(side) + " dark eye",
-            (side * 0.229, 2.145, 1.185), (0.018, 0.031, 0.034),
-            mats["eye_white"], coll, 32, 20
+            "Thornhelm | " + str(side) + " inset eye",
+            (side*0.201,2.125,1.205),(0.008,0.025,0.023),
+            mats["eye_white"],coll,32,20
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " amber iris",
-            (side * 0.243, 2.145, 1.188), (0.010, 0.020, 0.021),
-            mats["eye"], coll, 28, 18
+            (side*0.207,2.125,1.208),(0.0045,0.015,0.015),
+            mats["eye"],coll,24,16
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " pupil",
-            (side * 0.250, 2.145, 1.188), (0.005, 0.012, 0.008),
-            mats["pupil"], coll, 20, 12
+            (side*0.210,2.125,1.208),(0.0025,0.009,0.007),
+            mats["pupil"],coll,16,10
         )
-        # A low-profile brow follows the skull contour; no raised cartoon eyebrow.
         tube_mesh(
-            "Thornhelm | " + str(side) + " orbital brow ridge",
-            [(side * 0.168, 2.205, 1.145),
-             (side * 0.215, 2.222, 1.175),
-             (side * 0.250, 2.200, 1.205)],
-            [0.010, 0.013, 0.006], mats["coat"], coll,
-            sides=8, steps_per_segment=5
+            "Thornhelm | " + str(side) + " upper orbital ridge",
+            [(side*0.155,2.177,1.175),(side*0.198,2.192,1.205),(side*0.226,2.172,1.228)],
+            [0.008,0.010,0.004],mats["coat"],coll,sides=8,steps_per_segment=5
         )
-
-        # Narrow tapered ears with a slight outward and backward sweep.
-        ear_points = [
-            (side * 0.17, 2.285, 0.99),
-            (side * 0.31, 2.345, 0.95),
-            (side * 0.46, 2.390, 0.89),
-            (side * 0.54, 2.400, 0.85),
+        ear_points=[
+            (side*0.155,2.275,1.025),
+            (side*0.285,2.355,1.005),
+            (side*0.415,2.440,0.965),
+            (side*0.485,2.505,0.935),
         ]
         tube_mesh(
-            "Thornhelm | " + str(side) + " tapered ear",
-            ear_points, [0.038, 0.048, 0.030, 0.003],
-            mats["coat"], coll, sides=14, steps_per_segment=7
+            "Thornhelm | " + str(side) + " swept cervid ear",
+            ear_points,[0.034,0.039,0.022,0.002],
+            mats["coat"],coll,sides=14,steps_per_segment=7
         )
         leaf_mesh(
             "Thornhelm | " + str(side) + " inner ear",
-            (side * 0.235, 2.315, 0.990),
-            (side * 0.485, 2.390, 0.865),
-            0.024, mats["ear_inner"], coll
+            (side*0.225,2.315,1.025),(side*0.455,2.475,0.950),
+            0.016,mats["ear_inner"],coll
         )
 
     ellipsoid(
-        "Thornhelm | nose leather", (0, 2.000, 1.655),
-        (0.086, 0.060, 0.060), mats["nose"], coll, 36, 24
+        "Thornhelm | nose leather",(0,1.995,1.615),(0.078,0.045,0.028),
+        mats["nose"],coll,40,24
     )
-    for side in (-1, 1):
+    for side in (-1,1):
         ellipsoid(
             "Thornhelm | nostril " + str(side),
-            (side * 0.052, 2.017, 1.704), (0.010, 0.008, 0.006),
-            mats["face_shadow"], coll, 18, 12
+            (side*0.047,2.008,1.636),(0.007,0.006,0.004),
+            mats["face_shadow"],coll,16,10
         )
     tube_mesh(
-        "Thornhelm | understated mouth line",
-        [(-0.080, 1.945, 1.490), (0, 1.938, 1.515), (0.080, 1.945, 1.490)],
-        [0.004, 0.005, 0.004], mats["face_shadow"], coll,
-        sides=6, steps_per_segment=5
+        "Thornhelm | natural mouth line",
+        [(-0.078,1.935,1.470),(0,1.930,1.492),(0.078,1.935,1.470)],
+        [0.0035,0.004,0.0035],mats["face_shadow"],coll,sides=6,steps_per_segment=5
     )
+
 
 
 def add_bark_and_moss(mats, coll):
-    # Exposed roots are narrow, contour-following lines rather than detachable armor plates.
-    for side in (-1, 1):
+    for side in (-1,1):
         tube_mesh(
-            "Thornhelm | " + str(side) + " shoulder root vein",
-            [(side * 0.345, 1.68, 0.63),
-             (side * 0.385, 1.55, 0.68),
-             (side * 0.385, 1.42, 0.66),
-             (side * 0.335, 1.30, 0.65)],
-            [0.042, 0.038, 0.025, 0.004],
-            mats["bark"], coll, sides=12, steps_per_segment=7
+            "Thornhelm | " + str(side) + " shoulder root mantle",
+            [
+                (side*0.245,1.70,0.38),
+                (side*0.345,1.66,0.49),
+                (side*0.405,1.55,0.62),
+                (side*0.392,1.41,0.72),
+                (side*0.310,1.30,0.72),
+            ],
+            [0.040,0.070,0.060,0.034,0.004],
+            mats["bark"],coll,sides=14,steps_per_segment=8
         )
-        for ridge in range(2):
-            offset = (ridge - 0.5) * 0.026
-            tube_mesh(
-                "Thornhelm | " + str(side) + " bark grain " + str(ridge),
-                [(side * 0.372, 1.64 + offset, 0.692),
-                 (side * 0.414, 1.52, 0.700),
-                 (side * 0.390, 1.39 + offset, 0.672)],
-                [0.006, 0.004, 0.0015],
-                mats["bark_light"], coll, sides=6, steps_per_segment=6
-            )
-        # Moss stays sparse and embedded along the dorsal shoulder transition.
+        tube_mesh(
+            "Thornhelm | " + str(side) + " upper root fork",
+            [(side*0.345,1.65,0.49),(side*0.430,1.68,0.42),(side*0.455,1.73,0.31)],
+            [0.026,0.018,0.0025],mats["bark_light"],coll,sides=10,steps_per_segment=7
+        )
+        tube_mesh(
+            "Thornhelm | " + str(side) + " lower root fork",
+            [(side*0.405,1.54,0.62),(side*0.455,1.48,0.53),(side*0.425,1.39,0.44)],
+            [0.021,0.013,0.002],mats["bark_light"],coll,sides=9,steps_per_segment=7
+        )
         ellipsoid(
-            "Thornhelm | embedded shoulder moss " + str(side),
-            (side * 0.355, 1.585, 0.355),
-            (0.030, 0.016, 0.040), mats["moss"], coll, 24, 16
+            "Thornhelm | sheltered shoulder moss " + str(side),
+            (side*0.390,1.625,0.505),(0.034,0.018,0.046),
+            mats["moss"],coll,24,16
         )
-
-    # The cream chest bib is a broad, shallow organic plane, not dangling pointed tufts.
-    bib = ellipsoid(
-        "Thornhelm | throat and chest bib",
-        (0, 1.485, 0.800), (0.175, 0.255, 0.105),
-        mats["coat_light"], coll, 40, 28, rotation=(math.radians(18), 0, 0)
+    for index,z in enumerate((-0.48,-0.12,0.24)):
+        ellipsoid(
+            "Thornhelm | dorsal moss island " + str(index),
+            (0,1.77 if z>0 else 1.69,z),(0.032,0.016,0.050),
+            mats["moss"],coll,24,16
+        )
+    bib=ellipsoid(
+        "Thornhelm | throat bib",
+        (0,1.475,0.805),(0.155,0.205,0.095),
+        mats["coat_light"],coll,36,24,rotation=(math.radians(22),0,0)
     )
-    bib["anatomy_role"] = "soft chest fur transition"
+    bib["anatomy_role"]="shallow throat fur transition"
 
 
 
 def add_tail(mats, coll):
     tube_mesh(
         "Thornhelm | short deer tail",
-        [(0, 1.30, -0.92), (0, 1.27, -1.07), (0, 1.21, -1.16)],
-        [0.060, 0.042, 0.014], mats["coat_light"], coll, sides=12
+        [(0, 1.34, -0.94), (0, 1.27, -1.08), (0, 1.20, -1.17)],
+        [0.050, 0.034, 0.010], mats["coat"], coll, sides=12
     )
 
 
@@ -783,7 +780,7 @@ def make_presentation(mats, presentation):
     world = bpy.data.worlds.new("Thornhelm | forest studio world")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.045, 0.075, 0.055, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.58
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.32
     bpy.context.scene.world = world
 
     def area_light(name, loc, power, color, size, target):
@@ -798,10 +795,10 @@ def make_presentation(mats, presentation):
         obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
         return obj
 
-    area_light("Key | broad warm canopy", (4.5, 6.5, 4.0), 1450, (1.0, 0.84, 0.68), 6.5, (0, 1.4, 0.3))
-    area_light("Fill | cool forest bounce", (-4.0, 3.6, 2.0), 950, (0.62, 0.78, 0.70), 5.5, (0, 1.4, 0.2))
-    area_light("Rim | filtered leaf edge", (0.0, 5.0, -4.5), 1550, (0.72, 0.84, 0.66), 4.5, (0, 1.6, 0.0))
-    area_light("Face | low soft catch", (0.0, 2.8, 5.5), 180, (1.0, 0.90, 0.78), 3.0, (0, 2.0, 1.2))
+    area_light("Key | broad warm canopy", (4.5, 6.5, 4.0), 900, (1.0, 0.84, 0.68), 6.5, (0, 1.4, 0.3))
+    area_light("Fill | cool forest bounce", (-4.0, 3.6, 2.0), 520, (0.62, 0.78, 0.70), 5.5, (0, 1.4, 0.2))
+    area_light("Rim | filtered leaf edge", (0.0, 5.0, -4.5), 900, (0.72, 0.84, 0.66), 4.5, (0, 1.6, 0.0))
+    area_light("Face | low soft catch", (0.0, 2.8, 5.5), 95, (1.0, 0.90, 0.78), 3.0, (0, 2.0, 1.2))
 
 
 def aim_camera(camera, target):
@@ -958,6 +955,13 @@ def build_atlas_export_mesh(model, output):
         material_slot.node_tree.links.new(image_node.outputs["Color"], shader.inputs["Base Color"])
         textured_material_count += 1
 
+    decimate = export_mesh.modifiers.new("LOD0 budget reduction", "DECIMATE")
+    decimate.decimate_type = "COLLAPSE"
+    decimate.ratio = 0.24
+    decimate.use_collapse_triangulate = True
+    bpy.context.view_layer.objects.active = export_mesh
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+
     scene.render.engine = previous_engine
     export_mesh.hide_render = True
     export_mesh.hide_set(True)
@@ -984,8 +988,8 @@ def main():
     presentation = collection("REVIEW | STUDIO")
 
     mats = {
-        "coat": material("THORNHELM | deep chestnut fur", (0.22, 0.10, 0.045), 0.86),
-        "coat_light": material("THORNHELM | warm tawny coat", (0.43, 0.285, 0.15), 0.84),
+        "coat": material("THORNHELM | deep chestnut fur", (0.105, 0.038, 0.014), 0.88),
+        "coat_light": material("THORNHELM | warm tawny coat", (0.30, 0.165, 0.075), 0.86),
         "bark": material("THORNHELM | aged root bark", (0.14, 0.075, 0.035), 0.92),
         "bark_light": material("THORNHELM | bark ridges", (0.26, 0.15, 0.075), 0.90),
         "moss": material("THORNHELM | deep moss", (0.10, 0.19, 0.065), 0.86),
@@ -1004,16 +1008,16 @@ def main():
     }
 
     configure_natural_surface(
-        mats["coat"], (0.085, 0.031, 0.012), (0.31, 0.15, 0.060),
-        noise_scale=24.0, detail=5.0, bump_strength=0.18,
-        bump_distance=0.012, mapping_scale=(2.0, 0.75, 8.0),
-        roughness=0.84, sheen=0.28, subsurface=0.025
+        mats["coat"], (0.035, 0.010, 0.004), (0.185, 0.070, 0.024),
+        noise_scale=16.0, detail=4.0, bump_strength=0.075,
+        bump_distance=0.006, mapping_scale=(1.1, 1.0, 1.8),
+        roughness=0.88, sheen=0.30, subsurface=0.018
     )
     configure_natural_surface(
-        mats["coat_light"], (0.19, 0.095, 0.035), (0.54, 0.37, 0.19),
-        noise_scale=30.0, detail=4.5, bump_strength=0.14,
-        bump_distance=0.010, mapping_scale=(2.2, 0.8, 8.0),
-        roughness=0.86, sheen=0.24, subsurface=0.02
+        mats["coat_light"], (0.12, 0.045, 0.015), (0.34, 0.19, 0.080),
+        noise_scale=20.0, detail=4.0, bump_strength=0.065,
+        bump_distance=0.005, mapping_scale=(1.2, 1.0, 1.8),
+        roughness=0.87, sheen=0.24, subsurface=0.015
     )
     configure_natural_surface(
         mats["bark"], (0.055, 0.022, 0.009), (0.22, 0.105, 0.038),
@@ -1031,9 +1035,9 @@ def main():
         bump_distance=0.012, roughness=0.88
     )
     configure_natural_surface(
-        mats["antler"], (0.09, 0.045, 0.018), (0.34, 0.22, 0.11),
-        noise_scale=27.0, detail=4.0, bump_strength=0.15,
-        bump_distance=0.010, roughness=0.82
+        mats["antler"], (0.045, 0.020, 0.006), (0.23, 0.12, 0.045),
+        noise_scale=18.0, detail=5.0, bump_strength=0.19,
+        bump_distance=0.012, roughness=0.86
     )
     configure_natural_surface(
         mats["hoof"], (0.018, 0.010, 0.005), (0.10, 0.065, 0.034),
@@ -1149,7 +1153,7 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "stage": "PART_2_UNIFIED_BODY_AND_TEXTURE_BAKE",
+        "stage": "PART_2_ANATOMY_CROWN_AND_LOD0_REFINEMENT",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1170,6 +1174,7 @@ def main():
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF",
         },
         "texture_atlas": atlas_info,
+        "lod0_triangle_target": {"min": 25000, "max": 45000, "reduction_ratio": 0.24},
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
         "renders": [
             "thornhelm_blockout_hero.png",
@@ -1183,7 +1188,8 @@ def main():
             "four cloven hooves",
             "UV-unwrapped export duplicate with 2K baked base-colour atlas",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
-            "asymmetric branching living-wood antler crown",
+            "asymmetric branching living-wood antler crown with secondary branchlets",
+            "contour-following shoulder root mantle",
             "localised shoulder bark plates, root veins and moss islands",
             "short deer tail and throat fur forms",
         ],
@@ -1194,7 +1200,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Unified body and baked base-colour atlas review candidate. It is not final sculpt, retopology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
+        "quality_note": "Anatomy, antler and LOD0 refinement candidate with baked 2K base colour. It is not final sculpt, hand-authored topology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
