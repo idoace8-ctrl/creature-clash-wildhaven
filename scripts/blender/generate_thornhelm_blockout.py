@@ -391,6 +391,11 @@ def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
     coll.objects.link(obj)
     for poly in obj.data.polygons:
         poly.use_smooth=True
+    smooth = obj.modifiers.new("Rounded natural keratin profile", "SUBSURF")
+    smooth.levels = 1
+    smooth.render_levels = 1
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
     return obj
 
 
@@ -401,13 +406,13 @@ def make_core(mats, coll):
     torso_stations=[
         (-1.15,1.23,0.035,0.055),
         (-1.00,1.29,0.195,0.190),
-        (-0.80,1.33,0.295,0.285),
-        (-0.58,1.36,0.320,0.315),
-        (-0.35,1.38,0.292,0.285),
-        (-0.12,1.39,0.270,0.270),
-        ( 0.12,1.41,0.310,0.335),
-        ( 0.38,1.45,0.350,0.405),
-        ( 0.58,1.47,0.335,0.385),
+        (-0.80,1.33,0.275,0.270),
+        (-0.58,1.36,0.315,0.310),
+        (-0.35,1.39,0.285,0.275),
+        (-0.12,1.40,0.245,0.245),
+        ( 0.12,1.42,0.315,0.345),
+        ( 0.38,1.46,0.385,0.430),
+        ( 0.58,1.48,0.365,0.405),
         ( 0.76,1.45,0.240,0.295),
         ( 0.91,1.41,0.125,0.160),
         ( 0.99,1.38,0.022,0.045),
@@ -550,8 +555,8 @@ def make_leg(name, side, hind, mats, coll):
     for toe_side in (-1, 1):
         hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
-            (x + toe_side * 0.049, 0.0, hoof_z),
-            (0.080, 0.104, 0.180),
+            (x + toe_side * 0.043, 0.0, hoof_z),
+            (0.070, 0.082, 0.150),
             mats["hoof"], coll, forward=1
         )
 
@@ -728,27 +733,27 @@ def add_face(mats, coll):
     for side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + str(side) + " recessed orbital rim",
-            (side*0.162,2.122,1.302),(0.026,0.035,0.030),
+            (side*0.139,2.122,1.302),(0.020,0.029,0.025),
             mats["face_shadow"],coll,36,24
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " visible amber eye",
-            (side*0.180,2.123,1.304),(0.0095,0.020,0.015),
+            (side*0.151,2.123,1.304),(0.0075,0.016,0.012),
             mats["eye_white"],coll,32,20
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " amber iris",
-            (side*0.188,2.123,1.306),(0.0055,0.013,0.011),
+            (side*0.157,2.123,1.306),(0.0045,0.011,0.009),
             mats["eye"],coll,28,18
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " narrow pupil",
-            (side*0.193,2.123,1.306),(0.0028,0.008,0.006),
+            (side*0.161,2.123,1.306),(0.0024,0.0065,0.005),
             mats["pupil"],coll,20,12
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " soft eye catchlight",
-            (side*0.196,2.131,1.311),(0.0018,0.0035,0.0028),
+            (side*0.163,2.131,1.311),(0.0014,0.0028,0.0022),
             mats["eye_glint"],coll,16,10
         )
         tube_mesh(
@@ -801,8 +806,46 @@ def add_face(mats, coll):
 
 
 def add_bark_and_moss(mats, coll):
-    """Decorative bark grain is withheld until the primary stag anatomy is accepted."""
-    return
+    # Thin root veins follow the shoulder contour; no detached vertical armour slabs.
+    for side in (-1, 1):
+        tube_mesh(
+            "Thornhelm | " + str(side) + " shoulder root vein",
+            [(side * 0.405, 1.66, 0.48),
+             (side * 0.430, 1.54, 0.43),
+             (side * 0.410, 1.42, 0.37),
+             (side * 0.365, 1.31, 0.31)],
+            [0.018, 0.014, 0.009, 0.0015],
+            mats["bark"], coll, sides=10, steps_per_segment=8
+        )
+        tube_mesh(
+            "Thornhelm | " + str(side) + " fine root filament",
+            [(side * 0.416, 1.61, 0.49),
+             (side * 0.445, 1.49, 0.43),
+             (side * 0.397, 1.37, 0.34)],
+            [0.006, 0.004, 0.001],
+            mats["bark_light"], coll, sides=6, steps_per_segment=6
+        )
+        ellipsoid(
+            "Thornhelm | sheltered moss seam " + str(side),
+            (side * 0.390, 1.555, 0.405),
+            (0.018, 0.010, 0.018), mats["moss"], coll, 20, 12
+        )
+
+    # Subtle pale rump marking, kept low contrast and integrated into the rear coat.
+    ellipsoid(
+        "Thornhelm | pale rump marking",
+        (0, 1.395, -1.005), (0.175, 0.095, 0.060),
+        mats["coat_light"], coll, 36, 22
+    )
+
+    # Soft throat bib follows the neck-to-chest slope rather than hanging as spikes.
+    ellipsoid(
+        "Thornhelm | throat coat transition",
+        (0, 1.505, 0.765), (0.125, 0.185, 0.070),
+        mats["coat_light"], coll, 36, 24,
+        rotation=(math.radians(16), 0, 0)
+    )
+
 
 
 def add_tail(mats, coll):
@@ -1178,6 +1221,15 @@ def main():
     )
 
     core = make_core(mats, model)
+    muscle_masses = make_muscle_masses(mats, model)
+    bpy.ops.object.select_all(action="DESELECT")
+    core.select_set(True)
+    for mass in muscle_masses:
+        mass.select_set(True)
+    bpy.context.view_layer.objects.active = core
+    bpy.ops.object.join()
+    core = bpy.context.object
+    core.name = "Thornhelm | torso with integrated scapula and gluteal masses"
     legs = []
     for hind, region in ((False, "front"), (True, "rear")):
         for side in (-1, 1):
