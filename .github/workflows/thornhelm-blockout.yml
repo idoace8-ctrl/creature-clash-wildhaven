@@ -111,11 +111,13 @@ jobs:
           assert base_color_texture_count >= 8, "Missing packed base-colour texture bindings"
           assert normal_texture_count >= 8, "Missing packed tangent-normal texture bindings"
 
-          assert manifest["stage"] == "PART_3_SHOULDER_FACE_EAR_REFINEMENT"
+          assert manifest["stage"] == "PART_3_ATHLETIC_CERVID_REFINEMENT"
+          assert manifest["pipeline_version"] == "V13_ATHLETIC_CERVID_SILHOUETTE_HOOF_REFINEMENT"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
           assert manifest["material_count"] >= 8, "Missing planned material separation"
+          assert manifest["anatomy_orientation"]["hooves_forward_axis"] == "+Z"
           assert manifest["glb"]["valid_magic"] is True
 
           print("Thornhelm blockout validation passed")
@@ -139,7 +141,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-organic-face-v12
+          name: wildhaven-thornhelm-athletic-stag-v13
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
