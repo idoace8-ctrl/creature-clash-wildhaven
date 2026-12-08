@@ -72,21 +72,18 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          files = [
-              Path("src/creatures/AquorisAsset.ts"),
-              Path("src/creatures/PyroclawAsset.ts"),
-              Path("src/creatures/ZephyraCompanion.ts"),
-          ]
+          # Aquoris and Pyroclaw were retired from the playable package.
+          # Keep the loader compatibility patch scoped to the remaining creature.
+          path = Path("src/creatures/ZephyraCompanion.ts")
           old = "SceneLoader.LoadAssetContainerAsync(ASSET_URL, scene)"
           new = "SceneLoader.LoadAssetContainerAsync('', ASSET_URL, scene)"
-          for path in files:
-              source = path.read_text()
-              if old in source:
-                  path.write_text(source.replace(old, new))
-              elif new not in source:
-                  raise SystemExit(f"Unexpected Babylon loader call in {path}; expected old or already-patched form.")
+          source = path.read_text()
+          if old in source:
+              path.write_text(source.replace(old, new))
+          elif new not in source:
+              raise SystemExit(f"Unexpected Babylon loader call in {path}; expected old or already-patched form.")
 
-          Path("src/vite-env.d.ts").write_text(chr(10).join(["/// <reference types=\"vite/client\" />", ""]))
+          Path("src/vite-env.d.ts").write_text(chr(10).join(['/// <reference types="vite/client" />', ""]))
           PY
 
       - name: Integrate the accepted Zephyra V7 model and animation runtime
