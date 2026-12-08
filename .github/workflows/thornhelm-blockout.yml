@@ -41,11 +41,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p cloud_output/thornhelm-blockout
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
             "https://grab3d.com/dl/deer/deer.glb" -o "$RUNNER_TEMP/thornhelm-source-deer.glb"
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
             "https://grab3d.com/dl/deer/LICENSE.txt" -o cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
             "https://grab3d.com/dl/deer/manifest.json" -o cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
           test "$(stat -c%s "$RUNNER_TEMP/thornhelm-source-deer.glb")" -gt 1000000
           grep -q "CC0 1.0 Universal" cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
@@ -68,8 +68,9 @@ jobs:
           set -euo pipefail
           mkdir -p cloud_output/thornhelm-blockout
           blender --background --factory-startup --python-exit-code 1 \
-            --python scripts/blender/generate_thornhelm_blockout.py -- \
-            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8
+            --python scripts/blender/generate_thornhelm_from_cc0_base.py -- \
+            --source-glb "$RUNNER_TEMP/thornhelm-source-deer.glb" \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
       - name: Validate GLB, Blender source and visual review outputs
         run: |
