@@ -122,8 +122,8 @@ jobs:
           assert base_textures >= 1, "Missing original base-colour texture"
           assert normal_textures >= 1, "Missing original tangent-normal texture"
 
-          assert manifest["pipeline_version"] == "V17_CC0_HIGH_DETAIL_DEER_BASE_AND_NATURE_GUARDIAN"
-          assert manifest["stage"] == "PART_6_HIGH_DETAIL_CC0_DEER_BASE"
+          assert manifest["pipeline_version"] == "V18_DORSAL_MANTLE_AND_ANTLER_ROOT_INTEGRATION"
+          assert manifest["stage"] == "PART_7_INTEGRATED_NATURE_GUARDIAN_VISUAL_REVIEW"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_asset"]["license"] == "CC0-1.0"
           assert manifest["source_asset"]["static_no_rig"] is True
@@ -153,13 +153,13 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/v17"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/v18"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V17_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V17_hero_preview.png"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V18_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V18_hero_preview.png"
           # One compressed ZIP preserves the editable .blend, optimized GLB, packed source
           # textures, four review views, manifest, licence and AI-origin disclosure.
-          zip -qr "$ARCHIVE_DIR/Thornhelm_V17_Working_Backup.zip" cloud_output/thornhelm-blockout
+          zip -qr "$ARCHIVE_DIR/Thornhelm_V18_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -167,7 +167,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Development archive already contains this exact version."
           else
-            git commit -m "Archive validated Thornhelm V17 Blender source and review package"
+            git commit -m "Archive validated Thornhelm V18 Blender source and review package"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
@@ -175,7 +175,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-cc0-realistic-deer-v17
+          name: wildhaven-thornhelm-dorsal-guardian-v18
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
