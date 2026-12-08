@@ -1,0 +1,680 @@
+#!/usr/bin/env python3
+"""Thornhelm original cervid blockout generator.
+
+Run with Blender 4.x:
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/blender/generate_thornhelm_blockout.py -- \
+    --output-dir cloud_output/thornhelm-blockout
+
+This generates an editable Blender scene, a review GLB, four review renders and a
+machine-readable manifest. It is an anatomy/silhouette blockout, not final sculpt,
+texture, rig, animation or game integration.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+random.seed(8122026)
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--render-scale", type=float, default=1.0)
+    return parser.parse_args(argv)
+
+
+def collection(name):
+    result = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(result)
+    return result
+
+
+def material(name, color, roughness=0.75, metallic=0.0, emission=None, emission_strength=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1.0)
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metallic
+    if emission:
+        socket = "Emission Color" if "Emission Color" in shader.inputs else "Emission"
+        shader.inputs[socket].default_value = (*emission, 1.0)
+        shader.inputs["Emission Strength"].default_value = emission_strength
+    return mat
+
+
+def assign(obj, mat):
+    obj.data.materials.append(mat)
+    return obj
+
+
+def smooth(obj):
+    if obj.type == "MESH":
+        for face in obj.data.polygons:
+            face.use_smooth = True
+    return obj
+
+
+def ellipsoid(name, loc, scale, mat, coll, segments=40, rings=28, rotation=None):
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=segments, ring_count=rings, radius=1.0, location=loc
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    if rotation:
+        obj.rotation_euler = rotation
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    assign(smooth(obj), mat)
+    for old in list(obj.users_collection):
+        old.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def ico(name, loc, scale, mat, coll, subdivisions=2):
+    bpy.ops.mesh.primitive_ico_sphere_add(
+        subdivisions=subdivisions, radius=1.0, location=loc
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    assign(obj, mat)
+    for old in list(obj.users_collection):
+        old.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def rounded_hoof(name, loc, scale, mat, coll):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bevel = obj.modifiers.new("Hoof worn edge", "BEVEL")
+    bevel.width = 0.035
+    bevel.segments = 3
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    assign(smooth(obj), mat)
+    for old in list(obj.users_collection):
+        old.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def tube_mesh(name, points, radii, mat, coll, sides=12, steps_per_segment=5):
+    """Create an organic tapered tube along a polyline using interpolated rings."""
+    pts = [Vector(p) for p in points]
+    if len(pts) < 2:
+        raise ValueError(f"{name}: tube needs at least two points")
+    if len(radii) != len(pts):
+        raise ValueError(f"{name}: radii count must match point count")
+
+    samples = []
+    for seg in range(len(pts) - 1):
+        p0 = pts[max(0, seg - 1)]
+        p1 = pts[seg]
+        p2 = pts[seg + 1]
+        p3 = pts[min(len(pts) - 1, seg + 2)]
+        for step in range(steps_per_segment):
+            t = step / steps_per_segment
+            t2, t3 = t * t, t * t * t
+            p = 0.5 * (
+                (2 * p1) + (-p0 + p2) * t
+                + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                + (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+            )
+            r = radii[seg] * (1.0 - t) + radii[seg + 1] * t
+            samples.append((p, max(0.002, r)))
+    samples.append((pts[-1], max(0.002, radii[-1])))
+
+    verts, faces = [], []
+    previous_side = None
+    for index, (center, radius) in enumerate(samples):
+        if index == 0:
+            tangent = samples[1][0] - center
+        elif index == len(samples) - 1:
+            tangent = center - samples[index - 1][0]
+        else:
+            tangent = samples[index + 1][0] - samples[index - 1][0]
+        tangent.normalize()
+        helper = Vector((0, 0, 1))
+        if abs(tangent.dot(helper)) > 0.92:
+            helper = Vector((0, 1, 0))
+        side = tangent.cross(helper).normalized()
+        if previous_side is not None and side.dot(previous_side) < 0:
+            side.negate()
+        up = tangent.cross(side).normalized()
+        previous_side = side
+        for ring in range(sides):
+            angle = math.tau * ring / sides
+            point = center + side * (math.cos(angle) * radius) + up * (math.sin(angle) * radius)
+            verts.append(tuple(point))
+
+    for row in range(len(samples) - 1):
+        for col in range(sides):
+            a = row * sides + col
+            b = row * sides + (col + 1) % sides
+            c = (row + 1) * sides + (col + 1) % sides
+            d = (row + 1) * sides + col
+            faces.append((a, b, c, d))
+    faces.append(tuple(range(sides - 1, -1, -1)))
+    last = (len(samples) - 1) * sides
+    faces.append(tuple(last + i for i in range(sides)))
+
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    coll.objects.link(obj)
+    return smooth(obj)
+
+
+def leaf_mesh(name, base, tip, width, mat, coll):
+    start, end = Vector(base), Vector(tip)
+    axis = (end - start).normalized()
+    helper = Vector((0, 1, 0))
+    if abs(axis.dot(helper)) > 0.9:
+        helper = Vector((1, 0, 0))
+    side = axis.cross(helper).normalized()
+    normal = axis.cross(side).normalized()
+    verts, faces = [], []
+    rows = 9
+    for row in range(rows):
+        t = row / (rows - 1)
+        center = start.lerp(end, t) + normal * (math.sin(math.pi * t) * width * 0.12)
+        half = max(0.006, width * (math.sin(math.pi * t) ** 0.8))
+        verts.extend([
+            tuple(center - side * half),
+            tuple(center + side * half),
+            tuple(center + normal * (half * 0.14)),
+        ])
+    for row in range(rows - 1):
+        a = row * 3
+        b = a + 3
+        faces.append((a, b, b + 2, a + 2))
+        faces.append((a + 2, b + 2, b + 1, a + 1))
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    coll.objects.link(obj)
+    return obj
+
+
+def make_core(mats, coll):
+    """Build and voxel-unify the torso, chest, shoulder, neck and skull masses."""
+    parts = []
+    parts.append(ellipsoid("Core | ribcage", (0, 1.26, -0.02), (0.43, 0.47, 0.88), mats["coat"], coll))
+    parts.append(ellipsoid("Core | chest", (0, 1.34, 0.53), (0.48, 0.49, 0.52), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | croup", (0, 1.25, -0.66), (0.41, 0.43, 0.52), mats["coat"], coll))
+    parts.append(ellipsoid("Core | withers", (0, 1.48, 0.25), (0.47, 0.36, 0.42), mats["coat"], coll))
+    parts.append(ellipsoid("Core | neck", (0, 1.78, 0.92), (0.31, 0.58, 0.40), mats["coat"], coll, rotation=(math.radians(-18), 0, 0)))
+    parts.append(ellipsoid("Core | skull", (0, 2.15, 1.33), (0.30, 0.34, 0.34), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | muzzle bridge", (0, 2.02, 1.62), (0.205, 0.19, 0.39), mats["coat_light"], coll, rotation=(math.radians(12), 0, 0)))
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    core = bpy.context.object
+    core.name = "Thornhelm | unified organic body blockout"
+    core.data.name = "Thornhelm_Core_Body_Mesh"
+
+    remesh = core.modifiers.new("Unified organic anatomy", "REMESH")
+    remesh.mode = "VOXEL"
+    remesh.voxel_size = 0.028
+    bpy.context.view_layer.objects.active = core
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+    polish = core.modifiers.new("Soft anatomy transitions", "SMOOTH")
+    polish.factor = 1.15
+    polish.iterations = 5
+    bpy.ops.object.modifier_apply(modifier=polish.name)
+    subdiv = core.modifiers.new("Silhouette refinement", "SUBSURF")
+    subdiv.levels = 1
+    subdiv.render_levels = 1
+    bpy.ops.object.modifier_apply(modifier=subdiv.name)
+    for poly in core.data.polygons:
+        poly.use_smooth = True
+    return core
+
+
+def make_leg(name, side, hind, mats, coll):
+    x = side * (0.30 if hind else 0.31)
+    if hind:
+        points = [
+            (x * 0.92, 1.34, -0.68),
+            (x, 1.08, -0.56),
+            (x * 1.04, 0.78, -0.59),
+            (x * 1.02, 0.54, -0.72),
+            (x, 0.23, -0.66),
+        ]
+        radii = [0.205, 0.205, 0.135, 0.078, 0.060]
+        hoof_z = -0.60
+    else:
+        points = [
+            (x * 0.90, 1.43, 0.48),
+            (x, 1.12, 0.57),
+            (x, 0.82, 0.64),
+            (x, 0.55, 0.76),
+            (x, 0.22, 0.82),
+        ]
+        radii = [0.175, 0.145, 0.108, 0.075, 0.060]
+        hoof_z = 0.87
+
+    leg = tube_mesh(
+        "Thornhelm | " + name + " limb",
+        points, radii, mats["coat"], coll, sides=16, steps_per_segment=7
+    )
+    leg["anatomy_role"] = "hind limb" if hind else "fore limb"
+    # Two distinct keratin halves create a readable cloven hoof from front and side.
+    for toe_side in (-1, 1):
+        rounded_hoof(
+            "Thornhelm | " + name + " cloven hoof " + str(toe_side),
+            (x + toe_side * 0.047, 0.105, hoof_z + 0.035),
+            (0.105, 0.18, 0.22),
+            mats["hoof"], coll
+        )
+    return leg
+
+
+def build_antlers(mats, coll):
+    """Asymmetric but balanced Crown of the First Grove."""
+    for side in (-1, 1):
+        s = side
+        prefix = "Left" if side < 0 else "Right"
+        beam = [
+            (s * 0.20, 2.39, 1.34),
+            (s * 0.34, 2.54, 1.34),
+            (s * 0.57, 2.62, 1.31),
+            (s * 0.76, 2.78, 1.29),
+            (s * 0.83, 3.00, 1.26),
+        ]
+        tube_mesh(
+            "Thornhelm | " + prefix + " primary living antler beam",
+            beam, [0.105, 0.092, 0.072, 0.047, 0.012],
+            mats["antler"], coll, sides=14, steps_per_segment=6
+        )
+        branches = [
+            (
+                [(s * 0.43, 2.57, 1.34), (s * 0.43, 2.76, 1.31), (s * 0.37, 2.94, 1.26)],
+                [0.060, 0.040, 0.009],
+            ),
+            (
+                [(s * 0.61, 2.66, 1.31), (s * 0.66, 2.86, 1.28), (s * 0.60, 3.02, 1.22)],
+                [0.050, 0.032, 0.008],
+            ),
+            (
+                [(s * 0.72, 2.75, 1.29), (s * 0.89, 2.83, 1.27), (s * 0.98, 2.98, 1.22)],
+                [0.044, 0.027, 0.007],
+            ),
+        ]
+        for index, (points, radii) in enumerate(branches):
+            # One extra fork on the right creates authored asymmetry while preserving balance.
+            tube_mesh(
+                "Thornhelm | " + prefix + " antler tine " + str(index + 1),
+                points, radii, mats["antler"], coll, sides=10, steps_per_segment=5
+            )
+        if side > 0:
+            tube_mesh(
+                "Thornhelm | right crown split tine",
+                [(0.56, 2.66, 1.31), (0.52, 2.79, 1.42), (0.56, 2.93, 1.48)],
+                [0.036, 0.022, 0.006], mats["antler"], coll, sides=10
+            )
+        # Small living buds at selected forks; the antler silhouette remains primary.
+        leaf_mesh(
+            "Thornhelm | " + prefix + " antler bud",
+            (s * 0.60, 2.89, 1.30),
+            (s * 0.55, 3.02, 1.34),
+            0.055, mats["leaf"], coll
+        )
+
+
+def add_face(mats, coll):
+    # Deep orbital surrounds, amber eyes, pupils and subtle catchlights.
+    for side in (-1, 1):
+        x = side * 0.245
+        ellipsoid("Thornhelm | " + str(side) + " eye socket",
+                  (x, 2.205, 1.535), (0.095, 0.105, 0.055),
+                  mats["face_shadow"], coll, 28, 18)
+        ellipsoid("Thornhelm | " + str(side) + " amber iris",
+                  (x + side * 0.008, 2.207, 1.579), (0.060, 0.066, 0.034),
+                  mats["eye"], coll, 28, 18)
+        ellipsoid("Thornhelm | " + str(side) + " pupil",
+                  (x + side * 0.008, 2.207, 1.607), (0.022, 0.041, 0.013),
+                  mats["pupil"], coll, 20, 12)
+        ellipsoid("Thornhelm | " + str(side) + " eye glint",
+                  (x - 0.012, 2.232, 1.618), (0.013, 0.014, 0.008),
+                  mats["eye_glint"], coll, 16, 10)
+
+        # Long, flattened deer ear emerging behind the antler base.
+        ear_points = [
+            (side * 0.23, 2.30, 1.16),
+            (side * 0.39, 2.39, 1.08),
+            (side * 0.59, 2.45, 0.99),
+        ]
+        tube_mesh(
+            "Thornhelm | " + str(side) + " ear outer",
+            ear_points, [0.105, 0.095, 0.012],
+            mats["coat"], coll, sides=12, steps_per_segment=5
+        )
+        leaf_mesh(
+            "Thornhelm | " + str(side) + " ear inset",
+            (side * 0.31, 2.36, 1.15),
+            (side * 0.55, 2.43, 1.00),
+            0.070, mats["ear_inner"], coll
+        )
+
+    ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.972),
+              (0.155, 0.105, 0.105), mats["nose"], coll, 28, 18)
+    # Nostril dimples use small inset dark ellipsoids on each side.
+    for side in (-1, 1):
+        ellipsoid("Thornhelm | nostril " + str(side),
+                  (side * 0.083, 2.025, 2.054), (0.022, 0.017, 0.012),
+                  mats["face_shadow"], coll, 16, 10)
+
+
+def add_bark_and_moss(mats, coll):
+    # Armour is deliberately localised: shoulder and upper chest, never a shell.
+    for side in (-1, 1):
+        ico("Thornhelm | " + str(side) + " shoulder bark plate",
+            (side * 0.37, 1.54, 0.54), (0.19, 0.29, 0.42),
+            mats["bark"], coll, subdivisions=2)
+        ico("Thornhelm | " + str(side) + " upper foreleg bark",
+            (side * 0.34, 1.16, 0.66), (0.15, 0.23, 0.20),
+            mats["bark_light"], coll, subdivisions=2)
+        # Exposed root-veins run with the anatomy; no glowing neon circuit look.
+        tube_mesh(
+            "Thornhelm | " + str(side) + " shoulder root vein",
+            [(side * 0.39, 1.67, 0.79), (side * 0.43, 1.54, 0.78),
+             (side * 0.41, 1.39, 0.73), (side * 0.35, 1.28, 0.76)],
+            [0.034, 0.026, 0.018, 0.006],
+            mats["bark_light"], coll, sides=8, steps_per_segment=5
+        )
+        for j in range(3):
+            loc = (side * (0.39 + 0.03 * j), 1.69 + 0.045 * j, 0.47 - 0.16 * j)
+            ico("Thornhelm | moss cushion " + str(side) + " " + str(j),
+                loc, (0.10, 0.06, 0.13), mats["moss"], coll, subdivisions=2)
+    # Small dorsal moss islands follow the spine, not a continuous shell.
+    for index, z in enumerate((-0.52, -0.20, 0.10)):
+        ico("Thornhelm | dorsal moss island " + str(index),
+            (0, 1.68, z), (0.16, 0.045, 0.22), mats["moss_light"], coll, subdivisions=2)
+    # Chest fur tufts create a strong but natural transition into the throat.
+    for index in range(5):
+        z = 0.72 + index * 0.055
+        ellipsoid("Thornhelm | throat fur lock " + str(index),
+                  (0, 1.36 - index * 0.065, z),
+                  (0.24 - index * 0.018, 0.105, 0.13),
+                  mats["coat_light"], coll, 24, 16, rotation=(math.radians(-12), 0, 0))
+
+
+def add_tail(mats, coll):
+    tube_mesh(
+        "Thornhelm | short deer tail",
+        [(0, 1.34, -1.00), (0, 1.31, -1.18), (0, 1.22, -1.30)],
+        [0.10, 0.075, 0.025], mats["coat_light"], coll, sides=12
+    )
+    ellipsoid("Thornhelm | tail tip", (0, 1.20, -1.31),
+              (0.09, 0.08, 0.10), mats["coat_light"], coll, 20, 12)
+
+
+def make_presentation(mats, presentation):
+    # Neutral forest-studio stage for honest silhouette review, not a game environment.
+    floor = bpy.data.materials.new("Review | matte forest slate")
+    floor.diffuse_color = (0.15, 0.19, 0.16, 1)
+    floor.use_nodes = True
+    floor.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (0.15, 0.19, 0.16, 1)
+    floor.node_tree.nodes.get("Principled BSDF").inputs["Roughness"].default_value = 0.92
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, -0.025, 0))
+    ground = bpy.context.object
+    ground.name = "Presentation | matte floor"
+    assign(ground, floor)
+    for old in list(ground.users_collection):
+        old.objects.unlink(ground)
+    presentation.objects.link(ground)
+
+    world = bpy.data.worlds.new("Thornhelm | forest studio world")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.12, 0.16, 0.14, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
+    bpy.context.scene.world = world
+
+    def area_light(name, loc, power, color, size, target):
+        data = bpy.data.lights.new(name, type="AREA")
+        data.energy = power
+        data.color = color
+        data.shape = "DISK"
+        data.size = size
+        obj = bpy.data.objects.new(name, data)
+        presentation.objects.link(obj)
+        obj.location = loc
+        obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+        return obj
+
+    area_light("Key | warm canopy light", (4.5, 6.5, 4.0), 1150, (1.0, 0.82, 0.63), 5.0, (0, 1.4, 0.3))
+    area_light("Fill | cool forest bounce", (-4.0, 3.6, 2.0), 850, (0.60, 0.78, 0.72), 4.0, (0, 1.4, 0.2))
+    area_light("Rim | soft leaf edge", (0.0, 5.0, -4.5), 1300, (0.75, 0.86, 0.69), 3.5, (0, 1.6, 0.0))
+    area_light("Face | soft eye catch", (0.0, 3.0, 5.5), 230, (1.0, 0.91, 0.76), 2.0, (0, 2.0, 1.2))
+
+
+def aim_camera(camera, target):
+    camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def render_view(name, loc, target, out_path, ortho=False):
+    data = bpy.data.cameras.new(name)
+    cam = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(cam)
+    cam.location = loc
+    aim_camera(cam, target)
+    data.type = "ORTHO" if ortho else "PERSP"
+    if ortho:
+        data.ortho_scale = 4.25
+    else:
+        data.lens = 55
+    bpy.context.scene.camera = cam
+    bpy.context.scene.render.filepath = str(out_path)
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam, do_unlink=True)
+
+
+def evaluated_triangle_count(objects):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    total = 0
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        total += sum(len(poly.vertices) - 2 for poly in mesh.polygons)
+        evaluated.to_mesh_clear()
+    return total
+
+
+def main():
+    args = parse_args()
+    output = Path(args.output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for block in (bpy.data.collections,):
+        for item in list(block):
+            if item.name != "Collection":
+                block.remove(item)
+
+    model = collection("THORNHELM | MODEL BLOCKOUT")
+    presentation = collection("REVIEW | STUDIO")
+
+    mats = {
+        "coat": material("THORNHELM | chestnut coat", (0.30, 0.16, 0.095), 0.84),
+        "coat_light": material("THORNHELM | tawny and ivory coat", (0.58, 0.43, 0.27), 0.82),
+        "bark": material("THORNHELM | aged root bark", (0.16, 0.095, 0.055), 0.90),
+        "bark_light": material("THORNHELM | bark ridges", (0.30, 0.19, 0.10), 0.88),
+        "moss": material("THORNHELM | deep moss", (0.14, 0.25, 0.10), 0.78),
+        "moss_light": material("THORNHELM | sunlit moss", (0.32, 0.43, 0.16), 0.75),
+        "leaf": material("THORNHELM | young leaves", (0.42, 0.60, 0.22), 0.66),
+        "antler": material("THORNHELM | weathered living antler", (0.34, 0.22, 0.12), 0.68),
+        "hoof": material("THORNHELM | worn keratin hoof", (0.10, 0.075, 0.055), 0.67),
+        "face_shadow": material("THORNHELM | deep facial shadow", (0.055, 0.040, 0.030), 0.40),
+        "eye": material("THORNHELM | amber eye", (0.95, 0.52, 0.10), 0.23),
+        "pupil": material("THORNHELM | dark pupil", (0.018, 0.012, 0.009), 0.18),
+        "eye_glint": material("THORNHELM | eye catchlight", (1.0, 0.88, 0.62), 0.12),
+        "nose": material("THORNHELM | dark nose", (0.075, 0.052, 0.040), 0.50),
+        "ear_inner": material("THORNHELM | warm inner ear", (0.34, 0.17, 0.12), 0.78),
+    }
+
+    core = make_core(mats, model)
+    legs = []
+    for hind, region in ((False, "front"), (True, "rear")):
+        for side in (-1, 1):
+            legs.append(make_leg(region + (" L" if side < 0 else " R"), side, hind, mats, model))
+
+    add_face(mats, model)
+    add_bark_and_moss(mats, model)
+    build_antlers(mats, model)
+    add_tail(mats, model)
+
+    root = bpy.data.objects.new("Thornhelm_Root", None)
+    root.empty_display_type = "PLAIN_AXES"
+    root.empty_display_size = 0.25
+    model.objects.link(root)
+    for obj in list(model.objects):
+        if obj != root and obj.parent is None:
+            obj.parent = root
+    root["wildhaven_creature"] = "Thornhelm"
+    root["wildhaven_stage"] = "anatomy_blockout"
+    root["wildhaven_forward_axis"] = "+Z"
+    root["wildhaven_up_axis"] = "+Y"
+    root["wildhaven_scale_unit"] = "1 Blender unit = 1 metre"
+
+    make_presentation(mats, presentation)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = 1100
+    scene.render.resolution_y = 1100
+    scene.render.resolution_percentage = max(30, min(100, int(args.render_scale * 100)))
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.camera.data.lens = 55 if scene.camera else 50
+
+    # Export only character objects; presentation floor, cameras and lights stay in .blend.
+    bpy.ops.object.select_all(action="DESELECT")
+    export_objects = []
+    for obj in model.objects:
+        if obj == root:
+            continue
+        obj.select_set(True)
+        export_objects.append(obj)
+    bpy.context.view_layer.objects.active = core
+    glb_path = output / "thornhelm_blockout.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(glb_path),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+    )
+
+    blend_path = output / "thornhelm_blockout.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+
+    render_view(
+        "Review | hero three quarter",
+        (4.6, 3.35, 5.1), (0, 1.55, 0.25),
+        output / "thornhelm_blockout_hero.png",
+    )
+    render_view(
+        "Review | front orthographic",
+        (0, 2.0, 7.0), (0, 1.5, 0.20),
+        output / "thornhelm_blockout_front.png", ortho=True,
+    )
+    render_view(
+        "Review | side orthographic",
+        (7.0, 2.0, 0.0), (0, 1.5, 0.20),
+        output / "thornhelm_blockout_side.png", ortho=True,
+    )
+    render_view(
+        "Review | rear orthographic",
+        (0, 2.0, -7.0), (0, 1.5, 0.20),
+        output / "thornhelm_blockout_back.png", ortho=True,
+    )
+
+    mesh_objects = [obj for obj in export_objects if obj.type == "MESH"]
+    triangles = evaluated_triangle_count(mesh_objects)
+    manifest = {
+        "asset": "Thornhelm original anatomy blockout",
+        "stage": "PART_2_BLOCKOUT",
+        "status": "generated_review_required",
+        "not_final_art": True,
+        "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
+        "coordinate_contract": {"up": "+Y", "forward": "+Z", "unit": "metre"},
+        "expected_proportions_m": {
+            "shoulder_height": 1.55,
+            "skull_top": 2.05,
+            "antler_tip_height": 3.05,
+            "body_length": 2.35,
+            "antler_span": 1.85,
+        },
+        "mesh_object_count": len(mesh_objects),
+        "material_count": len({m.name for obj in mesh_objects for m in obj.data.materials if m}),
+        "triangle_count": triangles,
+        "glb": {
+            "file": glb_path.name,
+            "bytes": glb_path.stat().st_size,
+            "valid_magic": glb_path.read_bytes()[:4] == b"glTF",
+        },
+        "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
+        "renders": [
+            "thornhelm_blockout_hero.png",
+            "thornhelm_blockout_front.png",
+            "thornhelm_blockout_side.png",
+            "thornhelm_blockout_back.png",
+        ],
+        "included_features": [
+            "unified torso/chest/withers/croup/neck/skull/muzzle body mass",
+            "four tapered deer limbs with joint transitions",
+            "four cloven hooves",
+            "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
+            "asymmetric branching living-wood antler crown",
+            "localised shoulder bark plates, root veins and moss islands",
+            "short deer tail and throat fur forms",
+        ],
+        "excluded_features": [
+            "final sculpt and hand-painted textures",
+            "final UV atlas and baked normal/roughness maps",
+            "deformation rig and animation clips",
+            "gameplay abilities and final VFX",
+            "final PC/mobile LOD export and runtime integration",
+        ],
+        "quality_note": "This is a geometry and proportion review candidate; do not mark Part 2 complete until front/side/back/hero visual review and anatomy corrections pass.",
+        "blender_version": bpy.app.version_string,
+    }
+    manifest_path = output / "thornhelm_blockout_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    print("THORNHELM_BLOCKOUT_MANIFEST=" + str(manifest_path))
+    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
