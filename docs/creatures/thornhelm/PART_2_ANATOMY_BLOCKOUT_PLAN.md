@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** Generator and isolated CI workflow authored; first Blender run under validation  
+**Status:** V6 unified-anatomy and texture-atlas pipeline authored; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -152,3 +152,48 @@ Changes authored for the fifth candidate:
 **Important:** Procedural shader detail inside Blender is not automatically a finished GLB texture set. The glTF export must be checked for supported image-based textures, UVs and material fidelity. If the export drops procedural detail, a separate UV / bake / texture-atlas stage must be completed before any gameplay integration.
 
 The fifth candidate has not been visually accepted until the new render package and GLB material output are inspected. Do not mark the model final, do not add it to `main`, and do not deploy it from this branch yet.
+
+
+## 12. Fifth visual review — rejection and measured findings
+
+The fifth candidate completed Blender generation and structural validation. Its manifest reported 76 mesh objects, 16 material groups and 605,216 triangles. The GLB contained 16 material definitions but **zero embedded images and zero texture references**. The fifth candidate is therefore not a usable textured game asset.
+
+Visual review of hero, front and side views rejected the candidate for the following reasons:
+
+- The torso and limb masses still read as separate sculptural pieces; the upper limb ends are visibly abrupt.
+- The eye assembly projects from the skull and gives a toy-like expression.
+- The shoulder root growth reads as detached bark armour.
+- The throat tufts look like pointed dangling ornaments rather than fur.
+- The ears are too broad and paddle-like in the hero view.
+- Hooves still have an overly block-shaped silhouette.
+- Procedural Blender shader detail does not survive the GLB export as image textures.
+
+**Decision:** do not accept V5, do not rig it, and do not deploy it. The next iteration must correct the large forms before adding more decorative detail.
+
+## 13. Sixth production pass — unified silhouette and base-colour atlas
+
+The sixth candidate changes the build/export method rather than applying another layer of surface noise:
+
+1. Fuse the ribcage, shoulders, pelvis, neck and four limbs into a single voxel-remeshed body silhouette. The editable source components remain available in the Blender source scene.
+2. Relax the fused mesh so shoulder, elbow, knee and hock transitions do not terminate as visibly separate tube ends.
+3. Reduce eye size and projection; place the eye assembly laterally and deeper into the skull.
+4. Reduce ear width and remove the dangling pointed throat tufts. Keep living-wood growth narrow and contour-following instead of using detached plate-like pads.
+5. Produce a separate export mesh, smart-unwrap it, and bake the procedural base colour into a 2K PNG atlas.
+6. Connect the baked image to the exported material nodes and require the GLB to contain image and base-colour texture references.
+7. Keep the source Blender materials procedural and component-editable; the atlas-ready export copy is separate.
+
+The new workflow validation must fail when the GLB has no embedded image, even if its mesh and material JSON are otherwise structurally valid.
+
+**V6 acceptance remains visual and technical, not automatic.** Inspect the hero, front, side and rear images. Inspect the baked atlas for seams, UV overlap and obvious stretch. Confirm that the GLB actually references the embedded image, and check its imported appearance in the target Babylon runtime before considering it gameplay-ready.
+
+## 14. Outstanding production work after V6
+
+- Hand-sculpted anatomical refinement and topology cleanup.
+- Explicit retopology and target LOD0 reduction; the previous 605k-triangle candidate was far above the 25–45k companion target.
+- Baked tangent-space normal and roughness/ORM maps.
+- Hand-painted fur/bark/moss masks and controlled colour breakup.
+- Correct hoof silhouette, dewclaws and final antler branch profile.
+- Deformation skeleton, skin weights, idle/walk/run/turn/impact/bond clips.
+- PC/mobile LODs, material consolidation and Babylon import/runtime test.
+
+Do not mark any of these milestones complete merely because the V6 generator or its CI workflow succeeds.
