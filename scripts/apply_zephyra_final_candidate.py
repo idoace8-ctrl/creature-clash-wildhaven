@@ -10,6 +10,8 @@ import shutil
 import struct
 from pathlib import Path
 
+from prune_legacy_creatures import prune_legacy_creatures
+
 
 def read_glb(path: Path) -> dict:
     data = path.read_bytes()
@@ -222,6 +224,7 @@ def main() -> None:
             shutil.copy2(attribution_source, destination / "ATTRIBUTION.txt")
 
     runtime_changes = patch_runtime(source_root / "src/creatures/ZephyraCompanion.ts")
+    legacy_cleanup_changes = prune_legacy_creatures(source_root)
     final_test = art_root / "ci/foundation-overlays/zephyra-final.test.mjs"
     test_destination = source_root / "tests/zephyra-glb.test.mjs"
     test_destination.parent.mkdir(parents=True, exist_ok=True)
@@ -243,6 +246,8 @@ def main() -> None:
         "mobile_embedded_images": len(mobile.get("images", [])),
         "pc_embedded_images": len(pc.get("images", [])),
         "runtime_changes": runtime_changes,
+        "legacy_creature_cleanup": legacy_cleanup_changes,
+        "active_creature_count": 1,
         "asset_copied_to_source_and_vite_public": True,
         "animation_completion": "Babylon AnimationGroup.onAnimationEndObservable",
         "live_deployment": False,
