@@ -105,7 +105,7 @@ jobs:
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
 
-          assert manifest["stage"] == "PART_2_ANATOMY_CROWN_AND_LOD0_REFINEMENT"
+          assert manifest["stage"] == "PART_2_ORGANIC_HEAD_HOOF_REFINEMENT"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
@@ -121,12 +121,13 @@ jobs:
           print("Materials with baked base-colour atlas:", base_textures)
           print("Texture atlas:", manifest["texture_atlas"])
           print("LOD0 triangle target:", manifest["lod0_triangle_target"])
+          print("Pipeline version:", manifest["pipeline_version"])
           PY
 
       - name: Upload Thornhelm review package
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-anatomy-lod0-v7
+          name: wildhaven-thornhelm-organic-hoof-v8
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: error
           retention-days: 14
