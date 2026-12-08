@@ -408,3 +408,17 @@ V13 addresses the defects that remained visible in V12:
 - Preserve the V11/V12 source-versus-export separation, embedded 2K base-colour and tangent-normal atlases, and adaptive 25k–45k LOD0 export gate.
 
 **V13 acceptance remains visual and technical.** Inspect the hero, front, side and rear views for a recognisable athletic stag profile, an extended muzzle, tapered ears, jointed limbs and non-blocky cloven hooves. Check both atlas images and their GLB texture bindings, confirm all hooves face +Z, and verify the LOD0 triangle budget. A successful CI run is not visual approval; keep rigging, animation and deployment blocked until the anatomy is accepted.
+
+## 28. Fourteenth production pass — limb roots, ears and hoof forms
+
+V14 keeps the V13 torso and muzzle direction but targets the parts that still read as constructed primitives:
+
+- Push the forelimb and hindlimb roots further inside the ribcage and pelvis, and reduce the upper radii so the shoulder and thigh emerge from the body without round caps.
+- Keep the lower cannon bones slim and preserve the forelimb elbow and hindlimb stifle/hock bends.
+- Replace elongated oval ear volumes with tapered swept forms and a narrow inner-ear fold.
+- Reduce the dewclaws so they sit high and posterior instead of reading as black beads beside the hoof.
+- Build each half-hoof from multiple smooth cross-section rings, maintaining a clear cloven split and a broader ground-contact sole.
+- Remove shoulder bark decoration during this review; it returns only after the clean animal silhouette passes.
+- Retain the source Blender components, export duplicate, 2K base-colour and tangent-normal maps, and adaptive LOD0 export target.
+
+**V14 review gate:** inspect the front and side views especially for round shoulder caps, flat ear paddles, exposed dewclaw beads and square hoof blocks. Confirm the stag silhouette remains athletic and that the GLB retains both atlas maps and 25k–45k triangles. V14 is a candidate only; visual acceptance is still required before sculpt polish, rigging, animation or deployment.
