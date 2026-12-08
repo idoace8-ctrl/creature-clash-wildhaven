@@ -1118,6 +1118,17 @@ def bake_character_texture_atlas(model):
     character.data.materials.append(game_material)
     for polygon in character.data.polygons:
         polygon.material_index = 0
+
+    # Bake first on the detailed surface, then reduce to the approved LOD0 budget.
+    detailed_triangles = evaluated_triangle_count([character])
+    target_lod0_triangles = 38000
+    decimate = character.modifiers.new("LOD0 production retopology reduction", "DECIMATE")
+    decimate.decimate_type = "COLLAPSE"
+    decimate.ratio = min(0.95, target_lod0_triangles / max(1, detailed_triangles))
+    bpy.context.view_layer.objects.active = character
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+
+    character["wildhaven_lod0_target_triangles"] = target_lod0_triangles
     character["wildhaven_uv_atlas"] = "2048x2048"
     character["wildhaven_baked_maps"] = "base_color+tangent_normal"
     scene.render.engine = original_engine
@@ -1365,7 +1376,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Naturalistic anatomy and transferable baked base-colour/tangent-normal atlas candidate. Still review-required; final sculpt polish, optimized LOD topology, rig, animation and runtime integration remain outstanding.",
+        "quality_note": "Naturalistic anatomy with a baked 2K base-colour/tangent-normal atlas and decimated LOD0 candidate near the 38k triangle target. Still review-required; final sculpt polish, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
