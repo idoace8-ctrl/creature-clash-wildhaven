@@ -6,6 +6,7 @@ on:
       - feature/thornhelm-design-bible-v1
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
+      - "scripts/blender/generate_thornhelm_from_cc0_base.py"
       - ".github/workflows/thornhelm-blockout.yml"
   workflow_dispatch:
 
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   generate:
-    name: Generate and validate original Thornhelm blockout
+    name: Generate and validate Thornhelm from high-detail CC0 deer base
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -36,10 +37,26 @@ jobs:
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
+      - name: Download and verify the CC0 high-detail deer source
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/thornhelm-blockout
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+            "https://grab3d.com/dl/deer/deer.glb" -o "$RUNNER_TEMP/thornhelm-source-deer.glb"
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+            "https://grab3d.com/dl/deer/LICENSE.txt" -o cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \\
+            "https://grab3d.com/dl/deer/manifest.json" -o cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
+          test "$(stat -c%s "$RUNNER_TEMP/thornhelm-source-deer.glb")" -gt 1000000
+          grep -q "CC0 1.0 Universal" cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
+          grep -q '"license": "CC0-1.0"' cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
+          grep -q '"ai_content": true' cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
+          echo "CC0 licence and AI-assisted origin verified"
+
       - name: Compile-check the independent Thornhelm generator
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/blender/generate_thornhelm_blockout.py
+          python3 -m py_compile scripts/blender/generate_thornhelm_from_cc0_base.py
 
       - name: Generate the editable Blender scene, GLB and review renders
         env:
@@ -63,6 +80,7 @@ jobs:
 
           root = Path("cloud_output/thornhelm-blockout")
           manifest = json.loads((root / "thornhelm_blockout_manifest.json").read_text())
+          source_manifest = json.loads((root / "GRAB3D_SOURCE_MANIFEST.json").read_text())
           required = [
               "thornhelm_blockout.blend",
               "thornhelm_blockout.glb",
@@ -71,8 +89,8 @@ jobs:
               "thornhelm_blockout_side.png",
               "thornhelm_blockout_back.png",
               "thornhelm_blockout_manifest.json",
-              "thornhelm_basecolor_atlas.png",
-              "thornhelm_normal_atlas.png",
+              "GRAB3D_LICENSE.txt",
+              "GRAB3D_SOURCE_MANIFEST.json",
           ]
           for name in required:
               path = root / name
@@ -93,56 +111,45 @@ jobs:
           assert gltf.get("materials"), "GLB has no materials"
           assert gltf.get("nodes"), "GLB has no nodes"
           images = gltf.get("images", [])
-          base_textures = sum(
-              1 for material in gltf.get("materials", [])
-              if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
-          )
-          assert len(images) >= 2, "GLB must embed both base-colour and tangent-normal atlases"
-          assert base_textures >= 8, f"Expected baked atlas on material groups, got {base_textures}"
+          base_textures = sum(1 for m in gltf.get("materials", [])
+              if m.get("pbrMetallicRoughness", {}).get("baseColorTexture"))
+          normal_textures = sum(1 for m in gltf.get("materials", []) if m.get("normalTexture"))
+          assert len(images) >= 3, f"Expected original 4K PBR maps, got {len(images)} images"
+          assert base_textures >= 1, "Missing original base-colour texture"
+          assert normal_textures >= 1, "Missing original tangent-normal texture"
 
-          image_count = len(gltf.get("images", []))
-          base_color_texture_count = sum(
-              1 for material in gltf.get("materials", [])
-              if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
-          )
-          normal_texture_count = sum(
-              1 for material in gltf.get("materials", []) if material.get("normalTexture")
-          )
-          assert base_color_texture_count >= 8, "Missing packed base-colour texture bindings"
-          assert normal_texture_count >= 8, "Missing packed tangent-normal texture bindings"
-
-          assert manifest["stage"] == "PART_5_CERVID_SILHOUETTE_AND_ORGANIC_MANTLE"
-          assert manifest["pipeline_version"] == "V16_FLATTER_CERVID_BODY_AND_SCULPTED_FOLIAGE"
+          assert manifest["pipeline_version"] == "V17_CC0_HIGH_DETAIL_DEER_BASE_AND_NATURE_GUARDIAN"
+          assert manifest["stage"] == "PART_6_HIGH_DETAIL_CC0_DEER_BASE"
           assert manifest["status"] == "generated_review_required"
-          assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
+          assert manifest["source_asset"]["license"] == "CC0-1.0"
+          assert manifest["source_asset"]["static_no_rig"] is True
+          assert manifest["source_asset"]["origin_method"].startswith("AI-assisted")
+          assert manifest["source_triangle_count"] >= 700000
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
-          assert manifest["material_count"] >= 8, "Missing planned material separation"
-          assert manifest["anatomy_orientation"]["hooves_forward_axis"] == "+Z"
-          assert manifest["review_gate"] == "flat_deer_topline_shallow_underline_no_exposed_root_wires_and_no_tiled_leaf_strip"
+          assert manifest["coordinate_contract"]["up"] == "+Y"
+          assert manifest["coordinate_contract"]["forward"] == "+Z"
           assert manifest["glb"]["valid_magic"] is True
+          assert source_manifest["extras"]["license"] == "CC0-1.0"
+          assert source_manifest["origin"]["ai_content"] is True
 
-          print("Thornhelm blockout validation passed")
-          print("Meshes:", manifest["mesh_object_count"])
+          print("Thornhelm V17 source, GLB, blend and render validation passed")
+          print("Source triangles:", manifest["source_triangle_count"])
+          print("LOD0 triangles:", manifest["triangle_count"])
           print("Materials:", manifest["material_count"])
-          print("Triangles:", manifest["triangle_count"])
           print("GLB bytes:", len(glb))
           print("Embedded images:", len(images))
-          print("Base-colour texture bindings:", base_color_texture_count)
-          print("Normal texture bindings:", normal_texture_count)
-          print("Materials with baked base-colour atlas:", base_textures)
-          print("Texture atlas:", manifest["texture_atlas"])
-          print("LOD0 triangle target:", manifest["lod0_triangle_target"])
-          print("Pipeline version:", manifest["pipeline_version"])
-          print("Review focus:", manifest["review_focus"])
-          print("Review gate:", manifest["review_gate"])
-          print("Review gate:", manifest["review_gate"])
+          print("Base-colour texture bindings:", base_textures)
+          print("Normal texture bindings:", normal_textures)
+          print("Source license:", manifest["source_asset"]["license"])
+          print("AI-assisted origin disclosed:", manifest["source_asset"]["origin_method"])
+          print("Rig present:", manifest["rigging"]["present"])
           PY
 
       - name: Upload Thornhelm review package
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-organic-foliage-v16
+          name: wildhaven-thornhelm-cc0-realistic-deer-v17
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
