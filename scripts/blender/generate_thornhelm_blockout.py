@@ -218,18 +218,122 @@ def leaf_mesh(name, base, tip, width, mat, coll):
     return obj
 
 
+def loft_organic_body(name, stations, mat, coll, ring_sides=48, steps_per_segment=7):
+    """Create a single sculptable ribcage-to-croup surface from elliptical cross-sections."""
+    samples = []
+    for index in range(len(stations) - 1):
+        p0 = stations[max(0, index - 1)]
+        p1 = stations[index]
+        p2 = stations[index + 1]
+        p3 = stations[min(len(stations) - 1, index + 2)]
+        for step in range(steps_per_segment):
+            t = step / steps_per_segment
+            t2, t3 = t * t, t * t * t
+            values = []
+            for axis in range(4):
+                value = 0.5 * (
+                    2 * p1[axis] + (-p0[axis] + p2[axis]) * t
+                    + (2*p0[axis] - 5*p1[axis] + 4*p2[axis] - p3[axis]) * t2
+                    + (-p0[axis] + 3*p1[axis] - 3*p2[axis] + p3[axis]) * t3
+                )
+                values.append(value)
+            samples.append(values)
+    samples.append(list(stations[-1]))
+    verts, faces = [], []
+    for z, center_y, radius_x, radius_y in samples:
+        for side in range(ring_sides):
+            angle = math.tau * side / ring_sides
+            verts.append((
+                radius_x * math.cos(angle),
+                center_y + radius_y * math.sin(angle),
+                z,
+            ))
+    for row in range(len(samples) - 1):
+        for side in range(ring_sides):
+            a = row * ring_sides + side
+            b = row * ring_sides + (side + 1) % ring_sides
+            c = (row + 1) * ring_sides + (side + 1) % ring_sides
+            d = (row + 1) * ring_sides + side
+            faces.append((a, b, c, d))
+    faces.append(tuple(range(ring_sides - 1, -1, -1)))
+    last = (len(samples) - 1) * ring_sides
+    faces.append(tuple(last + side for side in range(ring_sides)))
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    coll.objects.link(obj)
+    return smooth(obj)
+
+
+
+def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
+    """Create a gently tapered, rounded cloven-hoof half with a broad ground contact."""
+    cx, cy, cz = location
+    width, height, length = dimensions
+    outline = [
+        (-0.30, -0.50), (-0.46, -0.27), (-0.48, 0.24),
+        (-0.30, 0.46), (0.0, 0.52), (0.30, 0.46),
+        (0.48, 0.24), (0.46, -0.27), (0.30, -0.50),
+    ]
+    verts, faces = [], []
+    for y_level, shrink in ((0.015, 1.0), (height, 0.78)):
+        for x_unit, z_unit in outline:
+            verts.append((
+                cx + x_unit * width * shrink,
+                cy + y_level,
+                cz + z_unit * length * shrink * forward,
+            ))
+    count = len(outline)
+    for i in range(count):
+        j = (i + 1) % count
+        faces.append((i, j, count + j, count + i))
+    faces.append(tuple(range(count - 1, -1, -1)))
+    faces.append(tuple(count + i for i in range(count)))
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    coll.objects.link(obj)
+    bevel = obj.modifiers.new("Soft keratin edge", "BEVEL")
+    bevel.width = min(width, height, length) * 0.12
+    bevel.segments = 3
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    bpy.ops.object.select_all(action="DESELECT")
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
 def make_core(mats, coll):
-    """Build and voxel-unify the torso, chest, shoulder, neck and skull masses."""
+    """Build a shaped cervid torso and blend its neck, skull and long muzzle."""
     parts = []
-    parts.append(ellipsoid("Core | ribcage", (0, 1.29, -0.08), (0.42, 0.43, 0.70), mats["coat"], coll))
-    parts.append(ellipsoid("Core | chest", (0, 1.34, 0.39), (0.44, 0.47, 0.40), mats["coat_light"], coll))
-    parts.append(ellipsoid("Core | croup", (0, 1.25, -0.61), (0.42, 0.42, 0.39), mats["coat"], coll))
-    parts.append(ellipsoid("Core | withers", (0, 1.52, 0.18), (0.43, 0.30, 0.34), mats["coat"], coll))
-    # A forward-leaning cervid neck blends the shoulder into the skull instead of rising like a column.
-    parts.append(ellipsoid("Core | neck", (0, 1.78, 0.78), (0.285, 0.53, 0.31), mats["coat"], coll, rotation=(math.radians(27), 0, 0)))
-    parts.append(ellipsoid("Core | skull", (0, 2.14, 1.10), (0.29, 0.33, 0.27), mats["coat_light"], coll))
-    # Longer tapered muzzle gives Thornhelm a recognisable stag profile.
-    parts.append(ellipsoid("Core | muzzle bridge", (0, 2.01, 1.40), (0.175, 0.155, 0.34), mats["coat_light"], coll, rotation=(math.radians(8), 0, 0)))
+    torso_stations = [
+        (-1.10, 1.22, 0.07, 0.11),
+        (-0.98, 1.25, 0.27, 0.25),
+        (-0.80, 1.28, 0.38, 0.35),
+        (-0.55, 1.30, 0.42, 0.40),
+        (-0.25, 1.31, 0.42, 0.40),
+        ( 0.05, 1.33, 0.39, 0.41),
+        ( 0.34, 1.37, 0.40, 0.45),
+        ( 0.56, 1.42, 0.37, 0.44),
+        ( 0.76, 1.43, 0.29, 0.34),
+        ( 0.90, 1.40, 0.16, 0.20),
+        ( 0.96, 1.38, 0.04, 0.08),
+    ]
+    body = loft_organic_body("Core | continuous cervid torso", torso_stations, mats["coat"], coll)
+    parts.append(body)
+    parts.append(ellipsoid("Core | shoulder and withers", (0, 1.51, 0.30), (0.40, 0.30, 0.34), mats["coat"], coll))
+    parts.append(ellipsoid("Core | forward leaning neck", (0, 1.78, 0.78), (0.275, 0.49, 0.31), mats["coat"], coll, rotation=(math.radians(25), 0, 0)))
+    parts.append(ellipsoid("Core | skull", (0, 2.13, 1.08), (0.275, 0.31, 0.26), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | cheek L", (-0.13, 2.04, 1.16), (0.12, 0.13, 0.16), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | cheek R", (0.13, 2.04, 1.16), (0.12, 0.13, 0.16), mats["coat_light"], coll))
+    parts.append(ellipsoid("Core | tapered muzzle bridge", (0, 2.00, 1.37), (0.16, 0.145, 0.33), mats["coat_light"], coll, rotation=(math.radians(7), 0, 0)))
+    parts.append(ellipsoid("Core | lower jaw", (0, 1.91, 1.31), (0.125, 0.095, 0.22), mats["coat"], coll))
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts:
@@ -288,11 +392,12 @@ def make_leg(name, side, hind, mats, coll):
     leg["anatomy_role"] = "hind limb" if hind else "fore limb"
     # Two distinct keratin halves create a readable cloven hoof from front and side.
     for toe_side in (-1, 1):
-        rounded_hoof(
+        hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
-            (x + toe_side * 0.052, 0.105, hoof_z + 0.035),
-            (0.096, 0.17, 0.21),
-            mats["hoof"], coll
+            (x + toe_side * 0.050, 0.0, hoof_z + 0.025),
+            (0.094, 0.155, 0.19),
+            mats["hoof"], coll,
+            forward=1 if not hind else -1
         )
     return leg
 
@@ -380,19 +485,22 @@ def add_face(mats, coll):
         )
         tube_mesh(
             "Thornhelm | " + str(side) + " brow ridge",
-            [(side * 0.15, 2.285, 1.22), (side * 0.22, 2.292, 1.27),
-             (side * 0.29, 2.27, 1.22)],
-            [0.040, 0.048, 0.024], mats["coat"], coll, sides=10, steps_per_segment=5
+            [(side * 0.16, 2.265, 1.22), (side * 0.22, 2.272, 1.26),
+             (side * 0.28, 2.255, 1.22)],
+            [0.018, 0.024, 0.014], mats["coat"], coll, sides=10, steps_per_segment=5
         )
 
-        # Broad deer ears extend laterally from behind the antler pedicles.
-        ear_rotation = (0, 0, side * math.radians(12))
-        ellipsoid("Thornhelm | " + str(side) + " ear outer",
-                  (side * 0.405, 2.335, 0.96), (0.225, 0.066, 0.095),
-                  mats["coat"], coll, 36, 20, rotation=ear_rotation)
-        ellipsoid("Thornhelm | " + str(side) + " ear inset",
-                  (side * 0.425, 2.346, 0.982), (0.155, 0.024, 0.050),
-                  mats["ear_inner"], coll, 32, 16, rotation=ear_rotation)
+        # Tapered leaf-shaped ears follow the natural cervid ear line.
+        leaf_mesh(
+            "Thornhelm | " + str(side) + " ear outer",
+            (side * 0.20, 2.30, 1.02), (side * 0.62, 2.43, 0.91),
+            0.105, mats["coat"], coll
+        )
+        leaf_mesh(
+            "Thornhelm | " + str(side) + " ear inset",
+            (side * 0.28, 2.325, 1.015), (side * 0.57, 2.415, 0.93),
+            0.055, mats["ear_inner"], coll
+        )
 
     ellipsoid("Thornhelm | nose leather", (0, 1.995, 1.695),
               (0.132, 0.088, 0.082), mats["nose"], coll, 32, 20)
@@ -449,25 +557,27 @@ def add_bark_and_moss(mats, coll):
             (0, 1.66, z), (0.105, 0.030, 0.14),
             mats["moss_light"], coll, 28, 16
         )
-    # Chest fur is built as tapered tufts, not a row of identical spheres.
-    for side in (-1, 0, 1):
-        x = side * 0.075
+    # Layered chest fur locks are broad at the root and softly rounded at their tips.
+    for index, side in enumerate((-1, 0, 1, -0.5, 0.5)):
+        x = side * 0.095
+        base_y = 1.43 - (0.025 if index > 2 else 0.0)
+        base_z = 0.82 + 0.025 * abs(side)
         tube_mesh(
-            "Thornhelm | throat fur plume " + str(side),
-            [(x * 0.65, 1.47, 0.83), (x, 1.34, 0.91), (x * 1.15, 1.19, 0.96)],
-            [0.073, 0.047, 0.004],
-            mats["coat_light"], coll, sides=10, steps_per_segment=6
+            "Thornhelm | layered throat fur " + str(index),
+            [(x * 0.70, base_y, base_z),
+             (x, base_y - 0.075, base_z + 0.045),
+             (x * 1.12, base_y - 0.14, base_z + 0.060)],
+            [0.055, 0.040, 0.010],
+            mats["coat_light"], coll, sides=12, steps_per_segment=6
         )
 
 
 def add_tail(mats, coll):
     tube_mesh(
         "Thornhelm | short deer tail",
-        [(0, 1.34, -0.78), (0, 1.31, -0.92), (0, 1.22, -1.02)],
-        [0.10, 0.075, 0.025], mats["coat_light"], coll, sides=12
+        [(0, 1.30, -0.92), (0, 1.27, -1.07), (0, 1.21, -1.16)],
+        [0.060, 0.042, 0.014], mats["coat_light"], coll, sides=12
     )
-    ellipsoid("Thornhelm | tail tip", (0, 1.20, -1.03),
-              (0.09, 0.08, 0.07), mats["coat_light"], coll, 20, 12)
 
 
 def make_presentation(mats, presentation):
