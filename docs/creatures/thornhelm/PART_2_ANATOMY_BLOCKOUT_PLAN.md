@@ -395,3 +395,16 @@ V12 focuses on the defects visible in V11:
 - Preserve the V11 adaptive LOD0 logic and both packed 2K texture maps.
 
 **V12 remains a candidate.** Review all four views, then parse the GLB to confirm one mesh, 25–45k triangles, embedded albedo/normal images and matching material bindings. Do not rig, animate or deploy until the face, shoulder transitions, ears and body silhouette pass visual review.
+
+## 27. Thirteenth production pass — athletic cervid silhouette and hoof refinement
+
+V13 addresses the defects that remained visible in V12:
+
+- Reduce the round, barrel-like torso by tightening the loin and croup while preserving a deep but athletic ribcage.
+- Slim the sloping neck and extend the skull-to-muzzle loft so the front of the face terminates in a narrow cervid muzzle rather than a round button.
+- Narrow the outer and inner ear volumes so the ears read as tapered deer ears, not flat oval paddles.
+- Reprofile forelimb and hindlimb stations to make shoulder, elbow, thigh, stifle and hock transitions read more clearly while keeping the distal cannon bones slim.
+- Replace bevelled polygon hoof blocks with smooth multi-ring keratin forms; keep the two cloven halves separate and the paired dewclaws small and posterior.
+- Preserve the V11/V12 source-versus-export separation, embedded 2K base-colour and tangent-normal atlases, and adaptive 25k–45k LOD0 export gate.
+
+**V13 acceptance remains visual and technical.** Inspect the hero, front, side and rear views for a recognisable athletic stag profile, an extended muzzle, tapered ears, jointed limbs and non-blocky cloven hooves. Check both atlas images and their GLB texture bindings, confirm all hooves face +Z, and verify the LOD0 triangle budget. A successful CI run is not visual approval; keep rigging, animation and deployment blocked until the anatomy is accepted.
