@@ -64,8 +64,8 @@ def bounds_for(objects):
             points.append(evaluated.matrix_world @ Vector(corner))
     if not points:
         raise RuntimeError("Imported deer has no mesh vertices")
-    mins = Vector((min(p[i] for p in points) for i in range(3)))
-    maxs = Vector((max(p[i] for p in points) for i in range(3)))
+    mins = Vector(tuple(min(p[i] for p in points) for i in range(3)))
+    maxs = Vector(tuple(max(p[i] for p in points) for i in range(3)))
     return mins, maxs, maxs - mins
 
 
@@ -254,7 +254,7 @@ def render_view(name, location, target, path, ortho=False, ortho_scale=3.8):
 
 def make_stage(stage_coll, target):
     floor_mat=material("Review | charcoal forest studio",(0.075,0.095,0.080),1.0)
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0,target[1]-0.025,0))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0,-0.025,0))
     floor=bpy.context.object
     floor.name="Review | ground"
     assign=floor.data.materials.append(floor_mat)
@@ -381,10 +381,6 @@ def main():
     moss=material("THORNHELM | deep moss",(0.055,0.135,0.040),0.90)
     leaf_a=material("THORNHELM | fern leaf",(0.13,0.27,0.075),0.78)
     leaf_b=material("THORNHELM | sunlit leaf",(0.25,0.37,0.105),0.82)
-    add_surface_noise(bark,(0.045,0.018,0.006),(0.19,0.085,0.025),17,0.24,0.02)
-    add_surface_noise(moss,(0.025,0.065,0.018),(0.13,0.24,0.055),28,0.22,0.01)
-    add_surface_noise(leaf_a,(0.055,0.13,0.025),(0.19,0.34,0.08),24,0.12,0.006)
-    add_surface_noise(leaf_b,(0.12,0.22,0.045),(0.34,0.46,0.13),22,0.10,0.005)
 
     width=dims.x
     depth=dims.z
@@ -441,7 +437,10 @@ def main():
 
     # Reparent decorations and low meshes to the creature root.
     for obj in list(export_coll.objects)+list(detail_coll.objects):
+        world_matrix=obj.matrix_world.copy()
         obj.parent=root
+        obj.matrix_parent_inverse=root.matrix_world.inverted()
+        obj.matrix_world=world_matrix
     root["wildhaven_creature"]="Thornhelm"
     root["wildhaven_forward_axis"]="+Z"
     root["wildhaven_up_axis"]="+Y"
