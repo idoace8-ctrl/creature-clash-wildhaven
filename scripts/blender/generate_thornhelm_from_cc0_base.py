@@ -326,16 +326,21 @@ def main():
     # Align the long horizontal body axis with +Z. The high head/antler-root
     # region identifies which end is forward.
     horizontal_long_axis=0 if dims.x>=dims.z else 2
+    head_axis_values=[]
+    for obj in imported:
+        if obj.type=="MESH":
+            for v in obj.data.vertices:
+                p=obj.matrix_world @ v.co
+                if p.y > mins.y + dims.y*0.58 and p.y < mins.y + dims.y*0.84:
+                    head_axis_values.append(p.x if horizontal_long_axis==0 else p.z)
+    head_axis_center=(sum(head_axis_values)/len(head_axis_values)) if head_axis_values else 1.0
+    head_sign=1 if head_axis_center>=0 else -1
     if horizontal_long_axis==0:
-        verts=[]
-        for obj in imported:
-            if obj.type=="MESH":
-                for v in obj.data.vertices:
-                    p=obj.matrix_world @ v.co
-                    if p.y > mins.y + dims.y*0.58 and p.y < mins.y + dims.y*0.84:
-                        verts.append(p.x)
-        head_sign=1 if (sum(verts)/len(verts) if verts else 1.0)>=0 else -1
+        # +X head direction becomes +Z with a -90 degree yaw.
         root.rotation_euler[1]=math.radians(-90 if head_sign>0 else 90)
+    elif head_sign<0:
+        # Source already uses Z as the long axis, but its head points toward -Z.
+        root.rotation_euler[1]=math.radians(180)
     bpy.context.view_layer.update()
     mins,maxs,dims=bounds_for(imported)
 
