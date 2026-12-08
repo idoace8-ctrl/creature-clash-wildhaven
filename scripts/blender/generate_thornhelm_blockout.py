@@ -1268,10 +1268,10 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V11_ADAPTIVE_LOD0_REDUCTION",
-        "review_focus": "buried_forelimb_and_hindlimb_roots_no_horizontal_cut_shelves",
-        "review_gate": "leg_root_fusion_and_silhouette_continuity",
-        "export_gate": "2k_basecolor_atlas_and_25k_45k_lod0",
+        "pipeline_version": "V11_ADAPTIVE_LOD0_NORMAL_ATLAS",
+        "review_focus": "buried_limb_roots_recessed_cervid_face_natural_hooves_and_transferable_pbr",
+        "review_gate": "four_view_anatomy_texture_and_lod0_acceptance",
+        "export_gate": "2k_basecolor_plus_tangent_normal_atlases_and_25k_45k_lod0",
         "stage": "PART_3_TEXTURE_BAKED_NATURALISTIC_REVIEW",
         "status": "generated_review_required",
         "not_final_art": True,
@@ -1305,7 +1305,8 @@ def main():
             "unified torso/chest/withers/croup/neck/skull/muzzle body mass",
             "one voxel-fused torso, shoulder, pelvis, neck and four-limb silhouette",
             "four cloven hooves",
-            "UV-unwrapped export duplicate with 2K baked base-colour atlas",
+            "UV-unwrapped export duplicate with 2K baked base-colour and tangent-normal atlases",
+            "four paired dewclaws set above the rear of the cloven hoof halves",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
             "asymmetric branching living-wood antler crown with secondary branchlets",
             "shallow moss seam accents pending anatomy approval",
@@ -1319,7 +1320,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Naturalistic anatomy with 2K base-colour and tangent-normal atlases on the separate LOD0 export duplicate. The source Blender components remain editable. Review is still required; final sculpt polish, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
+        "quality_note": "Naturalistic anatomy candidate with embedded 2K base-colour and tangent-normal atlases on a separate, adaptively reduced LOD0 export duplicate. The source Blender components remain editable. Visual review is still required; final sculpt polish, hand-authored roughness/ORM, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
