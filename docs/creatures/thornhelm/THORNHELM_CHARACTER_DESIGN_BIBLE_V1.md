@@ -332,3 +332,134 @@ This brief follows the repository's `docs/ART_DIRECTION_V1.md` for the stylized 
 ---
 
 **Current recommendation:** Grove Warden silhouette A + Crown of the First Grove antlers A + chestnut/ivory coat + restrained root-bark armour. This is the baseline for the next design review, not a claim that the final model has already been made.
+
+
+## 17. Research-backed forest visual quality standard
+
+This section turns external environment-art research into a practical visual target for Thornhelm's character presentation and the nearby Emerald Meadows forest staging. It is not a commitment to rebuild the whole world in this part.
+
+### 17.1 Desired forest identity
+
+**Target mood:** an old-growth temperate woodland with Pacific Northwest character, translated into Wildhaven's premium stylized-fantasy language.
+
+The forest should feel deep, mature, damp and alive. Avoid a generic bright-green park, evenly spaced tree rows, a flat carpet of grass, or an impenetrable wall of foliage.
+
+The strongest reference ingredients are:
+
+- Tall, aged trunks with varied thickness, taper and branching silhouettes.
+- Exposed roots that cross the soil, wrap around stones and disappear back under leaf litter.
+- Moss concentrated on shaded, damp-facing surfaces and in protected seams.
+- Ferns, low shrubs, grasses, fallen branches and leaf litter forming several distinct ground layers.
+- A canopy that creates patches of shade and controlled shafts of light rather than a uniformly bright ceiling.
+- Distant tree groups that fade into atmospheric depth while the playable route remains readable.
+
+### 17.2 Layered composition — density without a foliage wall
+
+Build the image from depth layers, not from indiscriminate object count:
+
+1. **Foreground:** a few large readable roots, a fallen log, fern clusters, stones and soft leaf litter. These frame the view but must not block player movement or the creature's legs.
+2. **Near-midground:** hero trunks, mossy boulders, shrubs and smaller tree clusters. This layer establishes the forest's scale.
+3. **Midground:** varied groups of trees and bushes with deliberate gaps. These negative spaces create depth and let the eye travel along the path.
+4. **Background:** simplified tree masses and canopy silhouettes that merge into mist; do not model every distant leaf.
+5. **Canopy:** overlapping but irregular crowns with visible openings for skylight and selected sun shafts.
+
+Do not fill every gap. The scene must feel dense because the layers overlap convincingly, not because visibility is reduced to zero.
+
+### 17.3 Forest floor and terrain
+
+The ground must not be one repeated green texture.
+
+- Shape subtle rises, shallow depressions, eroded path edges and gentle runoff channels.
+- Break up tiling with authored clusters of leaf litter, moss, ferns, roots and small stones.
+- Let roots follow terrain and reveal themselves where soil has eroded or where trunks meet the ground.
+- Use large, medium and small root forms. Allow some roots to intertwine, split, merge or disappear under soil; avoid identical radial root patterns on every tree.
+- Keep the main traversal corridor legible. Vegetation can frame the route but must not become collision clutter.
+- Introduce damp surface variation selectively: dark soil in sheltered areas, slightly wet stones near water, drier patches where sunlight reaches the ground.
+
+### 17.4 Tree and foliage asset quality
+
+Every hero asset needs a readable silhouette before micro-detail.
+
+- Create several clearly different trunk and canopy shapes; vary height, width, lean, branch structure and crown density.
+- A hero tree should have a designed root flare and trunk profile, not a cylinder with a generic leaf ball.
+- Shrub and fern clusters need distinct outer contours when seen against the ground or brighter background.
+- Leaf cards / foliage clusters must retain a clean silhouette when many instances overlap.
+- Use strong but controlled normal information and subtle value variation. Avoid noisy leaf textures and random high-contrast speckling.
+- Share meshes and texture sets where appropriate, then create variation through silhouette, scale, rotation, local colour and distribution.
+- Use different density rules for trees, bushes and ground cover; ground cover should respond to the larger tree and bush groupings rather than appearing as a uniform independent carpet.
+
+### 17.5 Lighting, atmosphere and colour
+
+The forest should have a clear visual focal point and a consistent light story.
+
+- Use a warm directional key light filtered through canopy openings, supported by cooler forest shade.
+- Place light shafts only where canopy openings and the composition justify them. Do not cover the whole scene in thick god-rays.
+- Use thin, layered atmospheric haze to separate near, middle and far trees. The fog must not flatten the image or hide navigation.
+- Concentrate the brightest local light around the intended focal area; keep peripheral vegetation slightly quieter.
+- A restrained wet response on selected bark, moss and stone can suggest a moist forest; avoid making every surface glossy.
+- Keep the greens varied: deep forest shade, moss green, sunlit leaf green and muted yellow-green. Use warm soil and bark to prevent a monochrome green scene.
+- The Thornhelm silhouette and eye line must remain readable against its background. Where necessary, use a soft background value contrast rather than an artificial glowing outline.
+
+### 17.6 Thornhelm's forest presentation
+
+Thornhelm should be staged as the guardian of a living grove, not placed randomly in a generic clearing.
+
+- Use one or two distinctive old trees as the environmental landmark behind or beside it.
+- Frame its antler crown against a calmer patch of canopy or mist; do not let dozens of thin branches visually collide with the antler silhouette.
+- Put roots, mossy stones and ferns near the hooves, but preserve a clean readable gap around the legs.
+- Keep the closest foliage lower than the face and chest so the model's anatomy remains visible.
+- Let the key light touch the brow, antlers and upper shoulder while the body retains soft forest fill.
+- A small amount of drifting pollen, leaf motion or dust can add life; particles must not become constant screen noise.
+- The character is the focal point. Forest detail must support its scale and identity, never compete with the face or antler crown.
+
+### 17.7 Real-time and mobile constraints
+
+The research includes workflows built for Unreal Engine 5, but Thornhelm ships through the project's Babylon.js pipeline. Do not copy engine-specific features such as Nanite, Lumen or Unreal PCG as if they were available in Babylon.js.
+
+Translate the underlying production principles instead:
+
+- Share reusable foliage geometry, materials and texture atlases.
+- Use carefully authored LODs and distance simplification for trees, shrubs and ground cover.
+- Instance repeated assets where the runtime supports it; avoid creating thousands of unique draw calls.
+- Use a small number of visually distinct foliage materials rather than a large collection of nearly identical materials.
+- Keep transparent leaf layers and particle counts under control, especially on Android.
+- Use a clear near/mid/far representation. Distant forest masses can be much simpler than hero trees near the player.
+- Measure scene cost in the actual game runtime; do not promise a frame rate from a render preview.
+
+### 17.8 Forest environment quality gate
+
+Before the nearby grove is accepted as Thornhelm's presentation space:
+
+- [ ] The scene reads as an old, deep forest at first glance.
+- [ ] Foreground, midground, background and canopy create clear depth.
+- [ ] Trees have varied silhouettes and convincing trunk/root transitions.
+- [ ] The forest floor has non-repeating layers and terrain-aware placement.
+- [ ] Vegetation forms feel dense without blocking the route or turning into a wall.
+- [ ] Lighting has a deliberate focal point and readable shadow structure.
+- [ ] Mist separates distance without washing out colour or navigation.
+- [ ] Thornhelm's antlers, face, chest and legs remain readable at gameplay distance.
+- [ ] Reusable assets, LODs and instancing/draw-call strategy are checked in Babylon.js.
+- [ ] A representative Android performance check is recorded before final acceptance.
+
+## 18. External visual and technical reference research
+
+The following sources informed the forest quality standard. They are references for principles and observation, not assets to copy.
+
+1. **80 Level — Take a Walk in a Stylized Pacific Northwest Forest Visualized in 3D (29 July 2024).** Useful for real-forest observation, terrain and erosion-led path placement, ground foliage clusters, tree/bush negative space, foliage silhouette and controlled lighting.  
+   https://80.lv/articles/take-a-walk-in-a-stylized-pacific-northwest-forest-visualized-in-3d
+
+2. **Games Artist — Deep in the Forest (16 April 2024), John Teodoro.** Useful for a focal landmark surrounded by growth, early blockout with lighting, large/medium/small root forms, restrained sculpt detail, material breakup, wet forest highlights and readable foliage silhouettes.  
+   https://gamesartist.co.uk/d_forest/
+
+3. **Digital Developer — Artist details Nanite Assemblies vegetation workflow behind Alpine Forest in UE5 (December 2026).** Useful for a layered distribution logic in which trees influence bushes and bushes influence ground foliage, shared foliage assets, variation through structure and distribution, and fog-led atmosphere. Unreal-specific tools are not adopted as project dependencies.  
+   https://www.digitaldeveloper.io/article/artist-details-nanite-assemblies-vegetation-workflow-behind-alpine-forest-in-ue5
+
+4. **Bruneton & Neyret — Real-time Realistic Rendering and Lighting of Forests, Computer Graphics Forum (first published 20 June 2012).** Useful technical background on the challenge of rendering large forests across multiple distances and handling light/shadow interactions at different scales.  
+   https://doi.org/10.1111/j.1467-8659.2012.03016.x
+
+5. **Real-world old-growth forest observation references.** Use moss-covered trunks, exposed root systems, layered ferns and filtered canopy light as observational reference. Reinterpret the forms within Wildhaven's stylized palette rather than tracing any single photograph.  
+   https://envirojustice.org.au/saving-east-gippslands-old-growth-forest/
+
+---
+
+**Expanded quality commitment:** every visible asset around Thornhelm — not only the creature — must have a designed silhouette, believable material response, purposeful placement and a reason to exist in the composition. Detail is added in layers and reviewed at close, gameplay and distance views. More geometry or more foliage is not automatically more quality.
