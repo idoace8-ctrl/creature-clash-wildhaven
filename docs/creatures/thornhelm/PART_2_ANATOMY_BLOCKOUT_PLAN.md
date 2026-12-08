@@ -1,7 +1,7 @@
 # PART 2 — THORNHELM ORIGINAL ANATOMY / BLOCKOUT PLAN
 
 **Project:** CREATURE CLASH: WILDHAVEN  
-**Status:** V6 unified-anatomy and texture-atlas pipeline authored; visual/art acceptance pending  
+**Status:** V7 anatomy, crown and LOD0 refinement pipeline running; visual/art acceptance pending  
 **Branch:** `feature/thornhelm-design-bible-v1`
 
 This stage converts the approved concept direction into a measurable 3D anatomy candidate. It is not the final high-detail production model.
@@ -197,3 +197,41 @@ The new workflow validation must fail when the GLB has no embedded image, even i
 - PC/mobile LODs, material consolidation and Babylon import/runtime test.
 
 Do not mark any of these milestones complete merely because the V6 generator or its CI workflow succeeds.
+
+
+## 15. Sixth visual review — technical pass, art rejection
+
+The sixth candidate completed the Blender generation and GLB validation. Its measurable export state:
+
+- One mesh object, 14 material slots, 167,224 triangles.
+- A 2K base-colour atlas was generated and embedded in the GLB.
+- The GLB contains one image and texture references from the exported material slots.
+- Blender source, review renders, GLB and atlas were uploaded as the V6 artifact.
+
+The sixth candidate is **not visually accepted**. Review of hero, front, side and rear views found:
+
+- The neck and chest remain overly round and upright; the silhouette reads as a toy deer.
+- Eyes and nose still project like small decorative objects instead of sitting naturally in the skull and muzzle.
+- Shoulder and croup transitions retain hard-looking shelves and seams.
+- The antlers remain too clean and evenly arranged for living rootwood.
+- The main coat is too pale under the review lighting.
+- The export mesh is still far above the 25–45k triangle LOD0 target.
+
+**Positive technical result:** the base-colour atlas is now embedded and referenced by the GLB. This fixes the V5 procedural-material export gap, but it does not prove that texture seams, material roughness or runtime appearance are final.
+
+## 16. Seventh production pass — anatomy, crown and LOD0
+
+The seventh candidate changes the large forms and export budget:
+
+- Reprofile the torso for a deeper ribcage, tighter waist and stronger croup.
+- Reduce and angle the neck masses so the silhouette flows forward from the withers.
+- Refine shoulder, pelvis and limb overlap before the unified remesh.
+- Darken the chestnut coat and antler wood, reduce excessive bump and lower review-light intensity.
+- Recess the eye assembly further, shorten/flatten the nose leather and sweep the ears outward/upward.
+- Replace the simple mirrored antler silhouette with uneven tine spacing, secondary branchlets and a small number of restrained leaf accents.
+- Make the shoulder rootwood follow the shoulder contour instead of hanging as a narrow decorative strip.
+- After the 2K base-colour bake, decimate the export duplicate toward the companion LOD0 target of 25–45k triangles.
+
+The CI workflow now validates the new stage name, requires an embedded base-colour image, and rejects the export if its triangle count is outside the agreed LOD0 range.
+
+**V7 remains a review candidate only.** A successful generation and budget check still cannot approve the model. The hero/front/side/rear silhouettes must be inspected, followed by a Babylon import test for material and texture fidelity.
