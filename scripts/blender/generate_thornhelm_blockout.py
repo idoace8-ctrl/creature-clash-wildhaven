@@ -404,18 +404,18 @@ def make_core(mats, coll):
     parts=[]
 
     torso_stations=[
-        (-1.15,1.23,0.035,0.055),
-        (-1.00,1.29,0.195,0.190),
-        (-0.80,1.33,0.275,0.270),
-        (-0.58,1.36,0.315,0.310),
-        (-0.35,1.39,0.285,0.275),
-        (-0.12,1.40,0.245,0.245),
-        ( 0.12,1.42,0.315,0.345),
-        ( 0.38,1.46,0.385,0.430),
-        ( 0.58,1.48,0.365,0.405),
-        ( 0.76,1.45,0.240,0.295),
-        ( 0.91,1.41,0.125,0.160),
-        ( 0.99,1.38,0.022,0.045),
+        (-1.23,1.28,0.030,0.050),
+        (-1.08,1.30,0.155,0.160),
+        (-0.86,1.34,0.235,0.225),
+        (-0.62,1.37,0.275,0.260),
+        (-0.36,1.39,0.255,0.245),
+        (-0.10,1.41,0.235,0.245),
+        ( 0.16,1.44,0.265,0.310),
+        ( 0.42,1.47,0.305,0.345),
+        ( 0.62,1.47,0.295,0.335),
+        ( 0.81,1.43,0.190,0.250),
+        ( 0.96,1.39,0.100,0.140),
+        ( 1.03,1.37,0.020,0.040),
     ]
     torso=loft_organic_body(
         "Core | shaped ribcage waist and croup",
@@ -502,28 +502,28 @@ def make_core(mats, coll):
 
 
 def make_leg(name, side, hind, mats, coll):
-    """Create lean cervid limbs with buried roots and restrained muscle volumes."""
+    """Build deer-like limbs with a true hock/carpus sequence and connected cloven hooves."""
     x = side * (0.305 if hind else 0.315)
     if hind:
         points = [
-            (x * 0.30, 1.52, -0.82),   # deep inside the pelvis
-            (x * 0.78, 1.23, -0.74),   # upper thigh emerges gradually
-            (x * 1.08, 0.94, -0.51),   # stifle
-            (x * 1.04, 0.61, -0.70),   # hock / rear cannon
-            (x, 0.16, -0.68),          # pastern
+            (x * 0.34, 1.51, -0.91),   # buried high in the pelvis
+            (x * 0.86, 1.24, -0.86),   # long upper thigh
+            (x * 1.12, 0.94, -0.63),   # forward stifle
+            (x * 1.02, 0.61, -0.84),   # rearward hock
+            (x, 0.145, -0.94),         # narrow pastern
         ]
-        radii = [0.165, 0.132, 0.086, 0.048, 0.033]
-        hoof_z = -0.68
+        radii = [0.148, 0.128, 0.079, 0.043, 0.030]
+        hoof_z = -0.94
     else:
         points = [
-            (x * 0.27, 1.58, 0.20),    # buried in the ribcage / shoulder
-            (x * 0.76, 1.25, 0.30),    # shoulder emerges without a round cap
-            (x * 1.04, 0.91, 0.46),    # elbow
-            (x * 1.01, 0.59, 0.60),    # carpus
-            (x, 0.16, 0.70),           # pastern
+            (x * 0.30, 1.60, 0.38),    # buried beneath the scapula
+            (x * 0.78, 1.30, 0.49),    # shoulder descends into upper limb
+            (x * 1.03, 0.93, 0.65),    # elbow
+            (x * 1.01, 0.60, 0.79),    # carpus
+            (x, 0.145, 0.83),          # straight lower cannon and pastern
         ]
-        radii = [0.150, 0.124, 0.082, 0.046, 0.033]
-        hoof_z = 0.70
+        radii = [0.132, 0.112, 0.076, 0.042, 0.030]
+        hoof_z = 0.83
 
     leg = tube_mesh(
         "Thornhelm | " + name + " tapered anatomical limb",
@@ -532,8 +532,8 @@ def make_leg(name, side, hind, mats, coll):
     leg["anatomy_role"] = "hind thigh, stifle and hock" if hind else "fore shoulder, elbow and carpus"
     fetlock = ellipsoid(
         "Thornhelm | " + name + " subtle fetlock transition",
-        (x, 0.205, hoof_z - 0.010),
-        (0.038, 0.052, 0.036), mats["coat"], coll, 28, 18
+        (x, 0.185, hoof_z - 0.008),
+        (0.036, 0.048, 0.034), mats["coat"], coll, 28, 18
     )
     bpy.ops.object.select_all(action="DESELECT")
     leg.select_set(True)
@@ -546,44 +546,45 @@ def make_leg(name, side, hind, mats, coll):
     remesh.voxel_size = 0.008
     bpy.ops.object.modifier_apply(modifier=remesh.name)
     relax = leg.modifiers.new("Limb surface relaxation", "SMOOTH")
-    relax.factor = 0.28
+    relax.factor = 0.25
     relax.iterations = 2
     bpy.ops.object.modifier_apply(modifier=relax.name)
     for poly in leg.data.polygons:
         poly.use_smooth = True
 
+    # Each half rises to the pastern; the old 7.8 cm gap made the hooves look detached.
     for toe_side in (-1, 1):
         hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
-            (x + toe_side * 0.043, 0.0, hoof_z),
-            (0.070, 0.082, 0.150),
+            (x + toe_side * 0.045, 0.0, hoof_z),
+            (0.084, 0.155, 0.176),
             mats["hoof"], coll, forward=1
         )
 
-    heel_z = hoof_z - 0.076
+    # Small posterior dewclaws are embedded into the heel instead of floating as beads.
     for dew_side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + name + " dewclaw " + str(dew_side),
-            (x + dew_side * 0.023, 0.135, heel_z),
-            (0.0075, 0.016, 0.009), mats["hoof"], coll, 20, 12,
-            rotation=(math.radians(14), 0, math.radians(dew_side * 4))
+            (x + dew_side * 0.030, 0.108, hoof_z - 0.078),
+            (0.010, 0.022, 0.014), mats["hoof"], coll, 20, 12,
+            rotation=(math.radians(12), 0, math.radians(dew_side * 3))
         )
     return leg
 
 
 def make_muscle_masses(mats, coll):
-    """Scapular and gluteal volumes that fuse into the torso, not detached armour pads."""
+    """Subtle anatomical transitions, avoiding spherical shoulder and rump caps."""
     masses = []
     for side in (-1, 1):
         masses.append(ellipsoid(
-            "Thornhelm | integrated scapular muscle " + str(side),
-            (side * 0.235, 1.385, 0.405),
-            (0.225, 0.285, 0.325), mats["coat"], coll, 40, 28
+            "Thornhelm | integrated scapular transition " + str(side),
+            (side * 0.205, 1.405, 0.385),
+            (0.150, 0.205, 0.235), mats["coat"], coll, 40, 28
         ))
         masses.append(ellipsoid(
-            "Thornhelm | integrated gluteal muscle " + str(side),
-            (side * 0.205, 1.285, -0.685),
-            (0.235, 0.310, 0.345), mats["coat"], coll, 40, 28
+            "Thornhelm | integrated gluteal transition " + str(side),
+            (side * 0.185, 1.300, -0.790),
+            (0.155, 0.225, 0.225), mats["coat"], coll, 40, 28
         ))
     return masses
 
@@ -806,46 +807,79 @@ def add_face(mats, coll):
 
 
 def add_bark_and_moss(mats, coll):
-    # Thin root veins follow the shoulder contour; no detached vertical armour slabs.
+    """Lay a restrained living-wood and leaf mantle over the deer anatomy."""
+    # Fine roots track the neck and shoulder contours instead of sitting as separate armour.
     for side in (-1, 1):
         tube_mesh(
-            "Thornhelm | " + str(side) + " shoulder root vein",
-            [(side * 0.405, 1.66, 0.48),
-             (side * 0.430, 1.54, 0.43),
-             (side * 0.410, 1.42, 0.37),
-             (side * 0.365, 1.31, 0.31)],
-            [0.018, 0.014, 0.009, 0.0015],
+            "Thornhelm | " + str(side) + " neck-to-scapula root",
+            [(side * 0.145, 2.015, 1.12),
+             (side * 0.195, 1.915, 0.98),
+             (side * 0.245, 1.795, 0.78),
+             (side * 0.300, 1.695, 0.57),
+             (side * 0.315, 1.575, 0.34)],
+            [0.026, 0.022, 0.017, 0.011, 0.002],
             mats["bark"], coll, sides=10, steps_per_segment=8
         )
         tube_mesh(
-            "Thornhelm | " + str(side) + " fine root filament",
-            [(side * 0.416, 1.61, 0.49),
-             (side * 0.445, 1.49, 0.43),
-             (side * 0.397, 1.37, 0.34)],
-            [0.006, 0.004, 0.001],
-            mats["bark_light"], coll, sides=6, steps_per_segment=6
-        )
-        ellipsoid(
-            "Thornhelm | sheltered moss seam " + str(side),
-            (side * 0.390, 1.555, 0.405),
-            (0.018, 0.010, 0.018), mats["moss"], coll, 20, 12
+            "Thornhelm | " + str(side) + " shoulder root branch",
+            [(side * 0.315, 1.59, 0.40),
+             (side * 0.335, 1.48, 0.26),
+             (side * 0.315, 1.36, 0.14)],
+            [0.014, 0.009, 0.0015],
+            mats["bark_light"], coll, sides=8, steps_per_segment=7
         )
 
-    # Subtle pale rump marking, kept low contrast and integrated into the rear coat.
+    # A narrow, broken canopy of leaves follows the back and withers.
+    # It leaves the ribcage and flank readable rather than turning Thornhelm into a bush.
+    mantle_rows = [
+        (-0.78, 1.555, 0.245),
+        (-0.54, 1.625, 0.260),
+        (-0.29, 1.635, 0.255),
+        (-0.04, 1.660, 0.255),
+        ( 0.20, 1.745, 0.300),
+        ( 0.43, 1.820, 0.315),
+    ]
+    leaf_mats = [mats["leaf"], mats["moss_light"], mats["moss"]]
+    for row_index, (z, top_y, half_width) in enumerate(mantle_rows):
+        for side in (-1, 1):
+            for lane in range(3):
+                z_shift = (lane - 1) * 0.075
+                base = (side * half_width * 0.34, top_y + 0.020, z + z_shift - 0.035)
+                tip = (side * (half_width * (0.92 + 0.06 * (lane % 2))),
+                       top_y - 0.105 - 0.018 * (lane % 2),
+                       z + z_shift + 0.085)
+                leaf_mesh(
+                    "Thornhelm | dorsal mantle leaf %02d %s %d" %
+                    (row_index, "L" if side < 0 else "R", lane),
+                    base, tip, 0.078 + 0.012 * ((row_index + lane) % 2),
+                    leaf_mats[(row_index + lane) % len(leaf_mats)], coll
+                )
+
+    # Small moss pockets sit at the root bases and along the upper mantle edge.
+    for side in (-1, 1):
+        ellipsoid(
+            "Thornhelm | sheltered moss seam " + str(side),
+            (side * 0.292, 1.635, 0.445),
+            (0.025, 0.020, 0.055), mats["moss"], coll, 24, 16
+        )
+
+    # A soft pale rump marking remains low contrast and subordinate to the coat.
     ellipsoid(
         "Thornhelm | pale rump marking",
-        (0, 1.395, -1.005), (0.175, 0.095, 0.060),
+        (0, 1.385, -1.015), (0.135, 0.070, 0.050),
         mats["coat_light"], coll, 36, 22
     )
 
-    # Soft throat bib follows the neck-to-chest slope rather than hanging as spikes.
-    ellipsoid(
-        "Thornhelm | throat coat transition",
-        (0, 1.505, 0.765), (0.125, 0.185, 0.070),
-        mats["coat_light"], coll, 36, 24,
-        rotation=(math.radians(16), 0, 0)
-    )
-
+    # A few short root forms sit at the antler bases, not across the face.
+    for side in (-1, 1):
+        tube_mesh(
+            "Thornhelm | " + str(side) + " crown root accent",
+            [(side * 0.135, 2.255, 1.095),
+             (side * 0.175, 2.315, 1.115),
+             (side * 0.225, 2.390, 1.105)],
+            [0.020, 0.014, 0.002],
+            mats["bark"], coll, sides=8, steps_per_segment=7
+        )
 
 
 def add_tail(mats, coll):
@@ -1332,11 +1366,11 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V14_LIMB_ROOT_EAR_AND_HOOF_REFINEMENT",
-        "review_focus": "buried_lean_limb_roots_tapered_swept_ears_subdued_dewclaws_and_smooth_keratin_hooves",
-        "review_gate": "no_round_shoulder_caps_no_flat_ear_paddles_no_dewclaw_beads_and_clean_cloven_hoof",
-        "export_gate": "2k_basecolor_plus_tangent_normal_atlases_and_25k_45k_lod0",
-        "stage": "PART_3_LIMB_EAR_HOOF_REFINEMENT",
+        "pipeline_version": "V15_CERVID_PROPORTION_HOOF_AND_CANOPY_MANTLE",
+        "review_focus": "slimmer_cervid_ribcage_reduced_scapular_gluteal_bulges_connected_cloven_hooves_and_broken_leaf_canopy",
+        "review_gate": "no_spherical_shoulder_or_rump_caps_connected_cloven_hooves_and_natural_deer_leg_angles",
+        "export_gate": "2k_basecolor_plus_tangent_normal_atlases_and_25k_45k_lod0_with_readable_deer_silhouette",
+        "stage": "PART_4_DEER_SILHOUETTE_AND_FOREST_MANTLE",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1369,7 +1403,9 @@ def main():
         "included_features": [
             "unified torso/chest/withers/croup/neck/skull/muzzle body mass",
             "one voxel-fused torso, shoulder, pelvis, neck and four-limb silhouette",
-            "four cloven hooves",
+            "four cloven hooves connected to the pastern",
+            "slimmer cervid ribcage with reduced scapular and gluteal transitions",
+            "broken dorsal leaf canopy and fine neck-to-scapula root growth",
             "UV-unwrapped export duplicate with 2K baked base-colour and tangent-normal atlases",
             "four tiny posterior dewclaw pairs set high behind the ring-built cloven hoof halves",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
@@ -1385,7 +1421,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "V14 anatomy review candidate with reduced upper-limb caps, smaller posterior dewclaws, tapered swept ears, smoother ring-built cloven hooves and lower-contrast fine surface relief. Embedded 2K base-colour/tangent-normal atlases and adaptive LOD0 are retained. Visual approval and final sculpt/LOD/rig/animation/runtime work remain outstanding.",
+        "quality_note": "V15 proportion and forest-mantle review candidate. The cervid ribcage is slimmer, scapular and gluteal transitions are reduced, leg landmarks and stance are more deer-like, cloven hooves connect to the pastern and a broken leaf canopy plus fine root growth establishes the guardian identity without obscuring anatomy. Embedded 2K base-colour/tangent-normal atlases and adaptive LOD0 are retained. Visual approval and final sculpt/LOD/rig/animation/runtime work remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
