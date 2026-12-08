@@ -558,4 +558,22 @@ V16 is therefore a silhouette reset rather than another decorative pass:
 - Keep the connected cloven-hoof treatment and the deer-like stifle/hock/carpus landmarks from V15.
 
 V16 remains a review candidate. Automated success confirms that the scene, GLB and texture atlases were produced; it does not mean the creature has passed visual approval. The next gate is direct inspection of hero, front, side and rear renders against the supplied cervid anatomy and forest-guardian references.
+## 2026-12-08 — V17 high-detail deer source adoption
 
+The user explicitly authorized using a suitable existing deer / nature-creature asset. The selected anatomical base is **Grab3D — White-Tailed Deer**:
+
+- Source page: https://grab3d.com/models/animals/deer/
+- Download file: https://grab3d.com/dl/deer/deer.glb
+- License: CC0 1.0 Universal. The vendor's package license waives copyright and related rights to the model, textures and images.
+- Source metadata: 745,466 triangles, 4,096 px textures, dimensions 0.591 × 1.564 × 1.700 m (W × D × H).
+- Source package identifies the content as AI-assisted: the base mesh and textures were generated with Meshy, then cleaned up, scaled, textured and checked in Blender.
+- The source is a static deer pose with no deformation rig or animation clips. Do not represent it as rigged.
+- Preserve the original high-detail source inside the editable .blend; produce a separate reduced LOD0 copy targeting approximately 38,000 triangles. Preserve the original source PBR maps on that copy.
+- Add only restrained living-root and leaf-mantle elements. The natural deer silhouette, face, legs, hooves and antlers must remain visible and recognisable.
+- Include the vendor's LICENSE.txt and manifest.json in the generated review artifact. Preserve the AI-assisted origin disclosure in project metadata and in any eventual platform AI-content disclosure where required.
+
+### V17 review gate
+
+The V17 pipeline is a base-asset adaptation experiment, not final character approval. Check the actual hero/front/side/rear renders for proportions, surface quality, the source model's antlers, the Y-up/+Z-forward orientation, ground contact and whether the guardian details look integrated. Confirm the GLB contains embedded PBR images and fits the LOD0 budget. Only after visual approval may a quadruped deformation rig, weight painting, animation, final material refinements and game-runtime integration begin.
+
+The CC0 license permits commercial use and does not require attribution; nevertheless, keep source provenance and AI-origin notes in project records for transparency.
