@@ -479,7 +479,8 @@ def make_leg(name, side, hind, mats, coll):
             (x, 0.16, -0.67),
         ]
         radii = [0.255, 0.180, 0.105, 0.052, 0.036]
-        hoof_z, forward = -0.67, -1
+        # All cervid hooves point along the creature's +Z forward axis.
+        hoof_z, forward = -0.67, 1
     else:
         points = [
             (x * 0.50, 1.62, 0.38),
@@ -498,7 +499,7 @@ def make_leg(name, side, hind, mats, coll):
     leg["anatomy_role"] = "hind limb with stifle and hock" if hind else "forelimb with shoulder, elbow and carpus"
     fetlock = ellipsoid(
         "Thornhelm | " + name + " fetlock transition",
-        (x, 0.205, hoof_z - forward * 0.012),
+        (x, 0.205, hoof_z - 0.012),
         (0.060, 0.085, 0.064), mats["coat"], coll, 28, 18
     )
     bpy.ops.object.select_all(action="DESELECT")
@@ -525,7 +526,8 @@ def make_leg(name, side, hind, mats, coll):
             (0.088, 0.125, 0.165),
             mats["hoof"], coll, forward=forward
         )
-    heel_z = hoof_z - forward * 0.105
+    # Dewclaws sit behind the main hoof, toward the animal's negative-Z heel.
+    heel_z = hoof_z - 0.105
     for dew_side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + name + " dewclaw " + str(dew_side),
@@ -1277,6 +1279,7 @@ def main():
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
         "coordinate_contract": {"up": "+Y", "forward": "+Z", "unit": "metre"},
+        "anatomy_orientation": {"hooves_forward_axis": "+Z", "dewclaws_position": "posterior_negative_Z"},
         "expected_proportions_m": {
             "shoulder_height": 1.55,
             "skull_top": 2.05,
