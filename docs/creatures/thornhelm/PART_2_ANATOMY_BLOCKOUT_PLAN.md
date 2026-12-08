@@ -115,3 +115,19 @@ On the second render package, review these items explicitly:
 - [ ] Silhouette remains strong from hero, front, side and rear views.
 
 Do not begin high-detail sculpt, texture baking or rigging until this review has either passed or produced a documented correction list.
+
+
+## 10. Third blockout review and fourth refinement
+
+The third generated version passed the Blender generation, GLB structure and artifact checks. Its measured candidate geometry was 72 mesh objects, 15 material groups and 195,252 triangles. These are blockout measurements, not an accepted production LOD; the triangle count is above the art-direction LOD0 target and will require deliberate retopology and simplification.
+
+The third visual review showed real improvement in the continuous torso-to-croup silhouette and the tapered hoof profile. It also exposed remaining visual weaknesses:
+
+- The new leaf-mesh ears rendered as thin fins from the front and hero angles.
+- The shoulder mantle still read as a separate oval armour pad.
+- Moss patches appeared to sit above the surface instead of growing from sheltered seams.
+- Bark grain lines were too raised and looked like claw marks from the hero view.
+
+The fourth refinement therefore restores a thick volumetric stag ear with a visible inner surface, reduces the shoulder and upper-foreleg bark masses, lowers the raised bark grain, and seats moss patches closer to the body surface.
+
+**Fourth render review is required before Part 2 can pass.** The current generated files remain a blockout candidate. No final sculpt, UVs, PBR maps, rig, animation or runtime integration has been accepted.
