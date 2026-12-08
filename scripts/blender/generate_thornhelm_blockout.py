@@ -490,56 +490,120 @@ def make_leg(name, side, hind, mats, coll):
     return leg
 
 
+def add_antler_burr(name, center, axis, radius, material, coll):
+    bpy.ops.mesh.primitive_torus_add(
+        major_segments=36, minor_segments=10,
+        major_radius=radius, minor_radius=radius * 0.18,
+        location=center
+    )
+    ring = bpy.context.object
+    ring.name = name
+    direction = Vector(axis).normalized()
+    ring.rotation_mode = "QUATERNION"
+    ring.rotation_quaternion = direction.to_track_quat("Z", "Y")
+    assign(smooth(ring), material)
+    for old in list(ring.users_collection):
+        old.objects.unlink(ring)
+    coll.objects.link(ring)
+    return ring
+
+
 def build_antlers(mats, coll):
-    """Asymmetric but balanced Crown of the First Grove."""
+    """Natural, tapered stag beams with uneven tine spacing and subtle burrs."""
     for side in (-1, 1):
-        s = side
+        sign = side
         prefix = "Left" if side < 0 else "Right"
+        asym = 0.0 if side < 0 else 0.035
+
         beam = [
-            (s * 0.20, 2.39, 1.10),
-            (s * 0.34, 2.54, 1.10),
-            (s * 0.57, 2.62, 1.08),
-            (s * 0.76, 2.78, 1.07),
-            (s * 0.83, 3.00, 1.05),
+            (sign * 0.16, 2.34, 1.08),
+            (sign * 0.25, 2.46, 1.09),
+            (sign * 0.42, 2.55, 1.10),
+            (sign * 0.60, 2.67, 1.08),
+            (sign * 0.76, 2.82 + asym, 1.04),
+            (sign * 0.82, 2.99 + asym, 1.00),
+            (sign * 0.77, 3.12 + asym, 0.97),
         ]
         tube_mesh(
-            "Thornhelm | " + prefix + " primary living antler beam",
-            beam, [0.105, 0.092, 0.072, 0.047, 0.012],
-            mats["antler"], coll, sides=14, steps_per_segment=6
+            "Thornhelm | " + prefix + " main antler beam",
+            beam, [0.086, 0.079, 0.069, 0.054, 0.039, 0.023, 0.006],
+            mats["antler"], coll, sides=18, steps_per_segment=8
         )
-        branches = [
+
+        tines = [
             (
-                [(s * 0.43, 2.57, 1.10), (s * 0.43, 2.76, 1.08), (s * 0.37, 2.94, 1.05)],
-                [0.060, 0.040, 0.009],
+                [
+                    (sign * 0.29, 2.48, 1.10),
+                    (sign * 0.32, 2.61, 1.18),
+                    (sign * 0.31, 2.78, 1.25),
+                ],
+                [0.043, 0.029, 0.005],
             ),
             (
-                [(s * 0.61, 2.66, 1.08), (s * 0.66, 2.86, 1.05), (s * 0.60, 3.02, 1.02)],
-                [0.050, 0.032, 0.008],
+                [
+                    (sign * 0.46, 2.57, 1.10),
+                    (sign * 0.48, 2.71, 1.08),
+                    (sign * 0.47, 2.91, 1.06),
+                ],
+                [0.038, 0.025, 0.005],
             ),
             (
-                [(s * 0.72, 2.75, 1.07), (s * 0.89, 2.83, 1.05), (s * 0.98, 2.98, 1.02)],
-                [0.044, 0.027, 0.007],
+                [
+                    (sign * 0.61, 2.68, 1.08),
+                    (sign * 0.68, 2.79, 1.04),
+                    (sign * 0.77, 2.94, 1.00),
+                ],
+                [0.034, 0.021, 0.0045],
+            ),
+            (
+                [
+                    (sign * 0.74, 2.81 + asym, 1.04),
+                    (sign * 0.88, 2.89 + asym, 1.00),
+                    (sign * 0.99, 3.06 + asym, 0.96),
+                ],
+                [0.028, 0.018, 0.004],
             ),
         ]
-        for index, (points, radii) in enumerate(branches):
-            # One extra fork on the right creates authored asymmetry while preserving balance.
+        # The inner brow tine and outer crown tine are intentionally not mirror-identical.
+        if side > 0:
+            tines[0] = (
+                [
+                    (sign * 0.30, 2.49, 1.10),
+                    (sign * 0.37, 2.63, 1.20),
+                    (sign * 0.40, 2.80, 1.24),
+                ],
+                [0.041, 0.026, 0.005],
+            )
+            tines.append((
+                [
+                    (sign * 0.64, 2.70, 1.09),
+                    (sign * 0.58, 2.84, 1.16),
+                    (sign * 0.55, 2.98, 1.20),
+                ],
+                [0.025, 0.016, 0.004],
+            ))
+
+        for index, (points, radii) in enumerate(tines):
             tube_mesh(
                 "Thornhelm | " + prefix + " antler tine " + str(index + 1),
-                points, radii, mats["antler"], coll, sides=10, steps_per_segment=5
+                points, radii, mats["antler"], coll, sides=12, steps_per_segment=7
             )
-        if side > 0:
-            tube_mesh(
-                "Thornhelm | right crown split tine",
-                [(0.56, 2.66, 1.08), (0.52, 2.79, 1.18), (0.56, 2.93, 1.23)],
-                [0.036, 0.022, 0.006], mats["antler"], coll, sides=10
-            )
-        # Small living buds at selected forks; the antler silhouette remains primary.
-        leaf_mesh(
-            "Thornhelm | " + prefix + " antler bud",
-            (s * 0.60, 2.89, 1.06),
-            (s * 0.55, 3.02, 1.10),
-            0.030, mats["leaf"], coll
+
+        base_axis = Vector(beam[1]) - Vector(beam[0])
+        add_antler_burr(
+            "Thornhelm | " + prefix + " antler burr",
+            (sign * 0.20, 2.38, 1.085),
+            base_axis, 0.082, mats["antler_burr"], coll
         )
+        # Two narrow growth rings break the clean tube silhouette at the pedicle.
+        for ring_index, (center, radius) in enumerate((
+            ((sign * 0.235, 2.425, 1.09), 0.073),
+            ((sign * 0.275, 2.465, 1.095), 0.064),
+        )):
+            add_antler_burr(
+                "Thornhelm | " + prefix + " growth ring " + str(ring_index + 1),
+                center, base_axis, radius, mats["antler_burr"], coll
+            )
 
 
 def add_face(mats, coll):
@@ -784,6 +848,7 @@ def main():
         "moss_light": material("THORNHELM | sunlit moss", (0.24, 0.34, 0.11), 0.82),
         "leaf": material("THORNHELM | young leaves", (0.30, 0.46, 0.15), 0.74),
         "antler": material("THORNHELM | weathered living antler", (0.23, 0.14, 0.075), 0.82),
+        "antler_burr": material("THORNHELM | darker antler burr", (0.105, 0.055, 0.022), 0.88),
         "hoof": material("THORNHELM | worn keratin hoof", (0.055, 0.034, 0.020), 0.78),
         "face_shadow": material("THORNHELM | deep facial shadow", (0.028, 0.018, 0.012), 0.62),
         "eye_white": material("THORNHELM | warm sclera", (0.46, 0.34, 0.20), 0.35),
@@ -830,6 +895,11 @@ def main():
         mats["hoof"], (0.018, 0.010, 0.005), (0.10, 0.065, 0.034),
         noise_scale=36.0, detail=3.5, bump_strength=0.18,
         bump_distance=0.008, roughness=0.78
+    )
+    configure_natural_surface(
+        mats["antler_burr"], (0.045, 0.020, 0.006), (0.17, 0.085, 0.025),
+        noise_scale=42.0, detail=3.0, bump_strength=0.14,
+        bump_distance=0.010, roughness=0.88
     )
 
     core = make_core(mats, model)
