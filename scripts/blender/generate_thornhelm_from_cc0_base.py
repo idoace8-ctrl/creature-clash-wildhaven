@@ -256,6 +256,7 @@ def make_stage(stage_coll, target):
     floor_mat=material("Review | charcoal forest studio",(0.075,0.095,0.080),1.0)
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0,-0.025,0))
     floor=bpy.context.object
+    floor.rotation_euler[0]=math.radians(90)
     floor.name="Review | ground"
     assign=floor.data.materials.append(floor_mat)
     for old in list(floor.users_collection):
