@@ -471,23 +471,25 @@ def make_leg(name, side, hind, mats, coll):
     x = side * (0.315 if hind else 0.325)
     if hind:
         points = [
-            (x * 0.82, 1.52, -0.61),
-            (x * 1.00, 1.22, -0.58),
-            (x * 1.10, 0.91, -0.43),
+            # The first two stations begin inside the pelvis, then emerge smoothly below it.
+            (x * 0.40, 1.36, -0.68),
+            (x * 0.83, 1.18, -0.58),
+            (x * 1.12, 0.91, -0.43),
             (x * 1.04, 0.62, -0.64),
             (x, 0.15, -0.67),
         ]
-        radii = [0.245, 0.205, 0.128, 0.068, 0.046]
+        radii = [0.205, 0.185, 0.128, 0.068, 0.046]
         hoof_z = -0.60
     else:
         points = [
-            (x * 0.88, 1.57, 0.40),
-            (x, 1.22, 0.48),
-            (x * 0.98, 0.89, 0.61),
+            # The upper forelimb root is buried in the chest and shoulder before it exits.
+            (x * 0.38, 1.35, 0.36),
+            (x * 0.78, 1.18, 0.47),
+            (x * 1.00, 0.88, 0.61),
             (x * 1.02, 0.59, 0.76),
             (x, 0.14, 0.84),
         ]
-        radii = [0.215, 0.170, 0.108, 0.064, 0.046]
+        radii = [0.195, 0.178, 0.108, 0.064, 0.046]
         hoof_z = 0.87
 
     leg = tube_mesh(
@@ -1155,10 +1157,10 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V9_LOFTED_ANATOMY_FUSION",
-        "review_focus": "continuous_torso_neck_skull_and_leg_junctions",
-        "review_gate": "continuous_loft_anatomy_and_joint_blending",
-        "stage": "PART_2_LOFTED_ANATOMY_FUSION",
+        "pipeline_version": "V10_DEEP_LIMB_ROOT_INTEGRATION",
+        "review_focus": "buried_forelimb_and_hindlimb_roots_no_horizontal_cut_shelves",
+        "review_gate": "leg_root_fusion_and_silhouette_continuity",
+        "stage": "PART_2_DEEP_LIMB_ROOT_INTEGRATION",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1205,7 +1207,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "Lofted torso, neck and skull fusion candidate with baked 2K base colour and LOD0 triangle budget. It is not final sculpt, hand-authored topology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
+        "quality_note": "Continuous lofted torso/neck/skull with deeper forelimb and hindlimb root integration, baked 2K base colour and LOD0 budget. It is not final sculpt, retopology, normal/roughness bake, rig or gameplay-ready art; inspect front/side/back/hero views before acceptance.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
