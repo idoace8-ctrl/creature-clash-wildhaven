@@ -304,7 +304,12 @@ def main():
     root.empty_display_size=0.20
     bpy.context.scene.collection.objects.link(root)
     for obj in imported:
+        # glTF imports may place meshes beneath transformed empty nodes. Preserve
+        # their evaluated world matrices before moving them under our clean root.
+        world_matrix=obj.matrix_world.copy()
         obj.parent=root
+        obj.matrix_parent_inverse=root.matrix_world.inverted()
+        obj.matrix_world=world_matrix
 
     # Detect whether Blender imported the GLB as Z-up or Y-up. The longest
     # dimension is the deer height; convert it to the project's +Y-up contract.
