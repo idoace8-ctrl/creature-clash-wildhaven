@@ -592,12 +592,11 @@ def main():
         filepath=str(glb_path),
         export_format="GLB",
         use_selection=True,
-        export_yup=True,
+        export_yup=False,
         export_apply=True,
     )
 
     blend_path = output / "thornhelm_blockout.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
     render_view(
         "Review | hero three quarter",
@@ -619,6 +618,17 @@ def main():
         (0, 2.0, -7.0), (0, 1.5, 0.20),
         output / "thornhelm_blockout_back.png", ortho=True,
     )
+
+    # Keep a reusable hero camera in the editable source scene.
+    scene.camera = None
+    hero_data = bpy.data.cameras.new("Thornhelm | hero review camera")
+    hero_camera = bpy.data.objects.new("Thornhelm | hero review camera", hero_data)
+    presentation.objects.link(hero_camera)
+    hero_camera.location = (4.6, 3.35, 5.1)
+    aim_camera(hero_camera, (0, 1.55, 0.25))
+    hero_data.lens = 55
+    scene.camera = hero_camera
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
     mesh_objects = [obj for obj in export_objects if obj.type == "MESH"]
     triangles = evaluated_triangle_count(mesh_objects)
