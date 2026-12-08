@@ -422,3 +422,32 @@ V14 keeps the V13 torso and muzzle direction but targets the parts that still re
 - Retain the source Blender components, export duplicate, 2K base-colour and tangent-normal maps, and adaptive LOD0 export target.
 
 **V14 review gate:** inspect the front and side views especially for round shoulder caps, flat ear paddles, exposed dewclaw beads and square hoof blocks. Confirm the stag silhouette remains athletic and that the GLB retains both atlas maps and 25k–45k triangles. V14 is a candidate only; visual acceptance is still required before sculpt polish, rigging, animation or deployment.
+
+
+## 15. Sixth visual review — technical pass, art rejection
+
+The V6 workflow completed successfully and produced an editable Blender scene, a one-mesh GLB and a 2K base-colour atlas. Direct inspection confirmed that the GLB contains one mesh, 14 material definitions, one embedded PNG image, 14 texture references and base-colour texture references on all 14 materials.
+
+The V6 hero/front/side renders nevertheless remain below the required art bar:
+
+- The fused torso still has visible horizontal / abrupt transitions at the shoulder and hindquarter.
+- The chest and neck read as oversized smooth masses rather than a natural cervid muscle chain.
+- The eyes remain too exposed from the front and read as toy-like.
+- Hoof halves have a blunt, squared silhouette.
+- Shoulder bark accents still read as detached vertical ornaments.
+- The overall body remains too generic and does not yet communicate the premium guardian character.
+
+**Decision:** V6 passes the first texture-export gate but fails visual acceptance. It is not approved for rigging, runtime integration or deployment.
+
+## 16. Seventh refinement — anatomy and hoof pass
+
+Changes authored for the next candidate:
+
+- Added scapular and gluteal muscle masses into the final body fusion, so the shoulder and pelvis have actual underlying volume rather than relying on the outer bark accents.
+- Adjusted ribcage stations for a stronger chest and a more deliberate waist taper.
+- Reduced eye projection and moved the visible eye assembly inward.
+- Shortened and rounded the cloven hoof halves, adding a smoothing pass to reduce the block-like profile.
+- Removed the detached shoulder bark slabs and replaced them with thinner contour-following root veins and smaller sheltered moss.
+- Added a restrained pale rump marking to help the rear silhouette read more like a cervid.
+
+The V7 candidate still requires a fresh Blender run, review renders, GLB/atlas validation and direct visual inspection. These code changes alone do not establish an improved model.
