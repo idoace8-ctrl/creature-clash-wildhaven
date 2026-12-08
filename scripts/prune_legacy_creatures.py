@@ -255,7 +255,10 @@ export function validateSave(value: unknown): GameSaveData | null {
     for key in list(scripts):
         if "aquoris" in key.lower() or "pyroclaw" in key.lower():
             del scripts[key]
+    if "test:gameplay" in scripts:
+        scripts["test:gameplay"] = "node --experimental-strip-types --test tests/player-vitals.test.mjs tests/game-save.test.mjs"
     package["scripts"] = scripts
+    package["description"] = "CREATURE CLASH: WILDHAVEN - Foundation 0.8 exploration game with Zephyra V7 as its sole active creature"
     package_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # Replace the broad old contract with the new single-creature contract.
