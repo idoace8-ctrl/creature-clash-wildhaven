@@ -576,7 +576,6 @@ def main():
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.camera.data.lens = 55 if scene.camera else 50
 
     # Export only character objects; presentation floor, cameras and lights stay in .blend.
     bpy.ops.object.select_all(action="DESELECT")
