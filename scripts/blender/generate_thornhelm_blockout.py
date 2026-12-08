@@ -348,17 +348,17 @@ def loft_organic_body(name, stations, mat, coll, ring_sides=48, steps_per_segmen
 
 
 def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
-    """Build a smooth, tapered keratin capsule for one half of a cloven hoof."""
+    """Build a compact, tapered keratin half with a broad sole and narrow coronet."""
     cx, cy, cz = location
     width, height, length = dimensions
-    ring_segments = 32
-    # Horizontal ellipses give the hoof a broad ground contact and a narrower coronet.
+    ring_segments = 36
     rings = [
-        (0.004, 1.00, 1.00, 0.000),
-        (0.022, 1.02, 0.98, 0.002),
-        (height * 0.54, 0.88, 0.86, -0.003),
-        (height * 0.86, 0.70, 0.72, -0.009),
-        (height, 0.48, 0.55, -0.014),
+        (0.003, 0.92, 0.96, 0.000),
+        (0.015, 1.00, 1.00, 0.000),
+        (0.032, 1.02, 0.99, 0.002),
+        (height * 0.56, 0.91, 0.88, -0.003),
+        (height * 0.84, 0.72, 0.73, -0.009),
+        (height, 0.46, 0.53, -0.014),
     ]
     verts, faces = [], []
     for y_level, width_scale, length_scale, z_offset in rings:
@@ -366,35 +366,31 @@ def hoof_wedge(name, location, dimensions, mat, coll, forward=1):
             angle = math.tau * index / ring_segments
             x_unit = math.cos(angle)
             z_unit = math.sin(angle)
-            # Narrow the toe slightly; keep the heel fuller and the central cleft open.
-            toe_taper = 1.0 - 0.14 * max(0.0, z_unit)
-            heel_fullness = 1.0 + 0.045 * max(0.0, -z_unit)
-            x_local = x_unit * width * 0.53 * width_scale * toe_taper
-            z_local = z_unit * length * 0.50 * length_scale * heel_fullness
+            toe_taper = 1.0 - 0.12 * max(0.0, z_unit)
+            heel_fullness = 1.0 + 0.04 * max(0.0, -z_unit)
             verts.append((
-                cx + x_local,
+                cx + x_unit * width * 0.53 * width_scale * toe_taper,
                 cy + y_level,
-                cz + (z_local + z_offset) * forward
+                cz + (z_unit * length * 0.50 * length_scale * heel_fullness + z_offset) * forward
             ))
-    for ring in range(len(rings) - 1):
+    for ring in range(len(rings)-1):
         for index in range(ring_segments):
-            a = ring * ring_segments + index
-            b = ring * ring_segments + (index + 1) % ring_segments
-            c = (ring + 1) * ring_segments + (index + 1) % ring_segments
-            d = (ring + 1) * ring_segments + index
-            faces.append((a, b, c, d))
+            a=ring*ring_segments+index
+            b=ring*ring_segments+(index+1)%ring_segments
+            c=(ring+1)*ring_segments+(index+1)%ring_segments
+            d=(ring+1)*ring_segments+index
+            faces.append((a,b,c,d))
     faces.append(tuple(reversed(range(ring_segments))))
-    top_start = (len(rings) - 1) * ring_segments
-    faces.append(tuple(top_start + i for i in range(ring_segments)))
-
-    mesh = bpy.data.meshes.new(name + "_Mesh")
-    mesh.from_pydata(verts, [], faces)
+    top=(len(rings)-1)*ring_segments
+    faces.append(tuple(top+i for i in range(ring_segments)))
+    mesh=bpy.data.meshes.new(name+"_Mesh")
+    mesh.from_pydata(verts,[],faces)
     mesh.materials.append(mat)
     mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
+    obj=bpy.data.objects.new(name,mesh)
     coll.objects.link(obj)
     for poly in obj.data.polygons:
-        poly.use_smooth = True
+        poly.use_smooth=True
     return obj
 
 
@@ -403,18 +399,18 @@ def make_core(mats, coll):
     parts=[]
 
     torso_stations=[
-        (-1.15,1.23,0.040,0.060),
-        (-1.00,1.29,0.215,0.205),
-        (-0.80,1.32,0.320,0.310),
-        (-0.58,1.35,0.345,0.335),
-        (-0.35,1.37,0.305,0.300),
-        (-0.12,1.38,0.285,0.285),
-        ( 0.12,1.40,0.315,0.340),
-        ( 0.38,1.44,0.355,0.415),
-        ( 0.58,1.46,0.340,0.395),
-        ( 0.76,1.44,0.245,0.305),
-        ( 0.91,1.40,0.130,0.165),
-        ( 0.99,1.37,0.025,0.050),
+        (-1.15,1.23,0.035,0.055),
+        (-1.00,1.29,0.195,0.190),
+        (-0.80,1.33,0.295,0.285),
+        (-0.58,1.36,0.320,0.315),
+        (-0.35,1.38,0.292,0.285),
+        (-0.12,1.39,0.270,0.270),
+        ( 0.12,1.41,0.310,0.335),
+        ( 0.38,1.45,0.350,0.405),
+        ( 0.58,1.47,0.335,0.385),
+        ( 0.76,1.45,0.240,0.295),
+        ( 0.91,1.41,0.125,0.160),
+        ( 0.99,1.38,0.022,0.045),
     ]
     torso=loft_organic_body(
         "Core | shaped ribcage waist and croup",
@@ -501,38 +497,38 @@ def make_core(mats, coll):
 
 
 def make_leg(name, side, hind, mats, coll):
-    """Model the upper muscle, joint bend, narrow cannon and pastern as one flowing limb."""
-    x = side * (0.315 if hind else 0.325)
+    """Create lean cervid limbs with buried roots and restrained muscle volumes."""
+    x = side * (0.305 if hind else 0.315)
     if hind:
         points = [
-            (x * 0.43, 1.52, -0.77),   # deep inside the pelvis
-            (x * 0.96, 1.22, -0.72),   # upper thigh
-            (x * 1.12, 0.94, -0.49),   # stifle
-            (x * 1.05, 0.61, -0.70),   # hock and rear cannon
+            (x * 0.30, 1.52, -0.82),   # deep inside the pelvis
+            (x * 0.78, 1.23, -0.74),   # upper thigh emerges gradually
+            (x * 1.08, 0.94, -0.51),   # stifle
+            (x * 1.04, 0.61, -0.70),   # hock / rear cannon
             (x, 0.16, -0.68),          # pastern
         ]
-        radii = [0.215, 0.166, 0.105, 0.052, 0.035]
+        radii = [0.165, 0.132, 0.086, 0.048, 0.033]
         hoof_z = -0.68
     else:
         points = [
-            (x * 0.42, 1.58, 0.28),    # buried deep in the shoulder
-            (x * 0.94, 1.25, 0.33),    # upper forelimb
-            (x * 1.04, 0.91, 0.48),    # elbow
-            (x * 1.01, 0.59, 0.62),    # carpus
-            (x, 0.16, 0.72),           # pastern
+            (x * 0.27, 1.58, 0.20),    # buried in the ribcage / shoulder
+            (x * 0.76, 1.25, 0.30),    # shoulder emerges without a round cap
+            (x * 1.04, 0.91, 0.46),    # elbow
+            (x * 1.01, 0.59, 0.60),    # carpus
+            (x, 0.16, 0.70),           # pastern
         ]
-        radii = [0.200, 0.150, 0.096, 0.050, 0.035]
-        hoof_z = 0.72
+        radii = [0.150, 0.124, 0.082, 0.046, 0.033]
+        hoof_z = 0.70
 
     leg = tube_mesh(
-        "Thornhelm | " + name + " anatomical limb",
+        "Thornhelm | " + name + " tapered anatomical limb",
         points, radii, mats["coat"], coll, sides=24, steps_per_segment=11
     )
-    leg["anatomy_role"] = "hind limb with thigh, stifle and hock" if hind else "forelimb with shoulder, elbow and carpus"
+    leg["anatomy_role"] = "hind thigh, stifle and hock" if hind else "fore shoulder, elbow and carpus"
     fetlock = ellipsoid(
-        "Thornhelm | " + name + " fetlock transition",
+        "Thornhelm | " + name + " subtle fetlock transition",
         (x, 0.205, hoof_z - 0.010),
-        (0.046, 0.060, 0.044), mats["coat"], coll, 28, 18
+        (0.038, 0.052, 0.036), mats["coat"], coll, 28, 18
     )
     bpy.ops.object.select_all(action="DESELECT")
     leg.select_set(True)
@@ -542,10 +538,10 @@ def make_leg(name, side, hind, mats, coll):
     leg = bpy.context.object
     remesh = leg.modifiers.new("Continuous limb and fetlock", "REMESH")
     remesh.mode = "VOXEL"
-    remesh.voxel_size = 0.0085
+    remesh.voxel_size = 0.008
     bpy.ops.object.modifier_apply(modifier=remesh.name)
     relax = leg.modifiers.new("Limb surface relaxation", "SMOOTH")
-    relax.factor = 0.34
+    relax.factor = 0.28
     relax.iterations = 2
     bpy.ops.object.modifier_apply(modifier=relax.name)
     for poly in leg.data.polygons:
@@ -554,19 +550,18 @@ def make_leg(name, side, hind, mats, coll):
     for toe_side in (-1, 1):
         hoof_wedge(
             "Thornhelm | " + name + " cloven hoof " + str(toe_side),
-            (x + toe_side * 0.043, 0.0, hoof_z),
-            (0.086, 0.122, 0.158),
+            (x + toe_side * 0.049, 0.0, hoof_z),
+            (0.080, 0.104, 0.180),
             mats["hoof"], coll, forward=1
         )
 
-    # Tiny posterior dewclaws sit high behind the main hoof, not as visible side beads.
-    heel_z = hoof_z - 0.078
+    heel_z = hoof_z - 0.076
     for dew_side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + name + " dewclaw " + str(dew_side),
-            (x + dew_side * 0.026, 0.142, heel_z),
-            (0.009, 0.019, 0.011), mats["hoof"], coll, 20, 12,
-            rotation=(math.radians(14), 0, math.radians(dew_side * 5))
+            (x + dew_side * 0.023, 0.135, heel_z),
+            (0.0075, 0.016, 0.009), mats["hoof"], coll, 20, 12,
+            rotation=(math.radians(14), 0, math.radians(dew_side * 4))
         )
     return leg
 
@@ -729,68 +724,73 @@ def build_antlers(mats, coll):
 
 
 def add_face(mats, coll):
-    """Keep the amber gaze readable while shaping narrower, tapered cervid ears."""
+    """Keep the eye restrained and form narrow, tapered deer ears with visible inner folds."""
     for side in (-1, 1):
         ellipsoid(
             "Thornhelm | " + str(side) + " recessed orbital rim",
-            (side*0.162,2.122,1.302),(0.030,0.039,0.034),
+            (side*0.162,2.122,1.302),(0.026,0.035,0.030),
             mats["face_shadow"],coll,36,24
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " visible amber eye",
-            (side*0.181,2.123,1.304),(0.012,0.024,0.018),
+            (side*0.180,2.123,1.304),(0.0095,0.020,0.015),
             mats["eye_white"],coll,32,20
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " amber iris",
-            (side*0.189,2.123,1.306),(0.007,0.016,0.014),
+            (side*0.188,2.123,1.306),(0.0055,0.013,0.011),
             mats["eye"],coll,28,18
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " narrow pupil",
-            (side*0.194,2.123,1.306),(0.003,0.010,0.007),
+            (side*0.193,2.123,1.306),(0.0028,0.008,0.006),
             mats["pupil"],coll,20,12
         )
         ellipsoid(
             "Thornhelm | " + str(side) + " soft eye catchlight",
-            (side*0.197,2.132,1.312),(0.0022,0.0045,0.0035),
+            (side*0.196,2.131,1.311),(0.0018,0.0035,0.0028),
             mats["eye_glint"],coll,16,10
         )
         tube_mesh(
             "Thornhelm | " + str(side) + " upper eyelid",
             [(side*0.132,2.157,1.270),(side*0.169,2.174,1.305),
-             (side*0.205,2.153,1.326)],
-            [0.008,0.010,0.004],mats["coat"],coll,sides=8,steps_per_segment=6
+             (side*0.202,2.153,1.326)],
+            [0.007,0.0085,0.0035],mats["coat"],coll,sides=8,steps_per_segment=6
         )
         tube_mesh(
             "Thornhelm | " + str(side) + " lower eyelid",
             [(side*0.137,2.090,1.274),(side*0.170,2.080,1.304),
-             (side*0.203,2.096,1.323)],
-            [0.005,0.0065,0.003],mats["coat_light"],coll,sides=8,steps_per_segment=5
+             (side*0.200,2.096,1.323)],
+            [0.0045,0.0055,0.0025],mats["coat_light"],coll,sides=8,steps_per_segment=5
         )
 
-        ear_root=(side*0.150,2.225,1.115)
-        ear_tip=(side*0.395,2.345,0.905)
-        elongated_ellipsoid(
+        ear_points=[
+            (side*0.145,2.220,1.125),
+            (side*0.215,2.252,1.080),
+            (side*0.295,2.300,1.010),
+            (side*0.375,2.340,0.930),
+        ]
+        tube_mesh(
             "Thornhelm | " + str(side) + " tapered outer deer ear",
-            ear_root,ear_tip,0.038,0.019,mats["coat"],coll,44,28
+            ear_points,[0.024,0.032,0.020,0.002],
+            mats["coat"],coll,sides=14,steps_per_segment=8
         )
-        inner_root=(side*0.195,2.240,1.122)
-        inner_tip=(side*0.375,2.330,0.918)
-        elongated_ellipsoid(
-            "Thornhelm | " + str(side) + " narrow inner ear",
-            inner_root,inner_tip,0.018,0.007,mats["ear_inner"],coll,36,20
+        leaf_mesh(
+            "Thornhelm | " + str(side) + " inner ear fold",
+            (side*0.190,2.238,1.105),
+            (side*0.352,2.326,0.948),
+            0.011,mats["ear_inner"],coll
         )
 
     ellipsoid(
         "Thornhelm | natural nose leather",
-        (0,2.000,1.705),(0.048,0.027,0.018),
+        (0,2.000,1.705),(0.052,0.031,0.020),
         mats["nose"],coll,40,24
     )
     for side in (-1,1):
         ellipsoid(
             "Thornhelm | nostril " + str(side),
-            (side*0.028,2.006,1.718),(0.0055,0.0045,0.0030),
+            (side*0.031,2.008,1.718),(0.0060,0.0045,0.0032),
             mats["face_shadow"],coll,16,10
         )
     tube_mesh(
@@ -801,15 +801,8 @@ def add_face(mats, coll):
 
 
 def add_bark_and_moss(mats, coll):
-    """Keep a single shallow root-grain accent; decorative growth waits for the anatomy pass."""
-    for side in (-1, 1):
-        tube_mesh(
-            "Thornhelm | " + str(side) + " inset shoulder root grain",
-            [(side*0.300,1.645,0.665),(side*0.345,1.555,0.620),
-             (side*0.365,1.455,0.555)],
-            [0.009,0.006,0.0015],
-            mats["bark"],coll,sides=8,steps_per_segment=7
-        )
+    """Decorative bark grain is withheld until the primary stag anatomy is accepted."""
+    return
 
 
 def add_tail(mats, coll):
@@ -1287,11 +1280,11 @@ def main():
     triangles = evaluated_triangle_count(mesh_objects)
     manifest = {
         "asset": "Thornhelm original anatomy blockout",
-        "pipeline_version": "V13_ATHLETIC_CERVID_SILHOUETTE_HOOF_REFINEMENT",
-        "review_focus": "athletic_ribcage_tucked_waist_extended_muzzle_tapered_ears_and_rounded_keratin_hooves",
-        "review_gate": "cervid_body_proportions_muzzle_ear_profile_jointed_limbs_and_non_blocky_hooves",
+        "pipeline_version": "V14_LIMB_ROOT_EAR_AND_HOOF_REFINEMENT",
+        "review_focus": "buried_lean_limb_roots_tapered_swept_ears_subdued_dewclaws_and_smooth_keratin_hooves",
+        "review_gate": "no_round_shoulder_caps_no_flat_ear_paddles_no_dewclaw_beads_and_clean_cloven_hoof",
         "export_gate": "2k_basecolor_plus_tangent_normal_atlases_and_25k_45k_lod0",
-        "stage": "PART_3_ATHLETIC_CERVID_REFINEMENT",
+        "stage": "PART_3_LIMB_EAR_HOOF_REFINEMENT",
         "status": "generated_review_required",
         "not_final_art": True,
         "source_model": "original_procedural_cervid_blockout_no_external_base_mesh",
@@ -1326,7 +1319,7 @@ def main():
             "one voxel-fused torso, shoulder, pelvis, neck and four-limb silhouette",
             "four cloven hooves",
             "UV-unwrapped export duplicate with 2K baked base-colour and tangent-normal atlases",
-            "four paired, subdued posterior dewclaws set high behind rounded cloven hoof halves",
+            "four tiny posterior dewclaw pairs set high behind the ring-built cloven hoof halves",
             "amber eyes, orbital surrounds, eyelids-ready placement, muzzle and nostrils",
             "asymmetric branching living-wood antler crown with secondary branchlets",
             "large moss and leaf decoration held until anatomy approval",
@@ -1340,7 +1333,7 @@ def main():
             "gameplay abilities and final VFX",
             "final PC/mobile LOD export and runtime integration",
         ],
-        "quality_note": "V13 athletic cervid silhouette candidate with a tighter loin, longer muzzle, narrower ears, fused jointed limbs, rounded cloven hooves and embedded 2K base-colour/tangent-normal atlases on the separate adaptive LOD0 export duplicate. Visual approval, final sculpt, roughness/ORM, LOD1/LOD2, rig, animation and runtime integration remain outstanding.",
+        "quality_note": "V14 anatomy review candidate with reduced upper-limb caps, smaller posterior dewclaws, tapered swept ears, smoother ring-built cloven hooves and lower-contrast fine surface relief. Embedded 2K base-colour/tangent-normal atlases and adaptive LOD0 are retained. Visual approval and final sculpt/LOD/rig/animation/runtime work remain outstanding.",
         "blender_version": bpy.app.version_string,
     }
     manifest_path = output / "thornhelm_blockout_manifest.json"
