@@ -577,3 +577,11 @@ The user explicitly authorized using a suitable existing deer / nature-creature 
 The V17 pipeline is a base-asset adaptation experiment, not final character approval. Check the actual hero/front/side/rear renders for proportions, surface quality, the source model's antlers, the Y-up/+Z-forward orientation, ground contact and whether the guardian details look integrated. Confirm the GLB contains embedded PBR images and fits the LOD0 budget. Only after visual approval may a quadruped deformation rig, weight painting, animation, final material refinements and game-runtime integration begin.
 
 The CC0 license permits commercial use and does not require attribution; nevertheless, keep source provenance and AI-origin notes in project records for transparency.
+### Secondary animation-rig reference (not the V17 geometry source)
+
+Vinish.dev publishes a free deer-family set under CC BY 4.0. Its Red Deer Stag / White-Tailed Deer options are lightweight (the family spans 7,146–17,969 triangles) and include Idle, Walk and Run clips on a simple node rig with a body root, head, tail, four legs and shin nodes. The exact model variant and bone hierarchy must be inspected before use.
+
+- Candidate page: https://vinish.dev/free-3d-models/deer-elk-and-moose
+- Required credit: “Red Deer Stag” by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0 (use the exact selected model name and its supplied credit line).
+- This asset is **not** the V17 high-detail geometry source. Keep it as a potential rig/animation donor only, subject to a deformation and scale compatibility test.
+- Any adaptation must retain CC BY 4.0 attribution and note modifications. Do not overwrite the high-detail deer source mesh with the lower-detail donor geometry.
