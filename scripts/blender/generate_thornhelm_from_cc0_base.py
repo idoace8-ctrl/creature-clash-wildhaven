@@ -367,7 +367,9 @@ def main():
 
     source_triangles=all_triangle_count(imported)
     target=max(25000,min(45000,args.lod0_target))
-    ratio=target/max(1,source_triangles)
+    detail_triangle_reserve=6500
+    base_mesh_target=max(22000,target-detail_triangle_reserve)
+    ratio=base_mesh_target/max(1,source_triangles)
     low_meshes=[]
     for source_obj in imported:
         low=source_obj.copy()
@@ -386,64 +388,119 @@ def main():
             poly.use_smooth=True
         low_meshes.append(low)
 
-    # Add a sparse, organic canopy over the withers and topline. It is an accent,
-    # not a shell: the real deer coat remains visible across the torso and flanks.
-    bark=material("THORNHELM | living rootwood",(0.105,0.050,0.020),0.92)
-    moss=material("THORNHELM | deep moss",(0.055,0.135,0.040),0.90)
-    leaf_a=material("THORNHELM | fern leaf",(0.13,0.27,0.075),0.78)
-    leaf_b=material("THORNHELM | sunlit leaf",(0.25,0.37,0.105),0.82)
+    # V18: attach the leaf mantle to measured dorsal surface points on the imported deer.
+    # The foliage is sparse, directional and follows the actual spine, not guessed chest coordinates.
+    bark=material("THORNHELM | living rootwood",(0.075,0.032,0.012),0.94)
+    moss=material("THORNHELM | deep forest moss",(0.040,0.105,0.024),0.94)
+    leaf_a=material("THORNHELM | forest fern",(0.075,0.19,0.040),0.82)
+    leaf_b=material("THORNHELM | canopy leaf highlights",(0.19,0.31,0.070),0.85)
 
     width=dims.x
     depth=dims.z
     height=dims.y
-    back_y=height*0.57
-    # A broken sequence of asymmetrical leaf tufts, with gaps and varied directions.
-    clusters=[
-        (-0.34,0.0),(-0.13,0.0),(0.08,0.0),(0.27,0.0),(0.43,0.0)
+    source_points=[
+        obj.matrix_world @ vertex.co
+        for obj in imported if obj.type=="MESH"
+        for vertex in obj.data.vertices
     ]
+
+    def dorsal_y(x, z):
+        x_band=width*0.075
+        z_band=depth*0.045
+        candidates=[
+            point.y for point in source_points
+            if abs(point.x-x)<=x_band
+            and abs(point.z-z)<=z_band
+            and height*0.43<=point.y<=height*0.78
+        ]
+        if candidates:
+            return max(candidates)
+        # Conservative fallback to the upper torso, never the chest bib.
+        return height*0.69
+
+    # The dorsal mantle runs from the rear saddle to the withers and stops before the neck.
+    clusters=[-0.43,-0.26,-0.09,0.08]
     leaf_index=0
-    for z_offset,_ in clusters:
+    for cluster_index, center_z in enumerate(clusters):
         for side in (-1,1):
             for j in range(3):
-                z=z_offset + (j-1)*0.055
-                base=(side*width*0.05,back_y+0.018,z)
-                tip=(side*width*(0.30+0.035*(j%2)),
-                     back_y-0.08-0.025*(j%2),
-                     z+0.075*(1 if j!=1 else -1))
+                z=center_z+(j-1)*0.038
+                base_x=side*width*0.055
+                surface_y=dorsal_y(base_x,z)
+                base=(base_x,surface_y+0.010,z)
+                tip_x=side*width*(0.16+0.025*(j%2))
+                tip_y=surface_y-(0.045+0.018*((cluster_index+j)%3))
+                tip_z=z+(-0.055 if j==0 else (0.050 if j==2 else 0.018))
                 leaf_mesh(
-                    f"Thornhelm | leaf tuft {leaf_index:02d}",
-                    base,tip,width*0.12,
-                    leaf_a if (leaf_index%3) else leaf_b,detail_coll
+                    f"Thornhelm | dorsal leaf cluster {leaf_index:02d}",
+                    base,(tip_x,tip_y,tip_z),width*(0.085+0.012*(j%2)),
+                    leaf_a if (leaf_index%4) else leaf_b,detail_coll
                 )
                 leaf_index+=1
 
-    # Fine root growth crosses the upper mantle in short embedded segments.
+    # The living root follows the measured top line and forks into the leaf clusters.
+    dorsal_points=[]
+    for z in clusters:
+        y=dorsal_y(0.0,z)
+        dorsal_points.append((0.0,y+0.012,z))
     tube_mesh(
-        "Thornhelm | dorsal living root",
-        [(-width*0.06,back_y+0.015,-0.40),
-         (-width*0.02,back_y+0.028,-0.18),
-         (width*0.035,back_y+0.012,0.02),
-         (width*0.07,back_y+0.020,0.22)],
-        [0.014,0.012,0.008,0.0018],bark,detail_coll,sides=10
+        "Thornhelm | integrated dorsal root",
+        dorsal_points,[0.012,0.011,0.008,0.002],bark,detail_coll,sides=10
     )
-    tube_mesh(
-        "Thornhelm | branching root filament",
-        [(width*0.03,back_y+0.02,0.00),
-         (width*0.14,back_y-0.025,0.12),
-         (width*0.23,back_y-0.10,0.20)],
-        [0.010,0.006,0.0015],bark,detail_coll,sides=8
-    )
-
-    # A short pair of root collars at the crown base; they avoid obscuring the face.
-    crown_y=height*0.77
-    crown_z=depth*0.31
     for side in (-1,1):
+        for cluster_index,z in enumerate(clusters[1:]):
+            base_x=side*width*0.045
+            surface_y=dorsal_y(base_x,z)
+            tube_mesh(
+                f"Thornhelm | embedded flank root {side} {cluster_index}",
+                [(0.0,dorsal_y(0.0,z)+0.016,z),
+                 (side*width*0.08,surface_y+0.006,z+0.035),
+                 (side*width*0.12,dorsal_y(side*width*0.12,z+0.055)-0.010,z+0.055)],
+                [0.008,0.005,0.0015],bark,detail_coll,sides=8
+            )
+
+    # Small moss pockets are anchored to the measured withers surface.
+    for side in (-1,1):
+        moss_x=side*width*0.10
+        moss_z=0.10
+        moss_y=dorsal_y(moss_x,moss_z)
+        clump=leaf_mesh(
+            f"Thornhelm | embedded moss tuft {side}",
+            (moss_x,moss_y+0.004,moss_z),
+            (side*width*0.17,moss_y-0.018,moss_z-0.025),
+            width*0.055,moss,detail_coll
+        )
+
+    # Rootwood wraps sit at the crown base, but the original deer antler silhouette stays visible.
+    crown_y=height*0.82
+    crown_z=depth*0.30
+    for side in (-1,1):
+        side_points=[
+            point for point in source_points
+            if point.x*side>width*0.035
+            and height*0.79<point.y<height*0.88
+            and point.z>depth*0.16
+        ]
+        if side_points:
+            base_point=Vector((
+                sum(p.x for p in side_points)/len(side_points),
+                sum(p.y for p in side_points)/len(side_points),
+                sum(p.z for p in side_points)/len(side_points)
+            ))
+            root_points=[
+                tuple(base_point+Vector((side*width*0.012,0.0,-depth*0.012))),
+                tuple(base_point+Vector((side*width*0.026,height*0.035,0.0))),
+                tuple(base_point+Vector((side*width*0.040,height*0.060,depth*0.018)))
+            ]
+        else:
+            root_points=[
+                (side*width*0.075,crown_y,crown_z),
+                (side*width*0.095,crown_y+0.035,crown_z+0.012),
+                (side*width*0.125,crown_y+0.060,crown_z+0.025)
+            ]
         tube_mesh(
-            "Thornhelm | antler-root wrap " + str(side),
-            [(side*width*0.08,crown_y,crown_z),
-             (side*width*0.12,crown_y+0.055,crown_z-0.018),
-             (side*width*0.16,crown_y+0.10,crown_z+0.015)],
-            [0.020,0.014,0.002],bark,detail_coll,sides=10
+            f"Thornhelm | living antler-root sleeve {side}",
+            root_points,[0.017,0.012,0.0018],bark,detail_coll,sides=10
         )
 
     # Reparent decorations and low meshes to the creature root.
@@ -467,7 +524,7 @@ def main():
         obj.hide_render=False
         obj.hide_set(False)
 
-    target_point=(0,height*0.48,0)
+    target_point=(0,height*0.52,0)
     make_stage(stage_coll,target_point)
 
     scene=bpy.context.scene
@@ -495,17 +552,17 @@ def main():
 
     span=max(width,depth,height)
     render_view("Review | hero three-quarter",
-                (width*3.8,height*1.75,depth*3.0),target_point,
-                output/"thornhelm_blockout_hero.png",False,span*2.5)
+                (width*2.35,height*1.30,depth*1.85),target_point,
+                output/"thornhelm_blockout_hero.png",False,span*1.75)
     render_view("Review | side orthographic",
-                (width*4.5,height*0.75,0),target_point,
-                output/"thornhelm_blockout_side.png",True,span*2.4)
+                (width*3.5,height*0.55,0),target_point,
+                output/"thornhelm_blockout_side.png",True,height*1.48)
     render_view("Review | front orthographic",
-                (0,height*0.78,depth*4.5),target_point,
-                output/"thornhelm_blockout_front.png",True,span*2.4)
+                (0,height*0.75,depth*3.6),target_point,
+                output/"thornhelm_blockout_front.png",True,height*1.48)
     render_view("Review | rear orthographic",
-                (0,height*0.78,-depth*4.5),target_point,
-                output/"thornhelm_blockout_back.png",True,span*2.4)
+                (0,height*0.75,-depth*3.6),target_point,
+                output/"thornhelm_blockout_back.png",True,height*1.48)
 
     # Export only optimized meshes and guardian accents, never the 745k source duplicate.
     bpy.ops.object.select_all(action="DESELECT")
@@ -532,15 +589,15 @@ def main():
     export_triangles=all_triangle_count(low_meshes+[o for o in detail_coll.objects if o.type=="MESH"])
     manifest={
         "asset":"Thornhelm — CC0 high-detail deer base adaptation",
-        "pipeline_version":"V17_CC0_HIGH_DETAIL_DEER_BASE_AND_NATURE_GUARDIAN",
-        "stage":"PART_6_HIGH_DETAIL_CC0_DEER_BASE",
+        "pipeline_version":"V18_DORSAL_MANTLE_AND_ANTLER_ROOT_INTEGRATION",
+        "stage":"PART_7_INTEGRATED_NATURE_GUARDIAN_VISUAL_REVIEW",
         "status":"generated_review_required",
         "not_final_art":True,
         "source_asset":SOURCE_ASSET,
         "source_mesh_count":len(imported),
         "source_triangle_count":source_triangles,
         "source_dimensions_m":{"x":round(width,4),"y":round(height,4),"z":round(depth,4)},
-        "lod0_triangle_target":{"min":25000,"max":45000,"target":target},
+        "lod0_triangle_target":{"min":25000,"max":45000,"target":target,"base_mesh_target":base_mesh_target,"detail_triangle_reserve":detail_triangle_reserve},
         "triangle_count":export_triangles,
         "mesh_object_count":len(low_meshes)+len([o for o in detail_coll.objects if o.type=="MESH"]),
         "material_count":len({m.name for o in low_meshes+[x for x in detail_coll.objects if x.type=="MESH"] for m in o.data.materials if m}),
@@ -550,8 +607,8 @@ def main():
         "glb":{"file":glb_path.name,"bytes":glb_path.stat().st_size,"valid_magic":glb_path.read_bytes()[:4]==b"glTF"},
         "blend":{"file":blend_path.name,"bytes":blend_path.stat().st_size},
         "renders":["thornhelm_blockout_hero.png","thornhelm_blockout_front.png","thornhelm_blockout_side.png","thornhelm_blockout_back.png"],
-        "review_gate":"natural_cervid_silhouette_preserved_original_PBR_textures_retained_and_guardian_details_do_not_cover_the_animal",
-        "quality_note":"V17 uses a high-detail CC0 white-tailed deer source with 4K PBR textures as the anatomical base, preserving the untouched source inside the editable Blender file and exporting a reduced LOD0 duplicate. The source maker discloses AI-assisted generation followed by Blender cleanup; this is recorded transparently. The model is static and has no rig or animation yet. Visual approval remains required before rigging or game integration."
+        "review_gate":"dorsal_leaves_touch_measured_back_surface_no_chest_floating_details_crown_roots_follow_antler_bases_and_close_review_framing",
+        "quality_note":"V18 retains the high-detail CC0 deer as the anatomical source, attaches a broken leaf mantle to measured dorsal surface points, integrates short root growth into the spine and antler bases, and tightens the four review cameras. The editable source and packed PBR maps remain preserved. The model is static and has no rig or animation yet. Visual approval remains required before rigging or game integration."
     }
     (output/"thornhelm_blockout_manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False))
     print("THORNHELM_V17_MANIFEST="+json.dumps(manifest,ensure_ascii=False))
