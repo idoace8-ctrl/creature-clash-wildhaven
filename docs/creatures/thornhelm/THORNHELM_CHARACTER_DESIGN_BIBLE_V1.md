@@ -495,3 +495,30 @@ The production target is therefore refined:
 ### Production gate change
 
 The current blockout method is allowed only as a proportion / rigging guide. The naturalistic refinement pass must be judged separately from simple CI success. A valid GLB or a completed render job does not automatically mean that Thornhelm has been visually accepted. High-detail sculpt, retopology, final UVs, hand-authored texture maps and rigging remain blocked until naturalistic silhouette and anatomy pass front, side, rear, hero and gameplay-distance review.
+
+
+## 13. Natural anatomy reference notes
+
+The realistic anatomy pass uses red deer (*Cervus elaphus*) as the closest body reference while keeping Thornhelm slightly larger and more fantastical than a real stag.
+
+Observed design cues to preserve:
+
+- A long, coherent back line with a slight rise at the shoulders; avoid a visible break or hollow between withers and hips.
+- Deep chest, substantial shoulder and rump musculature, but a waist that remains visibly narrower than the ribcage.
+- A long, fine lower limb with clear fore-knee/carpus and rear hock/tarsus articulation.
+- Broad, naturally spaced eyes, an elongated tapered muzzle, large lateral ears and a short tail.
+- A light rump patch and a subtly paler underside can be used to improve natural coat patterning.
+- The main antler beam grows from a pedicle/burr and branches at irregular intervals; tine angles should feel grown, not assembled from identical forks.
+- A deer has two main weight-bearing cloven digits and smaller lateral dewclaws; the latter should sit behind and above the main hoof rather than touching the ground like a second hoof pair.
+
+The fantasy treatment is limited to the living-wood antler accents, small bark-root growth and moss. It must not change the underlying cervid anatomy into a cartoon or a quadruped golem.
+
+### Reference sources
+
+- British Deer Society — Red deer species and conformation: https://bds.org.uk/information-advice/about-deer/deer-species/red-deer/
+- British Deer Society — Deer hindlimb anatomy, tarsus and hock: https://bds.org.uk/wp-content/uploads/2025/05/Deer_Summer-2022.pdf
+- CNRS Jean-Clottes Database — deer morphology and limb digits: https://animal-representation.cnrs.fr/s/bjc-en/page/origin-and-zoology-of-the-deer
+- CRAAQ — red deer back structure, legs and feet conformation: https://www.agrireseau.net/documents/Document_112890.pdf
+- Wildlife Online — red deer appearance and coat variation: https://www.wildlifeonline.me.uk/animals/article/red-deer-appearance
+
+These references guide anatomical proportions and material cues only; they are not source 3D meshes or textures.
