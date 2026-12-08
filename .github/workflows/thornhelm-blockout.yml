@@ -96,20 +96,25 @@ jobs:
               1 for material in gltf.get("materials", [])
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
-          assert images, "GLB must contain an embedded base-colour image"
-          assert base_textures >= 4, f"Expected baked atlas on multiple materials, got {base_textures}"
+          assert len(images) >= 2, "GLB must embed both base-colour and tangent-normal atlases"
+          assert base_textures == 1, f"Expected one baked atlas material, got {base_textures}"
 
           image_count = len(gltf.get("images", []))
           base_color_texture_count = sum(
               1 for material in gltf.get("materials", [])
               if material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
           )
+          normal_texture_count = sum(
+              1 for material in gltf.get("materials", []) if material.get("normalTexture")
+          )
+          assert base_color_texture_count == 1, "Missing packed base-colour texture binding"
+          assert normal_texture_count == 1, "Missing packed tangent-normal texture binding"
 
-          assert manifest["stage"] == "PART_2_DEEP_LIMB_ROOT_INTEGRATION"
+          assert manifest["stage"] == "PART_3_TEXTURE_BAKED_NATURALISTIC_REVIEW"
           assert manifest["status"] == "generated_review_required"
           assert manifest["source_model"] == "original_procedural_cervid_blockout_no_external_base_mesh"
           assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
-          assert manifest["material_count"] >= 8, "Missing planned material separation"
+          assert manifest["material_count"] == 1, "Expected a single baked game material"
           assert manifest["glb"]["valid_magic"] is True
 
           print("Thornhelm blockout validation passed")
@@ -118,6 +123,8 @@ jobs:
           print("Triangles:", manifest["triangle_count"])
           print("GLB bytes:", len(glb))
           print("Embedded images:", len(images))
+          print("Base-colour texture bindings:", base_color_texture_count)
+          print("Normal texture bindings:", normal_texture_count)
           print("Materials with baked base-colour atlas:", base_textures)
           print("Texture atlas:", manifest["texture_atlas"])
           print("LOD0 triangle target:", manifest["lod0_triangle_target"])
