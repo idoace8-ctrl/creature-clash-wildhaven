@@ -1160,6 +1160,7 @@ def main():
         "pipeline_version": "V10_DEEP_LIMB_ROOT_INTEGRATION",
         "review_focus": "buried_forelimb_and_hindlimb_roots_no_horizontal_cut_shelves",
         "review_gate": "leg_root_fusion_and_silhouette_continuity",
+        "export_gate": "2k_basecolor_atlas_and_25k_45k_lod0",
         "stage": "PART_2_DEEP_LIMB_ROOT_INTEGRATION",
         "status": "generated_review_required",
         "not_final_art": True,
