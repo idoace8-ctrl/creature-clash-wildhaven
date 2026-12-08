@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 random.seed(8122026)
 
@@ -441,9 +441,13 @@ def make_presentation(mats, presentation):
     floor.diffuse_color = (0.15, 0.19, 0.16, 1)
     floor.use_nodes = True
     floor.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (0.15, 0.19, 0.16, 1)
-    floor.node_tree.nodes.get("Principled BSDF").inputs["Roughness"].default_value = 0.92
+    floor_shader = floor.node_tree.nodes.get("Principled BSDF")
+    floor_shader.inputs["Roughness"].default_value = 1.0
+    if "Specular IOR Level" in floor_shader.inputs:
+        floor_shader.inputs["Specular IOR Level"].default_value = 0.0
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, -0.025, 0))
     ground = bpy.context.object
+    ground.rotation_euler[0] = math.radians(-90)
     ground.name = "Presentation | matte floor"
     assign(ground, floor)
     for old in list(ground.users_collection):
@@ -475,7 +479,17 @@ def make_presentation(mats, presentation):
 
 
 def aim_camera(camera, target):
-    camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    """Aim a Blender camera using the project's Y-up world convention."""
+    direction = (Vector(target) - camera.location).normalized()
+    world_up = Vector((0, 1, 0))
+    right = direction.cross(world_up)
+    if right.length < 1e-6:
+        world_up = Vector((0, 0, 1))
+        right = direction.cross(world_up)
+    right.normalize()
+    up = right.cross(direction).normalized()
+    # Camera local X=right, local Y=world up, local -Z=look direction.
+    camera.rotation_euler = Matrix((right, up, -direction)).transposed().to_quaternion().to_euler()
 
 
 def render_view(name, loc, target, out_path, ortho=False):
