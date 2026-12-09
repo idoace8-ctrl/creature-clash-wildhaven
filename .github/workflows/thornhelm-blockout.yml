@@ -8,6 +8,7 @@ on:
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
+      - "scripts/blender/generate_thornhelm_stage1_from_v18.py"
       - ".github/workflows/thornhelm-blockout.yml"
   workflow_dispatch:
 
@@ -50,28 +51,12 @@ jobs:
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
-      - name: Download and verify the CC0 high-detail deer source
-        run: |
-          set -euo pipefail
-          mkdir -p cloud_output/thornhelm-blockout
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
-            "https://grab3d.com/dl/deer/deer.glb" -o "$RUNNER_TEMP/thornhelm-source-deer.glb"
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
-            "https://grab3d.com/dl/deer/LICENSE.txt" -o cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
-          curl -fL --retry 5 --retry-all-errors --retry-delay 2 \
-            "https://grab3d.com/dl/deer/manifest.json" -o cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
-          test "$(stat -c%s "$RUNNER_TEMP/thornhelm-source-deer.glb")" -gt 1000000
-          grep -q "CC0 1.0 Universal" cloud_output/thornhelm-blockout/GRAB3D_LICENSE.txt
-          grep -q '"license": "CC0-1.0"' cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
-          grep -q '"ai_content": true' cloud_output/thornhelm-blockout/GRAB3D_SOURCE_MANIFEST.json
-          echo "CC0 licence and AI-assisted origin verified"
-
       - name: Compile-check the independent Thornhelm generator
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/blender/generate_thornhelm_from_cc0_base.py
+          python3 -m py_compile scripts/blender/generate_thornhelm_stage1_from_v18.py
 
-      - name: Inspect the approved V18 Blender scene
+      - name: Generate the Stage 1 anatomical silhouette from the V18 Blender scene
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -82,48 +67,71 @@ jobs:
           mkdir -p cloud_output/thornhelm-blockout
           test -s "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend"
           blender --background --python-exit-code 1 \
-            --python scripts/blender/inspect_thornhelm_v18_scene.py -- \
-            --blend "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend" \
-            --output "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout/V18_scene_inventory.json"
+            --python scripts/blender/generate_thornhelm_stage1_from_v18.py -- \
+            --source-blend "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend" \
+            --source-manifest "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout_manifest.json" \
+            --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
-      - name: Validate V18 scene inventory
+      - name: Validate Stage 1 V2 Blender, GLB and four-view review outputs
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json
+          import json, struct
           from pathlib import Path
-          p=Path("cloud_output/thornhelm-blockout/V18_scene_inventory.json")
-          data=json.loads(p.read_text(encoding="utf-8"))
-          assert data.get("objects"), "V18 scene inventory is empty"
-          assert data.get("collections"), "V18 collections missing"
-          assert data.get("scene",{}).get("camera"), "V18 render camera missing"
-          print("V18 Blender scene inspection passed")
-          print("Blender:", data["blender_version"])
-          print("Collections:", [c["name"] for c in data["collections"]])
-          for obj in data["objects"]:
-              if obj["type"] == "MESH":
-                  print(obj["name"], "triangles=", obj.get("triangles"), "bounds=", obj.get("bounds_world"))
+          root=Path("cloud_output/thornhelm-blockout")
+          manifest=json.loads((root/"thornhelm_blockout_manifest.json").read_text(encoding="utf-8"))
+          required=[
+              "thornhelm_blockout.blend","thornhelm_blockout.glb",
+              "thornhelm_blockout_hero.png","thornhelm_blockout_front.png",
+              "thornhelm_blockout_side.png","thornhelm_blockout_back.png",
+              "thornhelm_blockout_manifest.json","GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
+          ]
+          for name in required:
+              p=root/name
+              assert p.is_file() and p.stat().st_size>100, f"Missing or empty output: {name}"
+          blend=(root/"thornhelm_blockout.blend").read_bytes()
+          assert blend[:7]==b"BLENDER", "Invalid Blender source header"
+          glb=(root/"thornhelm_blockout.glb").read_bytes()
+          assert glb[:4]==b"glTF", "Invalid GLB magic"
+          version,total=struct.unpack_from("<II",glb,4)
+          assert version==2 and total==len(glb), "Invalid GLB 2.0 container"
+          json_len,chunk_type=struct.unpack_from("<II",glb,12)
+          assert chunk_type==0x4E4F534A, "GLB JSON chunk missing"
+          doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \0"))
+          assert doc.get("meshes") and doc.get("materials") and doc.get("nodes"), "GLB mesh/material/node content missing"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2_FROM_V18_BLEND"
+          assert manifest["status"]=="generated_review_required"
+          assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
+          assert manifest["coordinate_contract"]["up"]=="+Y"
+          assert manifest["coordinate_contract"]["forward"]=="+Z"
+          assert 25000<=manifest["triangle_count"]<=45000, "LOD0 triangle budget outside target"
+          dims=manifest["silhouette_dimensions_m"]
+          assert dims["y"]>dims["z"] and dims["y"]>dims["x"], "Stage 1 mesh failed V18 upright world-space orientation"
+          assert manifest["rigging"]["present"] is False
+          print("Thornhelm Stage 1 V2 output validation passed")
+          print("World-space dimensions:",dims)
+          print("LOD0 triangles:",manifest["triangle_count"])
+          print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
           PY
 
-      - name: Save validated Blender work as a development-only repository backup
-        if: false
+      - name: Save validated Stage 1 V2 as a development-only repository backup
+        if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v1"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V1_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V1_hero_preview.png"
-          # Preserve the editable high-resolution sculpt duplicate, untouched CC0 source,
-          # optimized silhouette GLB, packed PBR textures, renders and provenance.
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V1_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V1_Working_Backup.zip" "$ARCHIVE_DIR/V1_manifest.json" "$ARCHIVE_DIR/V1_hero_preview.png"
+          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" "$ARCHIVE_DIR/V2_manifest.json" "$ARCHIVE_DIR/V2_hero_preview.png"
           if git diff --cached --quiet; then
-            echo "Development archive already contains this exact version."
+            echo "Stage 1 V2 archive already up to date."
           else
-            git commit -m "Archive validated Thornhelm V18 Blender source and review package"
+            git commit -m "Archive Thornhelm V18-native Stage 1 silhouette V2"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
@@ -131,7 +139,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: thornhelm-v18-scene-inventory
+          name: wildhaven-thornhelm-silhouette-v2
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14

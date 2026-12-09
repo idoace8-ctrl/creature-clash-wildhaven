@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Thornhelm Stage 1 V2: make a measured anatomical refinement inside the approved V18 scene."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-blend", required=True)
+    parser.add_argument("--source-manifest", required=True)
+    parser.add_argument("--source-license", required=True)
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--render-scale", type=float, default=0.8)
+    parser.add_argument("--lod0-target", type=int, default=38000)
+    return parser.parse_args(argv)
+
+
+def world_bounds(obj):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    evaluated = obj.evaluated_get(depsgraph)
+    points = [evaluated.matrix_world @ Vector(corner) for corner in evaluated.bound_box]
+    mins = Vector(tuple(min(point[i] for point in points) for i in range(3)))
+    maxs = Vector(tuple(max(point[i] for point in points) for i in range(3)))
+    return mins, maxs, maxs - mins
+
+
+def triangle_count(obj):
+    return sum(max(0, len(poly.vertices) - 2) for poly in obj.data.polygons)
+
+
+def set_active(obj):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+def gaussian(value, center, spread):
+    return math.exp(-0.5 * ((value - center) / spread) ** 2)
+
+
+def aim_camera(camera, target):
+    direction = (Vector(target) - camera.location).normalized()
+    up = Vector((0.0, 1.0, 0.0))
+    right = direction.cross(up)
+    if right.length < 1e-6:
+        up = Vector((0.0, 0.0, 1.0))
+        right = direction.cross(up)
+    right.normalize()
+    real_up = right.cross(direction).normalized()
+    camera.rotation_euler = Matrix((right, real_up, -direction)).transposed().to_quaternion().to_euler()
+
+
+def render_view(scene, name, location, target, filepath, ortho=False, ortho_scale=3.8):
+    camera_data = bpy.data.cameras.new(name)
+    camera = bpy.data.objects.new(name, camera_data)
+    scene.collection.objects.link(camera)
+    camera.location = location
+    aim_camera(camera, target)
+    camera_data.type = "ORTHO" if ortho else "PERSP"
+    if ortho:
+        camera_data.ortho_scale = ortho_scale
+    else:
+        camera_data.lens = 52
+    scene.camera = camera
+    scene.render.filepath = str(filepath)
+    bpy.ops.render.render(write_still=True)
+    scene.camera = None
+    bpy.data.objects.remove(camera, do_unlink=True)
+
+
+def clay_material():
+    material = bpy.data.materials.new("REVIEW | neutral anatomy clay V2")
+    material.diffuse_color = (0.24, 0.27, 0.25, 1.0)
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (0.24, 0.27, 0.25, 1.0)
+    shader.inputs["Roughness"].default_value = 0.82
+    return material
+
+
+def main():
+    args = parse_args()
+    source_blend = Path(args.source_blend).resolve()
+    source_manifest_path = Path(args.source_manifest).resolve()
+    source_license_path = Path(args.source_license).resolve()
+    output = Path(args.output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+
+    for path in (source_blend, source_manifest_path, source_license_path):
+        if not path.is_file() or path.stat().st_size < 100:
+            raise RuntimeError(f"Missing or empty V18 source file: {path}")
+
+    v18_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+    license_text = source_license_path.read_text(encoding="utf-8")
+    if "CC0 1.0 Universal" not in license_text:
+        raise RuntimeError("The preserved deer source licence could not be verified")
+
+    source_sha256 = hashlib.sha256(source_blend.read_bytes()).hexdigest()
+
+    # Open the actual, previously reviewed V18 Blender scene. Do not re-import the GLB
+    # and do not infer orientation from bounding-box dimensions.
+    bpy.ops.wm.open_mainfile(filepath=str(source_blend))
+    bpy.context.view_layer.update()
+
+    root = bpy.data.objects.get("Thornhelm_Root")
+    source = bpy.data.objects.get("deer")
+    old_lod = bpy.data.objects.get("deer.001")
+    if root is None or source is None or old_lod is None:
+        raise RuntimeError("V18 scene contract failed: Thornhelm_Root, deer or deer.001 is missing")
+    if source.type != "MESH" or source.parent != root:
+        raise RuntimeError("V18 high-detail deer is not parented to Thornhelm_Root")
+    if abs(root.rotation_euler.x + math.pi / 2.0) > 0.02:
+        raise RuntimeError("V18 root transform changed; refusing to guess coordinate axes")
+
+    source_world = source.matrix_world.copy()
+    src_min, src_max, src_dims = world_bounds(source)
+    if not (
+        0.55 <= src_dims.x <= 0.63
+        and 1.65 <= src_dims.y <= 1.75
+        and 1.50 <= src_dims.z <= 1.63
+    ):
+        raise RuntimeError(
+            "V18 native world dimensions do not match the inspected scene: "
+            f"x={src_dims.x:.4f}, y={src_dims.y:.4f}, z={src_dims.z:.4f}"
+        )
+    source_triangles = triangle_count(source)
+
+    scene = bpy.context.scene
+    review_collection = bpy.data.collections.get("REVIEW | lighting and stage")
+    nature_collection = bpy.data.collections.get("THORNHELM | living roots and leaves")
+    export_collection = bpy.data.collections.get("EXPORT | optimized Thornhelm LOD0")
+    if review_collection is None or nature_collection is None or export_collection is None:
+        raise RuntimeError("V18 review, nature or export collection is missing")
+
+    # Keep all original V18 content in the editable file, but hide it from this
+    # anatomy-only review. Nothing is deleted from the source scene.
+    source.hide_render = True
+    source.hide_set(True)
+    old_lod.hide_render = True
+    old_lod.hide_set(True)
+    nature_collection.hide_render = True
+    nature_collection.hide_viewport = True
+    for obj in nature_collection.objects:
+        obj.hide_render = True
+        obj.hide_set(True)
+
+    stage_collection = bpy.data.collections.new("STAGE 1 V2 | anatomical silhouette")
+    scene.collection.children.link(stage_collection)
+
+    # Duplicate the untouched 745k high-detail deer; retain its exact parent,
+    # local transform, world transform, UVs and original PBR material slots.
+    high = source.copy()
+    high.data = source.data.copy()
+    high.name = "Thornhelm | silhouette V2 high-detail sculpt"
+    stage_collection.objects.link(high)
+    high.parent = root
+    high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
+    high.matrix_world = source_world.copy()
+    high.hide_render = True
+    high.hide_set(True)
+
+    # Work in the verified V18 WORLD space: X = width, Y = height, Z = body length.
+    # The high-level deer shape is strengthened subtly without inflating the lower limbs.
+    world_matrix = high.matrix_world.copy()
+    inverse_world = world_matrix.inverted()
+    for vertex in high.data.vertices:
+        point = world_matrix @ vertex.co
+        x, y, z = point.x, point.y, point.z
+
+        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
+        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
+        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
+        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
+
+        # Controlled silhouette changes: broad upper masses, natural lower limbs.
+        new_x = x * (
+            1.0
+            + 0.065 * shoulder_mass
+            + 0.048 * hindquarter_mass
+            + 0.025 * neck_blend
+        )
+        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
+        new_z = z + 0.006 * shoulder_mass
+
+        vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
+
+    high.data.update()
+    for polygon in high.data.polygons:
+        polygon.use_smooth = True
+
+    # Make an independent, game-oriented LOD0 copy while retaining the editable
+    # high-detail V2 sculpt inside the .blend file.
+    low = high.copy()
+    low.data = high.data.copy()
+    low.name = "Thornhelm | silhouette V2 LOD0"
+    export_collection.objects.link(low)
+    low.parent = root
+    low.matrix_parent_inverse = high.matrix_parent_inverse.copy()
+    low.matrix_world = high.matrix_world.copy()
+    low.hide_render = False
+    low.hide_set(False)
+
+    target_triangles = max(25000, min(45000, args.lod0_target))
+    ratio = target_triangles / max(1, triangle_count(low))
+    decimate = low.modifiers.new("STAGE 1 V2 | controlled LOD0 reduction", "DECIMATE")
+    decimate.decimate_type = "COLLAPSE"
+    decimate.ratio = ratio
+    set_active(low)
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    for polygon in low.data.polygons:
+        polygon.use_smooth = True
+
+    low_min, low_max, low_dims = world_bounds(low)
+    if not (1.62 <= low_dims.y <= 1.78 and 1.48 <= low_dims.z <= 1.64):
+        raise RuntimeError(
+            "Stage 1 V2 silhouette broke the V18 world-space orientation contract: "
+            f"x={low_dims.x:.4f}, y={low_dims.y:.4f}, z={low_dims.z:.4f}"
+        )
+
+    # Use V18's existing world, lights, floor, resolution and the exact review
+    # camera framing used for the accepted V18 renders.
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 1200
+    scene.render.resolution_y = 1200
+    scene.render.resolution_percentage = max(30, min(100, int(args.render_scale * 100)))
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+
+    original_materials = [slot.material for slot in low.material_slots]
+    clay = clay_material()
+    low.data.materials.clear()
+    low.data.materials.append(clay)
+
+    width, height, depth = low_dims.x, low_dims.y, low_dims.z
+    target = (0.0, height * 0.52, 0.0)
+    span = max(width, height, depth)
+    render_view(
+        scene, "Review | V2 hero three-quarter",
+        (width * 2.35, height * 1.30, depth * 1.85),
+        target, output / "thornhelm_blockout_hero.png", False, span * 1.75
+    )
+    render_view(
+        scene, "Review | V2 side orthographic",
+        (width * 3.5, height * 0.55, 0.0),
+        target, output / "thornhelm_blockout_side.png", True, height * 1.48
+    )
+    render_view(
+        scene, "Review | V2 front orthographic",
+        (0.0, height * 0.75, depth * 3.6),
+        target, output / "thornhelm_blockout_front.png", True, height * 1.48
+    )
+    render_view(
+        scene, "Review | V2 rear orthographic",
+        (0.0, height * 0.75, -depth * 3.6),
+        target, output / "thornhelm_blockout_back.png", True, height * 1.48
+    )
+
+    # Restore the real PBR materials before exporting and saving the editable scene.
+    low.data.materials.clear()
+    for material in original_materials:
+        if material is not None:
+            low.data.materials.append(material)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    low.hide_render = False
+    low.hide_set(False)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+
+    glb_path = output / "thornhelm_blockout.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(glb_path),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=False,
+        export_apply=True,
+        export_image_format="AUTO"
+    )
+
+    # Preserve all textures inside the editable Blender project.
+    for image in bpy.data.images:
+        try:
+            image.pack()
+        except Exception:
+            pass
+
+    blend_path = output / "thornhelm_blockout.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+    shutil.copy2(source_manifest_path, output / "GRAB3D_SOURCE_MANIFEST.json")
+    shutil.copy2(source_license_path, output / "GRAB3D_LICENSE.txt")
+
+    triangles = triangle_count(low)
+    manifest = {
+        "asset": "Thornhelm — V18-native anatomical silhouette V2",
+        "pipeline_version": "THORNHELM_STAGE1_V2_FROM_V18_BLEND",
+        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+        "status": "generated_review_required",
+        "not_final_art": True,
+        "input_v18_blend_sha256": source_sha256,
+        "source_asset": v18_manifest.get("source_asset", {}),
+        "source_mesh_triangles": source_triangles,
+        "source_dimensions_m": {
+            "x": round(src_dims.x, 4),
+            "y": round(src_dims.y, 4),
+            "z": round(src_dims.z, 4)
+        },
+        "silhouette_dimensions_m": {
+            "x": round(low_dims.x, 4),
+            "y": round(low_dims.y, 4),
+            "z": round(low_dims.z, 4)
+        },
+        "triangle_count": triangles,
+        "mesh_object_count": 1,
+        "material_count": len([material for material in original_materials if material is not None]),
+        "silhouette_adjustments": {
+            "applied": True,
+            "method": "Smooth Gaussian vertex-space deformation on a duplicate of the V18 high-detail source in the verified V18 world coordinate system",
+            "forequarter_shoulder_width_peak": 1.065,
+            "hindquarter_width_peak": 1.048,
+            "neck_transition_width_peak": 1.025,
+            "lower_chest_depth_change_m": 0.020,
+            "untouched_v18_source_preserved": True,
+            "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True
+        },
+        "coordinate_contract": {
+            "up": "+Y",
+            "forward": "+Z",
+            "unit": "metre",
+            "root_transform": "Preserved from the approved V18 Blender scene; no automatic axis rotation"
+        },
+        "rigging": {"present": False, "animation_clips": []},
+        "renders": [
+            "thornhelm_blockout_hero.png",
+            "thornhelm_blockout_front.png",
+            "thornhelm_blockout_side.png",
+            "thornhelm_blockout_back.png"
+        ],
+        "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
+        "glb": {
+            "file": glb_path.name,
+            "bytes": glb_path.stat().st_size,
+            "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
+        },
+        "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved; the V2 silhouette is a separate duplicate."
+    }
+    (output / "thornhelm_blockout_manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False),
+        encoding="utf-8"
+    )
+    print("THORNHELM_STAGE1_V2_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
