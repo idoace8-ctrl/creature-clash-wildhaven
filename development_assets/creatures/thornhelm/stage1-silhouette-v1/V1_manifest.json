@@ -18,9 +18,9 @@
   "source_mesh_count": 1,
   "source_triangle_count": 745466,
   "source_dimensions_m": {
-    "x": 0.5912,
+    "x": 0.5905,
     "y": 1.5641,
-    "z": 1.6999
+    "z": 1.6998
   },
   "lod0_triangle_target": {
     "min": 25000,
@@ -55,12 +55,12 @@
   },
   "glb": {
     "file": "thornhelm_blockout.glb",
-    "bytes": 9618196,
+    "bytes": 9618552,
     "valid_magic": true
   },
   "blend": {
     "file": "thornhelm_blockout.blend",
-    "bytes": 152514089
+    "bytes": 152514657
   },
   "renders": [
     "thornhelm_blockout_hero.png",
