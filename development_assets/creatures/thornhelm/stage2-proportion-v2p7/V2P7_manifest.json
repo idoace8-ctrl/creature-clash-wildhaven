@@ -1,0 +1,405 @@
+{
+  "asset": "Thornhelm — V18-native body proportion calibration V2.7",
+  "pipeline_version": "THORNHELM_STAGE2_PROPORTION_CALIBRATION_V2P7",
+  "source_glb_sha256": "08607783c550c1b1deb80df7787c1659ef0e97968b070abd2efb1ce62c489482",
+  "source_texture_restore": {
+    "source_glb": "/home/runner/work/_temp/thornhelm-v18/thornhelm_blockout.glb",
+    "restored_images": {
+      "Image_2": {
+        "blender_image_name": "V18_PACKED_Image_2",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p7/source_textures/Image_2.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 4793957,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      },
+      "Image_0": {
+        "blender_image_name": "V18_PACKED_Image_0",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p7/source_textures/Image_0.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 3344229,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      },
+      "Image_1": {
+        "blender_image_name": "V18_PACKED_Image_1",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p7/source_textures/Image_1.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 278165,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      }
+    },
+    "relinked_nodes": [
+      {
+        "material": "Material_0",
+        "node": "Image Texture",
+        "source_image": "Image_0",
+        "blender_image": "V18_PACKED_Image_0"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.001",
+        "source_image": "Image_1",
+        "blender_image": "V18_PACKED_Image_1"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.002",
+        "source_image": "Image_2",
+        "blender_image": "V18_PACKED_Image_2"
+      }
+    ]
+  },
+  "stage": "STAGE_2_BODY_PROPORTION_CALIBRATION",
+  "anatomy_focus": {
+    "baseline": "V2.6 forequarter anatomy blockout accepted for its review gate. V2.7 calibrates the too-small V18-derived body against the provisional metre-scale design targets before head detailing.",
+    "incremental_regions": [
+      "uniform 1.50x hoof-ground proportion scale",
+      "upper-shoulder width correction",
+      "withers-height and body-length calibration"
+    ],
+    "carried_forward_regions": [
+      "V2.5 thoracic barrel and brisket",
+      "V2.6 scapular dome",
+      "V2.6 scapular crest",
+      "V2.6 foreleg-root transition"
+    ],
+    "preserved_regions": [
+      "head and provisional crown receive only uniform global scaling",
+      "hindquarter shape",
+      "lower-leg shape",
+      "nature accessory collection"
+    ],
+    "sculpt_intent": "approach the provisional 1.55 m withers, 2.35 m body length and 0.75 m shoulder span; defer the larger final crown to its dedicated antler stage"
+  },
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "input_working_scene_sha256": "7f2e4a6178966a46e17e65cfcede6a75972009d37009da7e30b29c8fdd3cd9a0",
+  "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 and V2.6 anatomy are reconstructed from untouched V18 coordinates, followed by the V2.7 local upper-shoulder correction and uniform 1.50x hoof-ground scale. No previously deformed candidate mesh is used as the geometry base.",
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_triangles": 745466,
+  "source_dimensions_m": {
+    "x": 0.59,
+    "y": 1.7006,
+    "z": 1.5649
+  },
+  "high_detail_source_dimensions_m": {
+    "x": 0.5911,
+    "y": 1.7,
+    "z": 1.5639
+  },
+  "silhouette_dimensions_m": {
+    "x": 0.8856,
+    "y": 2.5509,
+    "z": 2.3473
+  },
+  "triangle_count": 31500,
+  "silhouette_deformation": {
+    "vertex_count": 25784,
+    "mean_displacement_m": 0.007657,
+    "p95_displacement_m": 0.035789,
+    "max_displacement_m": 0.057055,
+    "vertices_over_1mm": 16395,
+    "vertices_over_10mm": 5771,
+    "regions": {
+      "forequarter_shoulder": {
+        "vertices": 6316,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.477883,
+        "delta_m": 0.070124,
+        "mean_vertex_displacement_m": 0.021502,
+        "max_vertex_displacement_m": 0.057055,
+        "mean_vertical_shift_m": -0.012327,
+        "mean_longitudinal_shift_m": 0.005023
+      },
+      "hindquarter": {
+        "vertices": 7366,
+        "before_width_m": 0.399098,
+        "after_width_m": 0.429024,
+        "delta_m": 0.029926,
+        "mean_vertex_displacement_m": 0.004459,
+        "max_vertex_displacement_m": 0.019767,
+        "mean_vertical_shift_m": -0.000433,
+        "mean_longitudinal_shift_m": 0.000134
+      },
+      "lower_chest": {
+        "vertices": 4814,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.477883,
+        "delta_m": 0.070124,
+        "mean_vertex_displacement_m": 0.02662,
+        "max_vertex_displacement_m": 0.057055,
+        "mean_vertical_shift_m": -0.019597,
+        "mean_longitudinal_shift_m": 0.007345
+      },
+      "thoracic_barrel": {
+        "vertices": 8394,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.477883,
+        "delta_m": 0.070124,
+        "mean_vertex_displacement_m": 0.019425,
+        "max_vertex_displacement_m": 0.057055,
+        "mean_vertical_shift_m": -0.011721,
+        "mean_longitudinal_shift_m": 0.004709
+      },
+      "brisket_projection": {
+        "vertices": 3422,
+        "before_width_m": 0.392058,
+        "after_width_m": 0.476208,
+        "delta_m": 0.08415,
+        "mean_vertex_displacement_m": 0.028661,
+        "max_vertex_displacement_m": 0.054945,
+        "mean_vertical_shift_m": -0.024423,
+        "mean_longitudinal_shift_m": 0.009158
+      },
+      "neck_transition": {
+        "vertices": 7882,
+        "before_width_m": 0.436922,
+        "after_width_m": 0.484794,
+        "delta_m": 0.047872,
+        "mean_vertex_displacement_m": 0.00401,
+        "max_vertex_displacement_m": 0.055789,
+        "mean_vertical_shift_m": -0.000384,
+        "mean_longitudinal_shift_m": 0.000531
+      },
+      "scapular_dome": {
+        "vertices": 1456,
+        "before_width_m": 0.391012,
+        "after_width_m": 0.477883,
+        "delta_m": 0.086871,
+        "mean_vertex_displacement_m": 0.031174,
+        "max_vertex_displacement_m": 0.057055,
+        "mean_vertical_shift_m": -0.007825,
+        "mean_longitudinal_shift_m": 0.004092
+      },
+      "scapular_crest": {
+        "vertices": 593,
+        "before_width_m": 0.355697,
+        "after_width_m": 0.439433,
+        "delta_m": 0.083736,
+        "mean_vertex_displacement_m": 0.024205,
+        "max_vertex_displacement_m": 0.054566,
+        "mean_vertical_shift_m": -0.000677,
+        "mean_longitudinal_shift_m": 0.003034
+      },
+      "foreleg_transition": {
+        "vertices": 1045,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.468669,
+        "delta_m": 0.06091,
+        "mean_vertex_displacement_m": 0.031255,
+        "max_vertex_displacement_m": 0.055131,
+        "mean_vertical_shift_m": -0.018466,
+        "mean_longitudinal_shift_m": 0.005649
+      },
+      "proportion_shoulder_width": {
+        "vertices": 3722,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.477883,
+        "delta_m": 0.070124,
+        "mean_vertex_displacement_m": 0.024808,
+        "max_vertex_displacement_m": 0.057055,
+        "mean_vertical_shift_m": -0.010372,
+        "mean_longitudinal_shift_m": 0.004254
+      }
+    }
+  },
+  "forequarter_refinement": {
+    "scapular_dome": {
+      "sample_count": 1456,
+      "mean_lateral_offset_m": 0.002786,
+      "mean_vertical_offset_m": 0.00087,
+      "mean_longitudinal_offset_m": -0.000361,
+      "mean_displacement_m": 0.003467,
+      "max_displacement_m": 0.009053
+    },
+    "scapular_crest": {
+      "sample_count": 593,
+      "mean_lateral_offset_m": 0.003825,
+      "mean_vertical_offset_m": 0.002056,
+      "mean_longitudinal_offset_m": -9e-06,
+      "mean_displacement_m": 0.004453,
+      "max_displacement_m": 0.009053
+    },
+    "foreleg_transition": {
+      "sample_count": 1045,
+      "mean_lateral_offset_m": -0.001782,
+      "mean_vertical_offset_m": 9e-06,
+      "mean_longitudinal_offset_m": -0.00141,
+      "mean_displacement_m": 0.002596,
+      "max_displacement_m": 0.00953
+    },
+    "max_incremental_displacement_m": 0.00953,
+    "design_limits": {
+      "scapular_dome_peak_outward_m": 0.009000000000000001,
+      "scapular_crest_peak_upward_m": 0.006,
+      "foreleg_transition_peak_inward_m": 0.009000000000000001,
+      "foreleg_transition_peak_longitudinal_m": -0.0045000000000000005,
+      "max_incremental_displacement_m": 0.01
+    }
+  },
+  "proportion_calibration": {
+    "scale_factor": 1.5,
+    "measurement_tolerances_m": {
+      "withers_height": 0.03,
+      "nose_to_rump_body_length": 0.02,
+      "sampled_forequarter_width": 0.04
+    },
+    "scale_origin_world_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "hoof_ground_origin_preserved": true,
+    "additional_upper_shoulder_width_multiplier": 1.1,
+    "additional_upper_shoulder_width_field": {
+      "sample_count": 3722,
+      "mean_lateral_offset_m": 0.011154,
+      "mean_vertical_offset_m": 0.0,
+      "mean_longitudinal_offset_m": 0.0,
+      "mean_displacement_m": 0.011154,
+      "max_displacement_m": 0.03692
+    },
+    "measurements": {
+      "withers_height": {
+        "before_m": 1.024794,
+        "after_m": 1.537191,
+        "target_m": 1.55,
+        "sample_count": 1512,
+        "percentile": 0.95,
+        "sampling_region": "untouched V18 LOD: |X|<=0.20 m, -0.25<=Z<=0.10 m, 0.70<=Y<=1.30 m"
+      },
+      "nose_to_rump_body_length": {
+        "before_m": 1.564879,
+        "after_m": 2.347319,
+        "target_m": 2.35
+      },
+      "sampled_forequarter_width": {
+        "before_m": 0.611638,
+        "after_m": 0.716824,
+        "target_m": 0.75,
+        "tolerance_m": 0.04,
+        "within_provisional_tolerance": true,
+        "measurement_note": "Same forequarter shoulder vertex mask as V2.6; a masked anatomy sample, not the complete character bounding-box width. A 0.04 m blockout tolerance is used because this provisional regional mask is not a full-body bounding-box measurement and player/Zephyra scale comparison has not yet been completed."
+      },
+      "current_source_crown_height": {
+        "before_m": 1.700579,
+        "after_m": 2.550869,
+        "target_m": 3.05,
+        "remaining_vertical_extension_m": 0.499131,
+        "measurement_note": "The source crown is provisional. Final antler height and span are redesigned in the dedicated living-wood antler stage."
+      }
+    }
+  },
+  "mesh_object_count": 1,
+  "material_count": 1,
+  "pbr_texture_count": 3,
+  "uv_layers_used": [
+    "UVMap"
+  ],
+  "silhouette_adjustments": {
+    "applied": true,
+    "method": "V2.5/V2.6 anatomy reconstructed from untouched V18 world coordinates; V2.7 adds local upper-shoulder width correction and uniform 1.50x hoof-ground scaling on independent V18-derived copies",
+    "proportion_scale_factor": 1.5,
+    "additional_upper_shoulder_width_multiplier": 1.1,
+    "forequarter_shoulder_width_peak": 1.1,
+    "thoracic_barrel_width_peak": 1.03,
+    "hindquarter_baseline_width_peak": 1.048,
+    "neck_transition_baseline_width_peak": 1.025,
+    "lower_chest_vertical_change_m": -0.027,
+    "brisket_additional_vertical_change_m": -0.012,
+    "brisket_forward_projection_m": 0.015,
+    "scapular_dome_peak_outward_m": 0.006,
+    "scapular_crest_peak_upward_m": 0.004,
+    "foreleg_transition_peak_inward_m": 0.006,
+    "foreleg_transition_peak_longitudinal_m": -0.003,
+    "proportion_scale_applied": true,
+    "hoof_ground_origin_preserved": true,
+    "upper_shoulder_proportion_correction_applied": true,
+    "untouched_v18_source_preserved": true,
+    "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": true,
+    "new_lod0_derived_from_original_textured_v18_lod": true
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre",
+    "root_transform": "Preserved from the approved V18 Blender scene; no automatic axis rotation"
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": []
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png",
+    "thornhelm_blockout_textured.png"
+  ],
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 164148305
+  },
+  "topology_integrity": {
+    "source_v18_lod": {
+      "vertices": 25784,
+      "edges": 57038,
+      "faces": 31500,
+      "connected_components": 246,
+      "boundary_edges": 19372,
+      "nonmanifold_edges": 0,
+      "wire_edges": 102,
+      "is_single_closed_shell": false
+    },
+    "export_lod": {
+      "vertices": 25784,
+      "edges": 57038,
+      "faces": 31500,
+      "connected_components": 246,
+      "boundary_edges": 19372,
+      "nonmanifold_edges": 0,
+      "wire_edges": 102,
+      "is_single_closed_shell": false
+    },
+    "topology_preserved": true,
+    "quality_status": "inherited_open_surface_requires_retopology_before_rigging"
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 9428956,
+    "valid_magic": true,
+    "vertex_count": 25679,
+    "index_count": 94500,
+    "triangle_count": 31500,
+    "exporter_vertex_deduplication": 105
+  },
+  "review_gate": "Review the calibrated withers, body length and sampled shoulder width in front, side, rear and three-quarter views before head identity sculpt. The current source crown remains provisional; final 3.05 m crown height and 1.85 m antler span belong to the dedicated living-wood antler stage.",
+  "qa_status": "technical_checks_passed_visual_review_pending",
+  "quality_note": "V2.7 is a proportion-calibration candidate, not final art. V2.6 forequarter anatomy is carried forward. The untouched V18 source objects, UVs and PBR data remain preserved; V2.5/V2.6 shaping is reconstructed mathematically from V18 coordinates, then the local upper-shoulder width correction and uniform 1.50x scale are applied. The 0.75 m shoulder width is still a provisional target and must be checked beside the player and Zephyra. The current source crown remains short of its provisional 3.05 m target; the living-wood antler stage must redesign both height and span. Retopology remains required before rigging; no rig, animation or runtime integration is created in this pass.",
+  "qa_checks": {
+    "glb_structure_geometry_pbr": "passed",
+    "blender_project_reopen": "passed",
+    "render_png_integrity": "passed",
+    "source_topology_preserved": "passed",
+    "forequarter_refinement_metrics": "passed",
+    "proportion_calibration_metrics": "passed",
+    "source_topology_cleanup": "required_before_rigging",
+    "visual_approval": "pending",
+    "rig_and_animation": "not_started"
+  }
+}
