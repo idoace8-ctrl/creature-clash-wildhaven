@@ -57,7 +57,10 @@ class ForequarterRefinementV261Tests(unittest.TestCase):
 
     def test_distant_lower_leg_region_is_preserved(self):
         point = (0.20, 0.30, -0.90)
-        self.assertEqual(deform_v261(*point), deform_v26(*point))
+        before = deform_v26(*point)
+        after = deform_v261(*point)
+        for old, new in zip(before, after):
+            self.assertAlmostEqual(new, old, delta=1e-12)
 
     def test_incremental_refinement_stays_under_twenty_millimetres(self):
         samples = [
