@@ -8,6 +8,7 @@ on:
       - feature/thornhelm-stage1-silhouette-v2
       - feature/thornhelm-stage1-silhouette-v3
       - feature/thornhelm-stage1-silhouette-v4
+      - feature/thornhelm-stage1-silhouette-v5
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
@@ -78,7 +79,7 @@ jobs:
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
-      - name: Validate Stage 1 V4 Blender, GLB, PBR and review outputs
+      - name: Validate Stage 1 V5 Blender, GLB, PBR and review outputs
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -116,7 +117,7 @@ jobs:
           assert base_count>=1 and normal_count>=1 and mr_count>=1, "Base-colour, normal or metallic-roughness texture binding missing"
           attributes=doc["meshes"][0]["primitives"][0].get("attributes",{})
           assert "TEXCOORD_0" in attributes, "GLB has no texture UV coordinates"
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V4_BOUNDS_DERIVED_VERIFIED_V18_GLB_PBR"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V5_VERIFIED_V18_GLB_PBR_SINGLE_DEER_REVIEW"
           assert manifest["status"]=="generated_review_required"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
           assert manifest["coordinate_contract"]["up"]=="+Y"
@@ -126,7 +127,7 @@ jobs:
           dims=manifest["silhouette_dimensions_m"]
           assert dims["y"]>dims["z"] and dims["y"]>dims["x"], "Stage 1 mesh failed V18 upright world-space orientation"
           assert manifest["rigging"]["present"] is False
-          print("Thornhelm Stage 1 V4 measured anatomy / recovered PBR validation passed")
+          print("Thornhelm Stage 1 V5 measured anatomy / recovered PBR validation passed")
           print("World-space dimensions:",dims)
           print("LOD0 triangles:",manifest["triangle_count"])
           print("PBR images:",len(images),"textures:",len(textures),"base:",base_count,"normal:",normal_count,"metallic-roughness:",mr_count)
@@ -137,11 +138,11 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v4"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v5"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V4_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V4_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V4_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V5_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V5_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V5_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -157,7 +158,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-silhouette-v4
+          name: wildhaven-thornhelm-silhouette-v5
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14

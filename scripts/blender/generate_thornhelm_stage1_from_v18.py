@@ -135,6 +135,12 @@ def main():
         raise RuntimeError(f"V18 GLB PBR material imported with only {len(glb_image_nodes)} image nodes")
     if any(not node.image.has_data for node in glb_image_nodes):
         raise RuntimeError("One or more embedded V18 GLB PBR images did not load into Blender")
+    # Keep only the recovered material datablock; hide every temporary GLB-imported
+    # geometry object so no duplicate deer or nature accessories contaminate the
+    # anatomy-only review renders or the single-mesh export.
+    for imported_obj in imported_glb_objects:
+        imported_obj.hide_render = True
+        imported_obj.hide_set(True)
     bpy.context.view_layer.update()
 
     root = bpy.data.objects.get("Thornhelm_Root")
@@ -434,8 +440,8 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V4 PBR recovery",
-        "pipeline_version": "THORNHELM_STAGE1_V4_BOUNDS_DERIVED_VERIFIED_V18_GLB_PBR",
+        "asset": "Thornhelm — V18-native anatomical silhouette V5 PBR recovery",
+        "pipeline_version": "THORNHELM_STAGE1_V5_VERIFIED_V18_GLB_PBR_SINGLE_DEER_REVIEW",
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V4",
         "status": "generated_review_required",
         "not_final_art": True,
