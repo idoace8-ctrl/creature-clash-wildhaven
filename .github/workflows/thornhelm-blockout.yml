@@ -5,6 +5,7 @@ on:
     branches:
       - feature/thornhelm-design-bible-v1
       - feature/thornhelm-stage1-silhouette-v1
+      - feature/thornhelm-stage1-silhouette-v2
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
@@ -140,7 +141,7 @@ jobs:
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" "$ARCHIVE_DIR/V2_manifest.json" "$ARCHIVE_DIR/V2_hero_preview.png"
+          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P2_Working_Backup.zip" "$ARCHIVE_DIR/V2P2_manifest.json" "$ARCHIVE_DIR/V2P2_hero_preview.png"
           if git diff --cached --quiet; then
             echo "Stage 1 V2.2 archive already up to date."
           else
