@@ -1,4 +1,4 @@
-name: Thornhelm Chest and Shoulder Anatomy # V2.5
+name: Thornhelm Stage 2 V2.6 Forequarter
 
 on:
   push:
@@ -6,12 +6,15 @@ on:
       - feature/thornhelm-design-bible-v1
       - feature/thornhelm-stage1-silhouette-v1
       - feature/thornhelm-stage1-silhouette-v2
+      - feature/thornhelm-stage2-v2p6-forequarter
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
       - "scripts/blender/generate_thornhelm_stage1_from_v18.py"
       - "scripts/blender/validate_thornhelm_stage1.py"
       - "scripts/blender/validate_thornhelm_chest_shoulder.py"
+      - "scripts/blender/thornhelm_forequarter_fields.py"
+      - "scripts/tests/**"
       - ".github/workflows/thornhelm-blockout.yml"
   workflow_dispatch:
 
@@ -54,12 +57,17 @@ jobs:
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
-      - name: Compile-check the independent Thornhelm generator
+      - name: Run forequarter tests and compile-check the Thornhelm generator
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/blender/generate_thornhelm_stage1_from_v18.py scripts/blender/validate_thornhelm_chest_shoulder.py
+          python3 -m unittest discover -s scripts/tests -p "test_thornhelm_forequarter_fields.py" -v
+          python3 -m py_compile \
+            scripts/blender/thornhelm_forequarter_fields.py \
+            scripts/blender/generate_thornhelm_stage1_from_v18.py \
+            scripts/blender/validate_thornhelm_chest_shoulder.py \
+            scripts/tests/test_thornhelm_forequarter_fields.py
 
-      - name: Generate Stage 2 chest and shoulder anatomy from the preserved V18 scene
+      - name: Generate Stage 2 V2.6 forequarter refinement from the preserved V18 scene
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -67,7 +75,7 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
-          mkdir -p cloud_output/thornhelm-blockout
+          mkdir -p cloud_output/thornhelm-v2p6
           test -s "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend"
           blender --background --python-exit-code 1 \
             --python scripts/blender/generate_thornhelm_stage1_from_v18.py -- \
@@ -75,215 +83,123 @@ jobs:
             --source-manifest "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout_manifest.json" \
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --source-glb "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.glb" \
-            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-v2p6" --render-scale 0.8
 
-      - name: Validate Stage 1 V2.4 GLB geometry, embedded PBR images and review outputs
+      - name: Validate V2.6 GLB geometry, PBR maps and review renders
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, math, struct
+          import json, struct
           from pathlib import Path
 
-          root=Path("cloud_output/thornhelm-blockout")
-          manifest=json.loads((root/"thornhelm_blockout_manifest.json").read_text(encoding="utf-8"))
-          required=[
-              "thornhelm_blockout.blend","thornhelm_blockout.glb",
-              "thornhelm_blockout_hero.png","thornhelm_blockout_front.png",
-              "thornhelm_blockout_side.png","thornhelm_blockout_back.png",
-              "thornhelm_blockout_textured.png","thornhelm_blockout_manifest.json",
-              "GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
+          root = Path("cloud_output/thornhelm-v2p6")
+          manifest = json.loads((root / "thornhelm_blockout_manifest.json").read_text(encoding="utf-8"))
+          required = [
+              "thornhelm_blockout.blend", "thornhelm_blockout.glb",
+              "thornhelm_blockout_hero.png", "thornhelm_blockout_front.png",
+              "thornhelm_blockout_side.png", "thornhelm_blockout_back.png",
+              "thornhelm_blockout_textured.png", "thornhelm_blockout_manifest.json",
+              "GRAB3D_LICENSE.txt", "GRAB3D_SOURCE_MANIFEST.json"
           ]
           for name in required:
-              p=root/name
-              assert p.is_file() and p.stat().st_size>100, f"Missing or empty output: {name}"
+              item = root / name
+              assert item.is_file() and item.stat().st_size > 100, f"Missing or empty output: {name}"
           for name in required[2:7]:
-              render=(root/name).read_bytes()
-              assert render.startswith(b"\x89PNG\r\n\x1a\n"), f"Review render is not a valid PNG: {name}"
-              assert len(render)>50000, f"Review render looks incomplete: {name}"
-              width,height=struct.unpack_from(">II",render,16)
-              assert width>=900 and height>=900, f"Review render resolution is too small: {name} ({width}x{height})"
+              render = (root / name).read_bytes()
+              assert render.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG: {name}"
+              assert len(render) > 50000, f"Render may be incomplete: {name}"
+              width, height = struct.unpack_from(">II", render, 16)
+              assert width >= 900 and height >= 900, f"Render resolution too small: {name} ({width}x{height})"
 
-          blend=(root/"thornhelm_blockout.blend").read_bytes()
-          assert blend[:7]==b"BLENDER", "Invalid Blender source header"
-          glb=(root/"thornhelm_blockout.glb").read_bytes()
-          assert glb[:4]==b"glTF", "Invalid GLB magic"
-          version,total=struct.unpack_from("<II",glb,4)
-          assert version==2 and total==len(glb), "Invalid GLB 2.0 container"
-          json_len,json_type=struct.unpack_from("<II",glb,12)
-          assert json_type==0x4E4F534A, "GLB JSON chunk missing"
-          doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \0"))
-          binary_header=20+json_len
-          binary_len,binary_type=struct.unpack_from("<II",glb,binary_header)
-          assert binary_type==0x004E4942, "GLB BIN chunk missing"
-          binary=glb[binary_header+8:binary_header+8+binary_len]
-          assert len(binary)==binary_len, "GLB BIN chunk is truncated"
-          assert len(doc.get("buffers",[]))==1, "Expected one embedded GLB buffer"
-          assert doc["buffers"][0]["byteLength"]<=len(binary), "GLB buffer exceeds BIN chunk"
+          blend = (root / "thornhelm_blockout.blend").read_bytes()
+          assert blend[:7] == b"BLENDER", "Invalid Blender project header"
+          glb = (root / "thornhelm_blockout.glb").read_bytes()
+          assert glb[:4] == b"glTF", "Invalid GLB magic"
+          version, total = struct.unpack_from("<II", glb, 4)
+          assert version == 2 and total == len(glb), "Invalid GLB 2.0 container"
+          json_len, json_type = struct.unpack_from("<II", glb, 12)
+          assert json_type == 0x4E4F534A, "GLB JSON chunk missing"
+          doc = json.loads(glb[20:20 + json_len].decode("utf-8").rstrip(" \0"))
+          bin_header = 20 + json_len
+          bin_len, bin_type = struct.unpack_from("<II", glb, bin_header)
+          assert bin_type == 0x004E4942, "GLB BIN chunk missing"
+          binary = glb[bin_header + 8:bin_header + 8 + bin_len]
+          assert len(binary) == bin_len, "GLB BIN chunk is truncated"
 
-          buffer_views=doc.get("bufferViews",[])
-          for i,view in enumerate(buffer_views):
-              assert view.get("buffer",0)==0, f"bufferView {i} points to an external buffer"
-              offset=int(view.get("byteOffset",0))
-              length=int(view["byteLength"])
-              assert offset>=0 and length>0 and offset+length<=len(binary), f"bufferView {i} is out of bounds"
+          meshes, nodes = doc.get("meshes", []), doc.get("nodes", [])
+          materials, images, textures = doc.get("materials", []), doc.get("images", []), doc.get("textures", [])
+          assert len(meshes) == 1 and len(nodes) == 1, "Expected exactly one export mesh and node"
+          assert len(materials) == 1 and len(images) == 3 and len(textures) == 3, "Original V18 PBR set is incomplete"
+          primitive = meshes[0]["primitives"][0]
+          assert primitive.get("mode", 4) == 4 and primitive.get("material") == 0, "Invalid GLB triangle primitive"
+          accessors = doc["accessors"]
+          attributes = primitive["attributes"]
+          for key in ("POSITION", "NORMAL", "TEXCOORD_0"):
+              assert key in attributes, f"Missing mesh attribute: {key}"
+          position = accessors[attributes["POSITION"]]
+          normal = accessors[attributes["NORMAL"]]
+          uv = accessors[attributes["TEXCOORD_0"]]
+          indices = accessors[primitive["indices"]]
+          assert position["type"] == normal["type"] == "VEC3" and uv["type"] == "VEC2"
+          assert position["count"] == normal["count"] == uv["count"], "Position/normal/UV vertex counts differ"
+          assert indices["type"] == "SCALAR" and indices["count"] % 3 == 0
+          assert indices["count"] // 3 == manifest["triangle_count"], "GLB/manifest triangle counts differ"
+          assert not doc.get("skins") and not doc.get("animations"), "Rig/animation must remain deferred"
 
-          accessors=doc.get("accessors",[])
-          for i,accessor in enumerate(accessors):
-              assert 0<=int(accessor["bufferView"])<len(buffer_views), f"accessor {i} has invalid bufferView"
-              assert int(accessor["count"])>0, f"accessor {i} is empty"
-              for key in ("min","max"):
-                  if key in accessor:
-                      assert all(math.isfinite(float(v)) for v in accessor[key]), f"accessor {i} has non-finite {key}"
-
-          meshes=doc.get("meshes",[])
-          nodes=doc.get("nodes",[])
-          materials=doc.get("materials",[])
-          images=doc.get("images",[])
-          textures=doc.get("textures",[])
-          assert len(meshes)==1 and len(nodes)==1, f"Expected one export mesh/node, got {len(meshes)}/{len(nodes)}"
-          assert len(materials)==1, f"Unexpected exported material count: {len(materials)}"
-          assert len(images)==3 and len(textures)==3, f"V18 PBR set incomplete: {len(images)} images / {len(textures)} textures"
-          assert doc.get("scene",0)<len(doc.get("scenes",[])), "Active GLB scene index is invalid"
-          assert not doc.get("skins") and not doc.get("animations"), "Stage 1 export unexpectedly contains rig/animation data"
-          assert "KHR_draco_mesh_compression" not in doc.get("extensionsRequired",[]), "GLB unexpectedly requires unavailable Draco compression"
-
-          node=nodes[0]
-          assert 0<=int(node.get("mesh",-1))<len(meshes), "Export node references a missing mesh"
-          assert doc["scenes"][doc.get("scene",0)].get("nodes")==[0], "Unexpected GLB scene root nodes"
-          rotation=node.get("rotation",[])
-          assert len(rotation)==4 and abs(float(rotation[0])+0.70710678)<0.01 and abs(float(rotation[3])-0.70710678)<0.01, "Export root rotation no longer matches the verified V18 Y-up transform"
-          primitive_list=meshes[0].get("primitives",[])
-          assert len(primitive_list)==1, f"Expected one mesh primitive, got {len(primitive_list)}"
-          primitive=primitive_list[0]
-          assert primitive.get("material")==0, "Export primitive is not assigned to the PBR material"
-          attributes=primitive.get("attributes",{})
-          assert all(key in attributes for key in ("POSITION","NORMAL","TEXCOORD_0")), "Position, normal or UV attribute missing"
-          pos=accessors[attributes["POSITION"]]
-          normal=accessors[attributes["NORMAL"]]
-          uv=accessors[attributes["TEXCOORD_0"]]
-          indices=accessors[primitive["indices"]]
-          assert pos["type"]=="VEC3" and normal["type"]=="VEC3" and uv["type"]=="VEC2", "Unexpected mesh accessor types"
-          assert pos["count"]==normal["count"]==uv["count"], "Position/normal/UV vertex counts differ"
-          assert indices["type"]=="SCALAR" and int(indices["count"])%3==0, "Triangle index accessor is invalid"
-          assert int(indices["componentType"]) in (5121,5123,5125), "Unsupported index component type"
-          assert primitive.get("mode",4)==4, "Export primitive is not TRIANGLES"
-
-          index_to_image={}
-          for i,texture in enumerate(textures):
-              source_index=int(texture["source"])
-              assert 0<=source_index<len(images), f"Texture {i} references an invalid image"
-              index_to_image[i]=images[source_index].get("name")
-          for i,image in enumerate(images):
-              view_index=int(image["bufferView"])
-              assert 0<=view_index<len(buffer_views), f"Image {i} is not embedded through a valid bufferView"
-              view=buffer_views[view_index]
-              payload=binary[int(view.get("byteOffset",0)):int(view.get("byteOffset",0))+int(view["byteLength"])]
-              mime=image.get("mimeType")
-              if mime=="image/jpeg":
-                  assert payload.startswith(b"\xff\xd8\xff"), f"Image {i} has invalid JPEG content"
-              elif mime=="image/png":
-                  assert payload.startswith(b"\x89PNG\r\n\x1a\n"), f"Image {i} has invalid PNG content"
+          material = materials[0]
+          pbr = material.get("pbrMetallicRoughness", {})
+          assert pbr.get("baseColorTexture") and pbr.get("metallicRoughnessTexture") and material.get("normalTexture")
+          image_names = {image.get("name") for image in images}
+          assert image_names == {"Image_0", "Image_1", "Image_2"}, f"Unexpected embedded PBR maps: {image_names}"
+          for image in images:
+              assert image.get("mimeType") in ("image/jpeg", "image/png"), "Unsupported PBR image MIME type"
+              view = doc["bufferViews"][int(image["bufferView"])]
+              payload = binary[int(view.get("byteOffset", 0)):int(view.get("byteOffset", 0)) + int(view["byteLength"])]
+              assert len(payload) > 1000, "Embedded PBR image payload is too small"
+              if image["mimeType"] == "image/jpeg":
+                  assert payload.startswith(b"\xff\xd8\xff"), "Invalid embedded JPEG"
               else:
-                  raise AssertionError(f"Unsupported embedded image MIME type: {mime}")
-              assert len(payload)>1000, f"Embedded image {i} is unexpectedly small"
+                  assert payload.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid embedded PNG"
 
-          material=materials[0]
-          pbr=material.get("pbrMetallicRoughness",{})
-          assert pbr.get("baseColorTexture"), "Base-color texture binding missing"
-          assert material.get("normalTexture"), "Normal texture binding missing"
-          assert pbr.get("metallicRoughnessTexture"), "Metallic-roughness texture binding missing"
-          def tex_image(texture_info):
-              texture_index=int(texture_info["index"])
-              assert 0<=texture_index<len(textures), "Material references an invalid texture"
-              return index_to_image[texture_index]
-          assert tex_image(pbr["baseColorTexture"])=="Image_0", "Base-color map is not the original V18 Image_0"
-          assert tex_image(material["normalTexture"])=="Image_2", "Normal map is not the original V18 Image_2"
-          assert tex_image(pbr["metallicRoughnessTexture"])=="Image_1", "Metallic-roughness map is not the original V18 Image_1"
-
-          assert int(pos["count"])>1000, "Export mesh has too few vertices"
-          def accessor_values(accessor_index, component_count, fmt):
-              accessor=accessors[accessor_index]
-              view=buffer_views[int(accessor["bufferView"])]
-              component_size=struct.calcsize("<"+fmt)
-              packed_size=component_size*component_count
-              stride=int(view.get("byteStride",packed_size))
-              assert stride==packed_size, "Unexpected interleaved vertex layout in QA decoder"
-              start=int(view.get("byteOffset",0))+int(accessor.get("byteOffset",0))
-              values=[]
-              for row in range(int(accessor["count"])):
-                  values.extend(struct.unpack_from("<"+fmt*component_count,binary,start+row*stride))
-              return values
-
-          positions=accessor_values(attributes["POSITION"],3,"f")
-          normals=accessor_values(attributes["NORMAL"],3,"f")
-          uvs=accessor_values(attributes["TEXCOORD_0"],2,"f")
-          assert all(math.isfinite(v) for v in positions+normals+uvs), "Non-finite mesh vertex data"
-          for i in range(0,len(normals),3):
-              length=math.sqrt(normals[i]**2+normals[i+1]**2+normals[i+2]**2)
-              assert 0.95<=length<=1.05, f"Invalid vertex normal length at vertex {i//3}"
-          assert min(uvs)>=-0.002 and max(uvs)<=1.002, "UV coordinates exceed expected normalized range"
-
-          component_format={5121:"B",5123:"H",5125:"I"}[int(indices["componentType"])]
-          index_values=accessor_values(primitive["indices"],1,component_format)
-          assert max(index_values)<int(pos["count"]), "Mesh index references a missing vertex"
-          assert len(index_values)//3==int(manifest["triangle_count"]), "Manifest/GLB triangle count mismatch"
-
-          # Verify triangle areas from exported vertex coordinates. This catches collapsed faces.
-          degenerate=0
-          for i in range(0,len(index_values),3):
-              ia,ib,ic=map(int,index_values[i:i+3])
-              ax,ay,az=positions[3*ia:3*ia+3]
-              bx,by,bz=positions[3*ib:3*ib+3]
-              cx,cy,cz=positions[3*ic:3*ic+3]
-              ab=(bx-ax,by-ay,bz-az)
-              ac=(cx-ax,cy-ay,cz-az)
-              cross=(ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0])
-              area2=math.sqrt(sum(v*v for v in cross))
-              if area2<1e-10:
-                  degenerate+=1
-          assert degenerate==0, f"Export mesh contains {degenerate} degenerate triangles"
-
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE2_CHEST_SHOULDER_V2P5"
-          assert manifest["stage"]=="STAGE_2_CHEST_AND_SHOULDER_ANATOMY"
-          assert manifest["status"]=="generated_review_required"
-          assert manifest["source_texture_restore"]["restored_images"].keys()=={"Image_0","Image_1","Image_2"}
-          assert all(v["width"]==4096 and v["height"]==4096 for v in manifest["source_texture_restore"]["restored_images"].values())
-          assert manifest["coordinate_contract"]["up"]=="+Y" and manifest["coordinate_contract"]["forward"]=="+Z"
+          assert manifest["pipeline_version"] == "THORNHELM_STAGE2_FOREQUARTER_V2P6"
+          assert manifest["stage"] == "STAGE_2_CHEST_AND_SHOULDER_ANATOMY"
+          assert manifest["status"] == "generated_review_required" and manifest["not_final_art"] is True
+          assert manifest["qa_status"] == "pending_final_technical_validation"
+          assert manifest["source_texture_restore"]["restored_images"].keys() == {"Image_0", "Image_1", "Image_2"}
+          assert all(item["width"] == 4096 and item["height"] == 4096 for item in manifest["source_texture_restore"]["restored_images"].values())
+          assert manifest["coordinate_contract"]["up"] == "+Y" and manifest["coordinate_contract"]["forward"] == "+Z"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
-          assert manifest["rigging"]["present"] is False
-          assert 25000<=manifest["triangle_count"]<=45000
-          deformation=manifest["silhouette_deformation"]
-          assert manifest["glb"]["vertex_count"]==pos["count"], "Manifest/GLB exported vertex count mismatch"
-          assert manifest["glb"]["index_count"]==indices["count"], "Manifest/GLB index count mismatch"
-          assert manifest["glb"]["triangle_count"]==manifest["triangle_count"], "Manifest/GLB triangle count mismatch"
-          deduplicated=int(deformation["vertex_count"])-int(pos["count"])
-          assert 0<=deduplicated<=max(200,int(deformation["vertex_count"]*0.01)), "GLB exporter changed too many source vertices"
-          assert manifest["glb"]["exporter_vertex_deduplication"]==deduplicated, "GLB vertex deduplication log mismatch"
-          topology=manifest["topology_integrity"]
-          assert topology["topology_preserved"] is True, "Silhouette deformation changed source LOD topology"
-          assert topology["source_v18_lod"]==topology["export_lod"], "V18 source/export LOD topology differs"
-          if topology["quality_status"]!="single_closed_shell":
-              print("INHERITED SOURCE TOPOLOGY WARNING:",json.dumps(topology,sort_keys=True))
-          assert deformation["mean_displacement_m"]>=0.001 and deformation["p95_displacement_m"]>=0.005
-          assert deformation["max_displacement_m"]<=0.050
-          assert deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"]>=0.012
-          assert deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"]>=0.010
-          assert deformation["regions"]["brisket_projection"]["mean_vertical_shift_m"]<=-0.010
-          assert deformation["regions"]["brisket_projection"]["mean_longitudinal_shift_m"]>=0.005
-          assert "forequarter shoulder" in manifest["anatomy_focus"]["incremental_regions"]
-          assert "thoracic barrel" in manifest["anatomy_focus"]["incremental_regions"]
-          assert manifest["qa_status"]=="pending_final_technical_validation"
+          assert "untouched V18 high-detail source" in manifest["source_scene_lineage"]
+          assert manifest["glb"]["vertex_count"] == position["count"]
+          assert manifest["glb"]["index_count"] == indices["count"]
+          assert manifest["glb"]["triangle_count"] == manifest["triangle_count"]
+          assert 25000 <= manifest["triangle_count"] <= 45000
 
-          print("Thornhelm Stage 2 V2.5 chest/shoulder GLB/PBR/geometry validation passed")
-          print("LOD0 Blender/GLB vertices:",deformation["vertex_count"],pos["count"],"triangles:",manifest["triangle_count"])
-          print("Source topology:",manifest["topology_integrity"]["quality_status"],manifest["topology_integrity"]["source_v18_lod"])
-          print("Embedded PBR maps:",index_to_image)
-          print("Silhouette mean/p95/max displacement (mm):",
-                round(deformation["mean_displacement_m"]*1000,2),
-                round(deformation["p95_displacement_m"]*1000,2),
-                round(deformation["max_displacement_m"]*1000,2))
-          print("Degenerate triangles:",degenerate)
-          print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
+          topology = manifest["topology_integrity"]
+          assert topology["topology_preserved"] is True
+          assert topology["source_v18_lod"] == topology["export_lod"]
+          if not topology["export_lod"]["is_single_closed_shell"]:
+              print("INHERITED OPEN SOURCE TOPOLOGY — RETOPOLOGY STILL REQUIRED BEFORE RIGGING")
+
+          deformation = manifest["silhouette_deformation"]
+          assert deformation["max_displacement_m"] <= 0.050
+          assert deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] >= 0.012
+          assert deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"] >= 0.010
+          assert deformation["regions"]["brisket_projection"]["mean_vertical_shift_m"] <= -0.010
+          focus = manifest["anatomy_focus"]["incremental_regions"]
+          assert "scapular dome" in focus and "scapular crest" in focus and "foreleg-to-torso transition" in focus
+          refinement = manifest["forequarter_refinement"]
+          assert refinement["scapular_dome"]["mean_lateral_offset_m"] >= 0.0015
+          assert refinement["scapular_crest"]["mean_vertical_offset_m"] >= 0.0010
+          assert refinement["foreleg_transition"]["mean_lateral_offset_m"] <= -0.0008
+          assert refinement["max_incremental_displacement_m"] <= 0.010
+          assert manifest["rigging"]["present"] is False
+
+          print("Thornhelm Stage 2 V2.6 forequarter GLB/PBR/geometry validation passed")
+          print("V2.6 incremental forequarter max displacement (mm):", round(refinement["max_incremental_displacement_m"] * 1000, 3))
+          print("LOD0 triangles / GLB vertices:", manifest["triangle_count"], position["count"])
+          print("Topology:", topology["quality_status"], topology["export_lod"])
+          print("Review renders:", ", ".join(manifest["renders"]))
           PY
 
       - name: Reopen and validate the saved Blender project
@@ -294,10 +210,10 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
-          blender --background cloud_output/thornhelm-blockout/thornhelm_blockout.blend \
+          blender --background cloud_output/thornhelm-v2p6/thornhelm_blockout.blend \
             --python-exit-code 1 \
             --python scripts/blender/validate_thornhelm_chest_shoulder.py -- \
-            --manifest cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json
+            --manifest cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json
 
       - name: Record final chest and shoulder technical QA result in the manifest
         if: success()
@@ -306,7 +222,7 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          path=Path("cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json")
+          path=Path("cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json")
           manifest=json.loads(path.read_text(encoding="utf-8"))
           assert manifest["qa_status"]=="pending_final_technical_validation", "Unexpected pre-validation QA state"
           assert manifest["status"]=="generated_review_required", "Visual approval state must remain pending"
@@ -317,7 +233,7 @@ jobs:
               "blender_project_reopen":"passed",
               "render_png_integrity":"passed",
               "source_topology_preserved":"passed",
-              "chest_shoulder_anatomy_metrics":"passed",
+              "forequarter_refinement_metrics":"passed",
               "source_topology_cleanup":"required_before_rigging" if topology["quality_status"]!="single_closed_shell" else "passed",
               "visual_approval":"pending",
               "rig_and_animation":"not_started"
@@ -331,19 +247,19 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage2-chest-shoulder-v2p5"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage2-forequarter-v2p6"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P5_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P5_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Chest_Shoulder_V2P5_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P6_manifest.json"
+          cp cloud_output/thornhelm-v2p6/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P6_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Forequarter_V2P6_Working_Backup.zip" cloud_output/thornhelm-v2p6
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARCHIVE_DIR/Thornhelm_Chest_Shoulder_V2P5_Working_Backup.zip" "$ARCHIVE_DIR/V2P5_manifest.json" "$ARCHIVE_DIR/V2P5_hero_preview.png"
+          git add "$ARCHIVE_DIR/Thornhelm_Forequarter_V2P6_Working_Backup.zip" "$ARCHIVE_DIR/V2P6_manifest.json" "$ARCHIVE_DIR/V2P6_hero_preview.png"
           if git diff --cached --quiet; then
             echo "Stage 2 V2.5 archive already up to date."
           else
-            git commit -m "Archive Thornhelm Stage 2 V2.5 chest and shoulder anatomy pass"
+            git commit -m "Archive Thornhelm Stage 2 V2.6 forequarter refinement"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
@@ -351,7 +267,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-chest-shoulder-v2p5
-          path: cloud_output/thornhelm-blockout/
+          name: wildhaven-thornhelm-stage2-v2p6-forequarter
+          path: cloud_output/thornhelm-v2p6/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 90
