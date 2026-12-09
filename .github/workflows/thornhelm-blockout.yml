@@ -243,7 +243,7 @@ jobs:
           print("THORNHELM_FINAL_QA_CHECKS="+json.dumps(manifest["qa_checks"],sort_keys=True))
           PY
 
-      - name: Save validated Stage 2 V2.5 as a development-only repository backup
+      - name: Save validated Stage 2 V2.6 as a development-only repository backup
         if: success()
         run: |
           set -euo pipefail
@@ -260,6 +260,10 @@ jobs:
             echo "Stage 2 V2.5 archive already up to date."
           else
             git commit -m "Archive Thornhelm Stage 2 V2.6 forequarter refinement"
+            # Another tool may update this development branch while Blender renders.
+            # Rebase the generated archive commit onto the latest branch tip before pushing.
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase FETCH_HEAD
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
