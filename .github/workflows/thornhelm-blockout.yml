@@ -97,7 +97,7 @@ jobs:
               assert p.is_file() and p.stat().st_size>100, f"Missing or empty output: {name}"
           for name in required[2:7]:
               render=(root/name).read_bytes()
-              assert render.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"Review render is not a valid PNG: {name}"
+              assert render.startswith(b"\x89PNG\r\n\x1a\n"), f"Review render is not a valid PNG: {name}"
               assert len(render)>50000, f"Review render looks incomplete: {name}"
               width,height=struct.unpack_from(">II",render,16)
               assert width>=900 and height>=900, f"Review render resolution is too small: {name} ({width}x{height})"
@@ -181,7 +181,7 @@ jobs:
               if mime=="image/jpeg":
                   assert payload.startswith(b"\xff\xd8\xff"), f"Image {i} has invalid JPEG content"
               elif mime=="image/png":
-                  assert payload.startswith(b"\x89PNG\r\n\\x1a\n"), f"Image {i} has invalid PNG content"
+                  assert payload.startswith(b"\x89PNG\r\n\x1a\n"), f"Image {i} has invalid PNG content"
               else:
                   raise AssertionError(f"Unsupported embedded image MIME type: {mime}")
               assert len(payload)>1000, f"Embedded image {i} is unexpectedly small"
