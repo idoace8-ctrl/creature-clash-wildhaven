@@ -18,7 +18,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from thornhelm_forequarter_fields import (\n    THORNHELM_V27_SCALE,\n    THORNHELM_TARGET_WITHERS_HEIGHT_M,\n    THORNHELM_TARGET_BODY_LENGTH_M,\n    THORNHELM_TARGET_SHOULDER_WIDTH_M,\n    THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M,\n    deformation_weights, deform_v25, deform_v26, deform_v27_shape, deform_v27,\n)
+from thornhelm_forequarter_fields import (
+    THORNHELM_V27_SCALE,
+    THORNHELM_TARGET_WITHERS_HEIGHT_M,
+    THORNHELM_TARGET_BODY_LENGTH_M,
+    THORNHELM_TARGET_SHOULDER_WIDTH_M,
+    THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M,
+    deformation_weights, deform_v25, deform_v26, deform_v27_shape, deform_v27,
+)
 
 
 def parse_args():
