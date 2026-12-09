@@ -154,21 +154,30 @@ def restore_source_glb_textures(source_glb_path, output_dir):
     if len(restored_datablocks) < 3:
         raise RuntimeError(f"Expected three embedded V18 PBR images, restored {len(restored_datablocks)}")
 
+    # The preserved V18 shader graph uses stable node names for the three source maps.
+    # Do not infer the semantic role from Blender image datablock names: the .blend
+    # contains zero-byte placeholders whose names can collide with loaded images.
+    node_to_image = {
+        "Image Texture": "Image_0",       # Base Color (sRGB)
+        "Image Texture.001": "Image_1",   # Metallic-Roughness (Non-Color)
+        "Image Texture.002": "Image_2",   # Normal (Non-Color)
+    }
     relinked = []
     for material in bpy.data.materials:
         if not material.use_nodes or not material.node_tree:
             continue
         for node in material.node_tree.nodes:
-            if node.type != "TEX_IMAGE" or node.image is None:
+            if node.type != "TEX_IMAGE":
                 continue
-            previous_name = node.image.name
-            source_name = previous_name.removeprefix("V18_EMPTY_")
+            source_name = node_to_image.get(node.name)
+            if source_name is None:
+                continue
             replacement = restored_datablocks.get(source_name)
             if replacement is None:
-                continue
+                raise RuntimeError(f"Missing restored image {source_name} for node {node.name}")
             node.image = replacement
             if node.image.size[0] <= 0 or node.image.size[1] <= 0:
-                raise RuntimeError(f"Failed to relink source texture node: {material.name}/{node.name}")
+                raise RuntimeError(f"Relinked texture has zero dimensions: {material.name}/{node.name}")
             relinked.append({
                 "material": material.name,
                 "node": node.name,
@@ -176,12 +185,33 @@ def restore_source_glb_textures(source_glb_path, output_dir):
                 "blender_image": node.image.name
             })
 
-    for required_name in expected_names:
-        image = restored_datablocks.get(required_name)
-        if image is None or image.size[0] <= 0 or image.size[1] <= 0:
-            raise RuntimeError(f"Required source PBR image is still empty: {required_name}")
-        if not any(item["source_image"] == required_name for item in relinked):
-            raise RuntimeError(f"Source PBR image was not connected to a material node: {required_name}")
+    required_node_map = {
+        "Image Texture": "Image_0",
+        "Image Texture.001": "Image_1",
+        "Image Texture.002": "Image_2",
+    }
+    for node_name, image_name in required_node_map.items():
+        if not any(item["node"] == node_name and item["source_image"] == image_name for item in relinked):
+            raise RuntimeError(f"V18 PBR texture node was not relinked: {node_name} -> {image_name}")
+    # Validate that the base-color image node is connected directly to Principled BSDF,
+    # while the other two texture nodes are retained in the original roughness/normal graph.
+    material = next((m for m in bpy.data.materials if m.name == "Material_0"), None)
+    if material is None or not material.use_nodes:
+        raise RuntimeError("V18 source PBR material Material_0 is missing")
+    links = material.node_tree.links
+    def has_link(from_node_name, to_node_name, to_socket_name):
+        return any(
+            link.from_node.name == from_node_name
+            and link.to_node.name == to_node_name
+            and link.to_socket.name == to_socket_name
+            for link in links
+        )
+    if not has_link("Image Texture", "Principled BSDF", "Base Color"):
+        raise RuntimeError("V18 Base Color texture is not connected to Principled BSDF")
+    if not has_link("Image Texture.001", "Separate Color", "Color"):
+        raise RuntimeError("V18 Metallic-Roughness texture is not connected to Separate Color")
+    if not has_link("Image Texture.002", "Normal Map", "Color"):
+        raise RuntimeError("V18 Normal texture is not connected to Normal Map")
     return {"source_glb": str(source_path), "restored_images": restored, "relinked_nodes": relinked}
 
 
