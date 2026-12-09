@@ -147,9 +147,19 @@ def recover_v18_pbr_material(glb_path: Path, output_dir: Path):
         path.write_bytes(payload)
         image = bpy.data.images.load(str(path), check_existing=False)
         image.colorspace_settings.name = color_space
+        # Force Blender's background image buffer to read from the verified JPEG
+        # before packing; image.has_data can become false after pack() in headless
+        # Blender even while the packed payload and dimensions remain valid.
+        image.reload()
+        width, height = int(image.size[0]), int(image.size[1])
+        if width < 16 or height < 16:
+            raise RuntimeError(
+                f"Recovered V18 {role} texture has invalid dimensions: {width}x{height}; "
+                f"file={path} bytes={path.stat().st_size}"
+            )
         image.pack()
-        if not image.has_data or image.size[0] < 16 or image.size[1] < 16:
-            raise RuntimeError(f"Recovered V18 {role} texture failed to load")
+        if image.packed_file is None:
+            raise RuntimeError(f"Recovered V18 {role} texture could not be packed into the Blender file")
         return image, path
 
     base_image, base_path = extract_image(base_index, "base_color", "sRGB")
@@ -534,8 +544,8 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V6 embedded-texture recovery",
-        "pipeline_version": "THORNHELM_STAGE1_V6_BOUNDS_DERIVED_DIRECT_GLB_PBR_RECOVERY",
+        "asset": "Thornhelm — V18-native anatomical silhouette V7 packed-texture recovery",
+        "pipeline_version": "THORNHELM_STAGE1_V7_BOUNDS_DERIVED_PACKED_GLB_PBR",
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V6",
         "status": "generated_review_required",
         "not_final_art": True,
