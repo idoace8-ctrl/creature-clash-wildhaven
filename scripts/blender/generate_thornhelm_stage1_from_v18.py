@@ -713,7 +713,7 @@ def main():
             "forequarter_shoulder_width_peak": 1.065,
             "hindquarter_width_peak": 1.048,
             "neck_transition_width_peak": 1.025,
-            "lower_chest_depth_change_m": 0.020,
+            "lower_chest_vertical_change_m": -0.020,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
@@ -755,7 +755,7 @@ def main():
             ),
         },
         "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
-        "qa_status": "BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED",
+        "qa_status": "pending_final_technical_validation",
         "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
