@@ -239,7 +239,33 @@ def main():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    original_materials = [slot.material for slot in low.material_slots]
+    # Use the known textured material slot from the approved V18 LOD mesh.
+    # The high-detail source and optimized deer can carry different material datablocks.
+    original_materials = [slot.material for slot in old_lod.material_slots]
+    if not original_materials or any(material is None for material in original_materials):
+        raise RuntimeError("The approved V18 LOD material slots are missing")
+    image_nodes = [
+        node for material in original_materials if material.use_nodes
+        for node in material.node_tree.nodes
+        if node.type == "TEX_IMAGE" and node.image is not None
+    ]
+    if len(image_nodes) < 3:
+        raise RuntimeError(
+            "The approved V18 LOD does not expose the expected PBR image nodes: "
+            f"found {len(image_nodes)}, expected at least 3"
+        )
+    high_uv_names = set(high.data.uv_layers.keys())
+    lod_uv_names = set(old_lod.data.uv_layers.keys())
+    if not high_uv_names or not lod_uv_names or not high_uv_names.intersection(lod_uv_names):
+        raise RuntimeError(
+            "The V18 high-detail and textured LOD meshes do not share a UV layer: "
+            f"high={sorted(high_uv_names)}, lod={sorted(lod_uv_names)}"
+        )
+    # Assign the V18 PBR set to the new LOD0; keep the original source material
+    # datablocks unchanged and restore them after the neutral clay review renders.
+    low.data.materials.clear()
+    for material in original_materials:
+        low.data.materials.append(material)
     clay = clay_material()
     low.data.materials.clear()
     low.data.materials.append(clay)
@@ -268,11 +294,23 @@ def main():
         target, output / "thornhelm_blockout_back.png", True, height * 1.48
     )
 
-    # Restore the real PBR materials before exporting and saving the editable scene.
+    # Restore the V18 PBR materials before the textured check render and export.
     low.data.materials.clear()
     for material in original_materials:
-        if material is not None:
-            low.data.materials.append(material)
+        low.data.materials.append(material)
+
+    # Keep the original packed images available to both the exporter and editable .blend.
+    for image in bpy.data.images:
+        try:
+            image.pack()
+        except Exception:
+            pass
+
+    render_view(
+        scene, "Review | V2.1 textured hero",
+        (width * 2.35, height * 1.30, depth * 1.85),
+        target, output / "thornhelm_blockout_textured.png", False, span * 1.75
+    )
 
     bpy.ops.object.select_all(action="DESELECT")
     low.hide_render = False
@@ -305,7 +343,7 @@ def main():
     triangles = triangle_count(low)
     manifest = {
         "asset": "Thornhelm — V18-native anatomical silhouette V2",
-        "pipeline_version": "THORNHELM_STAGE1_V2_FROM_V18_BLEND",
+        "pipeline_version": "THORNHELM_STAGE1_V2P1_PBR_PRESERVATION",
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
         "status": "generated_review_required",
         "not_final_art": True,
@@ -325,6 +363,8 @@ def main():
         "triangle_count": triangles,
         "mesh_object_count": 1,
         "material_count": len([material for material in original_materials if material is not None]),
+        "pbr_texture_count": len(image_nodes),
+        "uv_layers_used": sorted(high_uv_names.intersection(lod_uv_names)),
         "silhouette_adjustments": {
             "applied": True,
             "method": "Smooth Gaussian vertex-space deformation on a duplicate of the V18 high-detail source in the verified V18 world coordinate system",
@@ -346,7 +386,8 @@ def main():
             "thornhelm_blockout_hero.png",
             "thornhelm_blockout_front.png",
             "thornhelm_blockout_side.png",
-            "thornhelm_blockout_back.png"
+            "thornhelm_blockout_back.png",
+            "thornhelm_blockout_textured.png"
         ],
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
         "glb": {
@@ -355,7 +396,7 @@ def main():
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
         "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
-        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved; the V2 silhouette is a separate duplicate."
+        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved; the V2.1 silhouette is a separate duplicate. The new LOD0 uses the verified V18 textured LOD material set and shared UV layers."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),

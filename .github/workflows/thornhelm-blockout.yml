@@ -73,7 +73,7 @@ jobs:
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
-      - name: Validate Stage 1 V2 Blender, GLB and four-view review outputs
+      - name: Validate Stage 1 V2.1 Blender, GLB, PBR and review outputs
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -85,7 +85,8 @@ jobs:
               "thornhelm_blockout.blend","thornhelm_blockout.glb",
               "thornhelm_blockout_hero.png","thornhelm_blockout_front.png",
               "thornhelm_blockout_side.png","thornhelm_blockout_back.png",
-              "thornhelm_blockout_manifest.json","GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
+              "thornhelm_blockout_textured.png","thornhelm_blockout_manifest.json",
+              "GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
           ]
           for name in required:
               p=root/name
@@ -100,18 +101,30 @@ jobs:
           assert chunk_type==0x4E4F534A, "GLB JSON chunk missing"
           doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \0"))
           assert doc.get("meshes") and doc.get("materials") and doc.get("nodes"), "GLB mesh/material/node content missing"
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2_FROM_V18_BLEND"
+          images=doc.get("images",[])
+          textures=doc.get("textures",[])
+          materials=doc.get("materials",[])
+          base_count=sum(1 for m in materials if m.get("pbrMetallicRoughness",{}).get("baseColorTexture"))
+          normal_count=sum(1 for m in materials if m.get("normalTexture"))
+          mr_count=sum(1 for m in materials if m.get("pbrMetallicRoughness",{}).get("metallicRoughnessTexture"))
+          assert len(images)>=3 and len(textures)>=3, f"V18 PBR images/textures missing: {len(images)} images, {len(textures)} textures"
+          assert base_count>=1 and normal_count>=1 and mr_count>=1, "Base-colour, normal or metallic-roughness texture binding missing"
+          attributes=doc["meshes"][0]["primitives"][0].get("attributes",{})
+          assert "TEXCOORD_0" in attributes, "GLB has no texture UV coordinates"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P1_PBR_PRESERVATION"
           assert manifest["status"]=="generated_review_required"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
           assert manifest["coordinate_contract"]["up"]=="+Y"
           assert manifest["coordinate_contract"]["forward"]=="+Z"
+          assert manifest["pbr_texture_count"]>=3, "Expected the V18 PBR texture set"
           assert 25000<=manifest["triangle_count"]<=45000, "LOD0 triangle budget outside target"
           dims=manifest["silhouette_dimensions_m"]
           assert dims["y"]>dims["z"] and dims["y"]>dims["x"], "Stage 1 mesh failed V18 upright world-space orientation"
           assert manifest["rigging"]["present"] is False
-          print("Thornhelm Stage 1 V2 output validation passed")
+          print("Thornhelm Stage 1 V2.1 PBR validation passed")
           print("World-space dimensions:",dims)
           print("LOD0 triangles:",manifest["triangle_count"])
+          print("PBR images:",len(images),"textures:",len(textures),"base:",base_count,"normal:",normal_count,"metallic-roughness:",mr_count)
           print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
           PY
 
@@ -119,19 +132,19 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2p1"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P1_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P1_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P1_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" "$ARCHIVE_DIR/V2_manifest.json" "$ARCHIVE_DIR/V2_hero_preview.png"
           if git diff --cached --quiet; then
-            echo "Stage 1 V2 archive already up to date."
+            echo "Stage 1 V2.1 archive already up to date."
           else
-            git commit -m "Archive Thornhelm V18-native Stage 1 silhouette V2"
+            git commit -m "Archive Thornhelm Stage 1 V2.1 with restored V18 PBR"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
@@ -139,7 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-silhouette-v2
+          name: wildhaven-thornhelm-silhouette-v2p1
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
