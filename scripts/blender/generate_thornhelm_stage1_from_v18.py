@@ -642,7 +642,8 @@ def main():
         use_selection=True,
         export_yup=False,
         export_apply=True,
-        export_image_format="AUTO"
+        export_image_format="AUTO",
+        export_draco_mesh_compression_enable=False
     )
     exported_glb_bytes = glb_path.read_bytes()
     if exported_glb_bytes[:4] != b"glTF":
