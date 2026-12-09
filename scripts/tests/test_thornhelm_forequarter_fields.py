@@ -32,6 +32,20 @@ class ForequarterRefinementTests(unittest.TestCase):
         self.assertLess(v26[0] - v25[0], -0.005)
         self.assertLess(v26[2], v25[2])
 
+    def test_head_and_antler_zone_is_preserved(self):
+        point = (0.18, 1.45, 0.48)
+        v25 = deform_v25(*point)
+        v26 = deform_v26(*point)
+        for before, after in zip(v25, v26):
+            self.assertAlmostEqual(after, before, delta=1e-6)
+
+    def test_hindquarter_is_preserved(self):
+        point = (0.22, 0.80, -0.50)
+        v25 = deform_v25(*point)
+        v26 = deform_v26(*point)
+        for before, after in zip(v25, v26):
+            self.assertAlmostEqual(after, before, delta=1e-6)
+
     def test_refinement_does_not_change_distant_regions(self):
         point = (0.20, 0.30, -0.90)
         self.assertEqual(deform_v26(*point), deform_v25(*point))
