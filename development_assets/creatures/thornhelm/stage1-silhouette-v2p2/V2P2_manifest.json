@@ -1,0 +1,126 @@
+{
+  "asset": "Thornhelm — V18-native anatomical silhouette V2.2",
+  "pipeline_version": "THORNHELM_STAGE1_V2P3_SOURCE_GLB_TEXTURES_RESTORED",
+  "source_glb_sha256": "08607783c550c1b1deb80df7787c1659ef0e97968b070abd2efb1ce62c489482",
+  "source_texture_restore": {
+    "source_glb": "/home/runner/work/_temp/thornhelm-v18/thornhelm_blockout.glb",
+    "restored_images": {
+      "Image_2": {
+        "blender_image_name": "V18_PACKED_Image_2",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-blockout/source_textures/Image_2.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 4793957,
+        "width": 4096,
+        "height": 4096
+      },
+      "Image_0": {
+        "blender_image_name": "V18_PACKED_Image_0",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-blockout/source_textures/Image_0.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 3344229,
+        "width": 4096,
+        "height": 4096
+      },
+      "Image_1": {
+        "blender_image_name": "V18_PACKED_Image_1",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-blockout/source_textures/Image_1.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 278165,
+        "width": 4096,
+        "height": 4096
+      }
+    },
+    "relinked_nodes": [
+      {
+        "material": "Material_0",
+        "node": "Image Texture",
+        "source_image": "Image_0",
+        "blender_image": "V18_PACKED_Image_0"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.001",
+        "source_image": "Image_1",
+        "blender_image": "V18_PACKED_Image_1"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.002",
+        "source_image": "Image_2",
+        "blender_image": "V18_PACKED_Image_2"
+      }
+    ]
+  },
+  "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "input_v18_blend_sha256": "7f2e4a6178966a46e17e65cfcede6a75972009d37009da7e30b29c8fdd3cd9a0",
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_triangles": 745466,
+  "source_dimensions_m": {
+    "x": 0.5911,
+    "y": 1.7,
+    "z": 1.5639
+  },
+  "silhouette_dimensions_m": {
+    "x": 0.5904,
+    "y": 1.7006,
+    "z": 1.5649
+  },
+  "triangle_count": 31500,
+  "mesh_object_count": 1,
+  "material_count": 1,
+  "pbr_texture_count": 3,
+  "uv_layers_used": [
+    "UVMap"
+  ],
+  "silhouette_adjustments": {
+    "applied": true,
+    "method": "Smooth Gaussian vertex-space deformation on a high-detail source duplicate and the original textured V18 LOD mesh in the verified V18 world coordinate system",
+    "forequarter_shoulder_width_peak": 1.065,
+    "hindquarter_width_peak": 1.048,
+    "neck_transition_width_peak": 1.025,
+    "lower_chest_depth_change_m": 0.02,
+    "untouched_v18_source_preserved": true,
+    "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": true,
+    "new_lod0_derived_from_original_textured_v18_lod": true
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre",
+    "root_transform": "Preserved from the approved V18 Blender scene; no automatic axis rotation"
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": []
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png",
+    "thornhelm_blockout_textured.png"
+  ],
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 164148305
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 9428956,
+    "valid_magic": true
+  },
+  "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+  "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
+}
