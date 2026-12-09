@@ -113,10 +113,16 @@ def deform_v262(x: float, y: float, z: float) -> tuple[float, float, float]:
     v261_x, v261_y, v261_z = deform_v261(x, y, z)
     weights = _weights(x, y, z)
     side = 1.0 if x >= 0.0 else -1.0
-    shield = weights["thoracic_shield"]
-    keel = weights["pectoral_keel"]
-    sternum = weights["sternal_plate"]
-    neck_saddle = weights["neck_saddle"]
+
+    # Smoothly fade the new forequarter fields before the head/skull region.
+    # This leaves the face, ears, antler pedicles and antlers untouched.
+    head_t = max(0.0, min(1.0, (1.42 - y) / 0.14))
+    head_gate = head_t * head_t * (3.0 - 2.0 * head_t)
+
+    shield = weights["thoracic_shield"] * head_gate
+    keel = weights["pectoral_keel"] * head_gate
+    sternum = weights["sternal_plate"] * head_gate
+    neck_saddle = weights["neck_saddle"] * head_gate
 
     # Controlled 65% sculpt envelope; combined mesh displacement is QA-gated.
     new_x = v261_x + side * (
