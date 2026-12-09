@@ -19,6 +19,7 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-blend", required=True)
+    parser.add_argument("--source-glb", required=True)
     parser.add_argument("--source-manifest", required=True)
     parser.add_argument("--source-license", required=True)
     parser.add_argument("--output-dir", required=True)
@@ -93,12 +94,13 @@ def clay_material():
 def main():
     args = parse_args()
     source_blend = Path(args.source_blend).resolve()
+    source_glb = Path(args.source_glb).resolve()
     source_manifest_path = Path(args.source_manifest).resolve()
     source_license_path = Path(args.source_license).resolve()
     output = Path(args.output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
 
-    for path in (source_blend, source_manifest_path, source_license_path):
+    for path in (source_blend, source_glb, source_manifest_path, source_license_path):
         if not path.is_file() or path.stat().st_size < 100:
             raise RuntimeError(f"Missing or empty V18 source file: {path}")
 
@@ -109,9 +111,30 @@ def main():
 
     source_sha256 = hashlib.sha256(source_blend.read_bytes()).hexdigest()
 
-    # Open the actual, previously reviewed V18 Blender scene. Do not re-import the GLB
-    # and do not infer orientation from bounding-box dimensions.
+    # Open the actual V18 Blender scene, then import the validated V18 GLB only
+    # to recover its verified game-ready PBR material graph and embedded images.
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
+    bpy.context.view_layer.update()
+    existing_objects = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(source_glb))
+    imported_glb_objects = [obj for obj in bpy.data.objects if obj not in existing_objects]
+    imported_glb_meshes = [obj for obj in imported_glb_objects if obj.type == "MESH"]
+    if not imported_glb_meshes:
+        raise RuntimeError("The validated V18 GLB did not import any mesh objects")
+    imported_glb_deer = max(imported_glb_meshes, key=triangle_count)
+    if not imported_glb_deer.material_slots or imported_glb_deer.material_slots[0].material is None:
+        raise RuntimeError("The validated V18 GLB deer mesh has no imported PBR material")
+    v18_glb_material = imported_glb_deer.material_slots[0].material
+    if not v18_glb_material.use_nodes:
+        raise RuntimeError("The V18 GLB material did not import as a node-based PBR material")
+    glb_image_nodes = [
+        node for node in v18_glb_material.node_tree.nodes
+        if node.type == "TEX_IMAGE" and node.image is not None
+    ]
+    if len(glb_image_nodes) < 3:
+        raise RuntimeError(f"V18 GLB PBR material imported with only {len(glb_image_nodes)} image nodes")
+    if any(not node.image.has_data for node in glb_image_nodes):
+        raise RuntimeError("One or more embedded V18 GLB PBR images did not load into Blender")
     bpy.context.view_layer.update()
 
     root = bpy.data.objects.get("Thornhelm_Root")
@@ -216,7 +239,11 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | silhouette V2.2 textured LOD0"
+    # Keep the V18 LOD geometry and UVs, but use the exact PBR material imported
+    # from the already-validated V18 GLB. This restores the exportable node graph.
+    low.data.materials.clear()
+    low.data.materials.append(v18_glb_material)
+    low.name = "Thornhelm | silhouette V4 verified-PBR LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -277,6 +304,8 @@ def main():
 
     texture_diagnostics = {
         "source_blend": str(source_blend),
+        "source_glb": str(source_glb),
+        "material_recovery": "Exact deer PBR material imported from the validated V18 GLB; assigned to the V18 .blend LOD copy",
         "source_materials": [],
         "world_bounds": {
             "min": [round(float(v), 6) for v in src_min],
@@ -405,9 +434,9 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V3",
-        "pipeline_version": "THORNHELM_STAGE1_V3_BOUNDS_DERIVED_ANATOMY_TEXTURE_DIAGNOSTICS",
-        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V3",
+        "asset": "Thornhelm — V18-native anatomical silhouette V4 PBR recovery",
+        "pipeline_version": "THORNHELM_STAGE1_V4_BOUNDS_DERIVED_VERIFIED_V18_GLB_PBR",
+        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V4",
         "status": "generated_review_required",
         "not_final_art": True,
         "input_v18_blend_sha256": source_sha256,
@@ -431,7 +460,7 @@ def main():
         "anatomical_landmarks_world_m": {key: round(value, 5) for key, value in stage_landmarks.items()},
         "silhouette_adjustments": {
             "applied": True,
-            "method": "Bounds-derived Gaussian vertex-space deformation on separate high-detail source duplicate and textured V18 LOD in verified world coordinates",
+            "method": "Bounds-derived Gaussian vertex-space deformation on separate high-detail source duplicate and V18 textured LOD; PBR graph recovered from validated V18 GLB",
             "forequarter_shoulder_width_peak": 1.085,
             "hindquarter_width_peak": 1.065,
             "neck_transition_width_peak": 1.030,
@@ -461,7 +490,7 @@ def main():
             "bytes": glb_path.stat().st_size,
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
-        "review_gate": "Verify measured shoulder/chest/rump shaping, intact source maps and four-view anatomical silhouette before moving on",
+        "review_gate": "Verify measured shoulder/chest/rump shaping, intact recovered V18 PBR maps and four-view anatomical silhouette before moving on",
         "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
