@@ -59,9 +59,9 @@ def deform_v26(x: float, y: float, z: float) -> tuple[float, float, float]:
     scapular_crest = weights["scapular_crest"]
     foreleg_transition = weights["foreleg_transition"]
 
-    # A 6 mm localized shoulder-cap lift, a 4 mm upper crest, and a 4 mm
+    # A 6 mm localized shoulder-cap lift, a 4 mm upper crest, and a 6 mm
     # lateral taper at the foreleg root. All three fade smoothly into V2.5.
-    new_x = v25_x + side * (0.006 * scapular_dome - 0.004 * foreleg_transition)
+    new_x = v25_x + side * (0.006 * scapular_dome - 0.006 * foreleg_transition)
     new_y = v25_y + 0.004 * scapular_crest
     new_z = v25_z - 0.003 * foreleg_transition
     return new_x, new_y, new_z
