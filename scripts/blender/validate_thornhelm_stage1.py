@@ -96,6 +96,8 @@ def main():
     require(linked("Image Texture.002", "Normal Map", "Color"),
             "Normal texture link was not preserved")
 
+    require(manifest.get("qa_status") == "pending_final_technical_validation",
+            "Manifest QA state changed before the final Blender reopen check")
     print("THORNHELM_BLEND_REOPEN_VALIDATION=passed")
     print("Reopened Blender version:", bpy.app.version_string)
     print("LOD0 triangles:", actual_triangles)
