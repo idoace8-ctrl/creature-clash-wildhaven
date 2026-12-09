@@ -191,7 +191,9 @@ def main():
     print("LOD0 triangles:", actual_triangles)
     print("UV layers:", list(low.data.uv_layers.keys()))
     print("Packed V18 PBR images:", ", ".join(expected.values()))
-    print("Proportion scale:", proportion["scale_factor"])\n    print("Final world dimensions (X/Y/Z):", [round(value, 4) for value in world_dimensions])\n    print("Withers / body length / shoulder mask:", round(withers["after_m"], 4), round(body_length["after_m"], 4), round(shoulder_width["after_m"], 4))
+    print("Proportion scale:", proportion["scale_factor"])
+    print("Final world dimensions (X/Y/Z):", [round(value, 4) for value in world_dimensions])
+    print("Withers / body length / shoulder mask:", round(withers["after_m"], 4), round(body_length["after_m"], 4), round(shoulder_width["after_m"], 4))
 
 
 if __name__ == "__main__":
