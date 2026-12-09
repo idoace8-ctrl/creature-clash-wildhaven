@@ -129,7 +129,7 @@
     "forequarter_shoulder_width_peak": 1.065,
     "hindquarter_width_peak": 1.048,
     "neck_transition_width_peak": 1.025,
-    "lower_chest_depth_change_m": 0.02,
+    "lower_chest_vertical_change_m": -0.02,
     "untouched_v18_source_preserved": true,
     "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": true,
     "new_lod0_derived_from_original_textured_v18_lod": true
@@ -189,6 +189,15 @@
     "exporter_vertex_deduplication": 105
   },
   "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
-  "qa_status": "BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED",
-  "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
+  "qa_status": "technical_checks_passed_visual_review_pending",
+  "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks.",
+  "qa_checks": {
+    "glb_structure_geometry_pbr": "passed",
+    "blender_project_reopen": "passed",
+    "render_png_integrity": "passed",
+    "source_topology_preserved": "passed",
+    "source_topology_cleanup": "required_before_rigging",
+    "visual_approval": "pending",
+    "rig_and_animation": "not_started"
+  }
 }
