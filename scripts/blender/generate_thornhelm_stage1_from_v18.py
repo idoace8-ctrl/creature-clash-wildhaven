@@ -46,6 +46,67 @@ def set_active(obj):
     bpy.context.view_layer.objects.active = obj
 
 
+def mesh_topology_stats(mesh):
+    """Count disconnected vertex islands, boundary edges and non-manifold edges."""
+    vertex_count = len(mesh.vertices)
+    parent = list(range(vertex_count))
+    rank = [0] * vertex_count
+
+    def find(index):
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left, right):
+        root_left = find(left)
+        root_right = find(right)
+        if root_left == root_right:
+            return
+        if rank[root_left] < rank[root_right]:
+            root_left, root_right = root_right, root_left
+        parent[root_right] = root_left
+        if rank[root_left] == rank[root_right]:
+            rank[root_left] += 1
+
+    edge_lookup = {}
+    for edge in mesh.edges:
+        a, b = edge.vertices
+        key = (a, b) if a < b else (b, a)
+        edge_lookup[key] = edge.index
+        union(a, b)
+
+    face_counts = [0] * len(mesh.edges)
+    for polygon in mesh.polygons:
+        vertices = polygon.vertices
+        for index in range(len(vertices)):
+            a = vertices[index]
+            b = vertices[(index + 1) % len(vertices)]
+            key = (a, b) if a < b else (b, a)
+            edge_index = edge_lookup.get(key)
+            if edge_index is None:
+                raise RuntimeError(f"Mesh topology is inconsistent: missing edge {key}")
+            face_counts[edge_index] += 1
+
+    components = len({find(index) for index in range(vertex_count)})
+    boundary_edges = sum(count == 1 for count in face_counts)
+    nonmanifold_edges = sum(count > 2 for count in face_counts)
+    wire_edges = sum(count == 0 for count in face_counts)
+    return {
+        "vertices": vertex_count,
+        "edges": len(mesh.edges),
+        "faces": len(mesh.polygons),
+        "connected_components": components,
+        "boundary_edges": boundary_edges,
+        "nonmanifold_edges": nonmanifold_edges,
+        "wire_edges": wire_edges,
+        "is_single_closed_shell": (
+            components == 1 and boundary_edges == 0
+            and nonmanifold_edges == 0 and wire_edges == 0
+        ),
+    }
+
+
 def gaussian(value, center, spread):
     return math.exp(-0.5 * ((value - center) / spread) ** 2)
 
@@ -431,6 +492,11 @@ def main():
     for polygon in low.data.polygons:
         polygon.use_smooth = True
 
+    source_lod_topology = mesh_topology_stats(old_lod.data)
+    output_lod_topology = mesh_topology_stats(low.data)
+    topology_preserved = source_lod_topology == output_lod_topology
+    if not topology_preserved:
+        raise RuntimeError("Silhouette deformation unexpectedly changed V18 LOD topology")
     low_min, low_max, low_dims = world_bounds(low)
     triangles = triangle_count(low)
     if not (25000 <= triangles <= 45000):
@@ -578,6 +644,22 @@ def main():
         export_apply=True,
         export_image_format="AUTO"
     )
+    exported_glb_bytes = glb_path.read_bytes()
+    if exported_glb_bytes[:4] != b"glTF":
+        raise RuntimeError("The exported GLB has an invalid header")
+    exported_json_length, exported_json_type = struct.unpack_from("<II", exported_glb_bytes, 12)
+    if exported_json_type != 0x4E4F534A:
+        raise RuntimeError("The exported GLB has no JSON chunk")
+    exported_glb_json = json.loads(
+        exported_glb_bytes[20:20 + exported_json_length].decode("utf-8").rstrip(" \\0")
+    )
+    exported_primitive = exported_glb_json["meshes"][0]["primitives"][0]
+    exported_vertex_count = exported_glb_json["accessors"][
+        exported_primitive["attributes"]["POSITION"]
+    ]["count"]
+    exported_index_count = exported_glb_json["accessors"][exported_primitive["indices"]]["count"]
+    if exported_index_count // 3 != triangles:
+        raise RuntimeError("The GLB exporter changed the LOD0 triangle count")
 
     # Preserve all textures inside the editable Blender project.
     for image in bpy.data.images:
@@ -650,10 +732,26 @@ def main():
             "thornhelm_blockout_textured.png"
         ],
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
+        "topology_integrity": {
+            "source_v18_lod": source_lod_topology,
+            "export_lod": output_lod_topology,
+            "topology_preserved": topology_preserved,
+            "quality_status": (
+                "inherited_open_surface_requires_retopology_before_rigging"
+                if not output_lod_topology["is_single_closed_shell"]
+                else "single_closed_shell"
+            ),
+        },
         "glb": {
             "file": glb_path.name,
             "bytes": glb_path.stat().st_size,
-            "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
+            "valid_magic": exported_glb_bytes[:4] == b"glTF",
+            "vertex_count": exported_vertex_count,
+            "index_count": exported_index_count,
+            "triangle_count": exported_index_count // 3,
+            "exporter_vertex_deduplication": (
+                int(silhouette_deformation["vertex_count"]) - int(exported_vertex_count)
+            ),
         },
         "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
         "qa_status": "BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED",
