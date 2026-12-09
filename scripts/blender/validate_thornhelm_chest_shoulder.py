@@ -119,7 +119,10 @@ def main():
             "The V2.6.1 sternal sweep focus is missing from the manifest")
     require("neck-to-shoulder blend" in focus.get("incremental_regions", []),
             "The V2.6.1 neck-to-shoulder blend focus is missing from the manifest")
-    regions = manifest["silhouette_deformation"]["regions"]
+    silhouette = manifest["silhouette_deformation"]
+    require(silhouette["max_displacement_m"] <= 0.055,
+            "Cumulative V2.6.1 silhouette deformation exceeds the 55 mm safety limit")
+    regions = silhouette["regions"]
     require(regions["forequarter_shoulder"]["mean_vertex_displacement_m"] >= 0.012,
             "Shoulder anatomy displacement is below the review threshold")
     require(regions["thoracic_barrel"]["mean_vertex_displacement_m"] >= 0.010,

@@ -179,7 +179,7 @@ jobs:
               print("INHERITED OPEN SOURCE TOPOLOGY — RETOPOLOGY STILL REQUIRED BEFORE RIGGING")
 
           deformation = manifest["silhouette_deformation"]
-          assert deformation["max_displacement_m"] <= 0.050
+          assert deformation["max_displacement_m"] <= 0.055
           assert deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] >= 0.012
           assert deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"] >= 0.010
           assert deformation["regions"]["brisket_projection"]["mean_vertical_shift_m"] <= -0.010

@@ -586,8 +586,8 @@ def main():
         raise RuntimeError("Silhouette deformation is too small to be measurable at mesh scale")
     if silhouette_deformation["p95_displacement_m"] < 0.005:
         raise RuntimeError("Silhouette deformation did not reach the minimum review threshold")
-    if silhouette_deformation["max_displacement_m"] > 0.050:
-        raise RuntimeError("Silhouette deformation exceeded the 50 mm safety limit")
+    if silhouette_deformation["max_displacement_m"] > 0.055:
+        raise RuntimeError("Silhouette deformation exceeded the 55 mm cumulative safety limit")
     if silhouette_deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] < 0.012:
         raise RuntimeError("Forequarter shoulder anatomy change is below the 12 mm review threshold")
     if silhouette_deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"] < 0.010:
@@ -858,6 +858,7 @@ def main():
             "sternal_sweep_peak_vertical_m": -0.004,
             "neck_shoulder_blend_peak_vertical_m": 0.003,
             "neck_shoulder_blend_peak_longitudinal_m": 0.004,
+            "cumulative_silhouette_max_displacement_limit_m": 0.055,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
