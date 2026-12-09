@@ -1,0 +1,146 @@
+name: Thornhelm Stage 2 Ribcage and Torso
+
+on:
+  push:
+    branches:
+      - feature/thornhelm-stage2-ribcage-v1
+    paths:
+      - "scripts/blender/generate_thornhelm_stage2_ribcage.py"
+      - ".github/workflows/thornhelm-stage2-ribcage.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: thornhelm-stage2-ribcage-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    name: Generate and validate torso/ribcage refinement from Stage 1 V7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out Stage 2 development branch
+        uses: actions/checkout@v6
+        with:
+          ref: \${{ github.ref_name }}
+
+      - name: Download validated Stage 1 V7 Blender package
+        uses: actions/download-artifact@v4
+        with:
+          name: wildhaven-thornhelm-silhouette-v7
+          run-id: 48319025674
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: \${{ runner.temp }}/thornhelm-stage1-v7
+
+      - name: Install Blender and headless rendering dependencies
+        run: |
+          set -euo pipefail
+          sudo sed -i 's#us-west-2.ec2.archive.ubuntu.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          APT_OPTS=(-o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60)
+          timeout 240 sudo apt-get "\${APT_OPTS[@]}" update
+          timeout 1800 sudo apt-get "\${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
+          blender --version
+          python3 -c "import numpy; print('NumPy:', numpy.__version__)"
+
+      - name: Compile-check the Stage 2 generator
+        run: python3 -m py_compile scripts/blender/generate_thornhelm_stage2_ribcage.py
+
+      - name: Generate Stage 2 torso/ribcage candidate
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          mkdir -p cloud_output/thornhelm-stage2
+          test -s "$RUNNER_TEMP/thornhelm-stage1-v7/thornhelm_blockout.blend"
+          test -s "$RUNNER_TEMP/thornhelm-stage1-v7/thornhelm_blockout_manifest.json"
+          test -s "$RUNNER_TEMP/thornhelm-stage1-v7/GRAB3D_LICENSE.txt"
+          blender --background --python-exit-code 1 \
+            --python scripts/blender/generate_thornhelm_stage2_ribcage.py -- \
+            --source-blend "$RUNNER_TEMP/thornhelm-stage1-v7/thornhelm_blockout.blend" \
+            --source-manifest "$RUNNER_TEMP/thornhelm-stage1-v7/thornhelm_blockout_manifest.json" \
+            --source-license "$RUNNER_TEMP/thornhelm-stage1-v7/GRAB3D_LICENSE.txt" \
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-stage2" --render-scale 0.8
+
+      - name: Validate Stage 2 Blender, GLB, UV and PBR outputs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          root=Path("cloud_output/thornhelm-stage2")
+          manifest=json.loads((root/"thornhelm_stage2_manifest.json").read_text(encoding="utf-8"))
+          required=[
+              "thornhelm_stage2_ribcage.blend","thornhelm_stage2_ribcage.glb",
+              "thornhelm_stage2_torso_hero.png","thornhelm_stage2_torso_front.png",
+              "thornhelm_stage2_torso_side.png","thornhelm_stage2_torso_back.png",
+              "thornhelm_stage2_torso_textured.png","thornhelm_stage2_manifest.json",
+              "GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
+          ]
+          for name in required:
+              p=root/name
+              assert p.is_file() and p.stat().st_size>100, f"Missing or empty output: {name}"
+          blend=(root/"thornhelm_stage2_ribcage.blend").read_bytes()
+          assert blend[:7]==b"BLENDER", "Invalid Blender file header"
+          glb=(root/"thornhelm_stage2_ribcage.glb").read_bytes()
+          assert glb[:4]==b"glTF", "Invalid GLB magic"
+          version,total=struct.unpack_from("<II",glb,4)
+          assert version==2 and total==len(glb), "Invalid GLB 2.0 container"
+          json_len,chunk_type=struct.unpack_from("<II",glb,12)
+          assert chunk_type==0x4E4F534A, "GLB JSON chunk missing"
+          doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \0"))
+          assert len(doc.get("meshes",[]))==1, "Stage 2 GLB must contain exactly one creature mesh"
+          assert doc.get("materials"), "GLB materials missing"
+          assert len(doc.get("images",[]))>=3 and len(doc.get("textures",[]))>=3, "Recovered PBR maps missing"
+          material=doc["materials"][0]
+          assert material.get("pbrMetallicRoughness",{}).get("baseColorTexture"), "Base Color map missing"
+          assert material.get("pbrMetallicRoughness",{}).get("metallicRoughnessTexture"), "Metallic-Roughness map missing"
+          assert material.get("normalTexture"), "Normal map missing"
+          assert "TEXCOORD_0" in doc["meshes"][0]["primitives"][0].get("attributes",{}), "UV coordinates missing"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE2_V1_RIBCAGE_TORSO"
+          assert manifest["status"]=="generated_review_required"
+          assert manifest["source_stage1_pipeline"]=="THORNHELM_STAGE1_V7_BOUNDS_DERIVED_PACKED_GLB_PBR"
+          assert manifest["ribcage_adjustments"]["source_stage1_preserved"] is True
+          assert manifest["ribcage_adjustments"]["head_neck_legs_hooves_antlers_unchanged"] is True
+          assert 25000<=manifest["triangle_count"]<=45000
+          assert manifest["rigging"]["present"] is False
+          print("Stage 2 torso/ribcage GLB, PBR, UV and Blender validation passed")
+          print("World dimensions:",manifest["stage2_dimensions_m"])
+          print("LOD0 triangles:",manifest["triangle_count"])
+          print("PBR images:",len(doc["images"]),"textures:",len(doc["textures"]))
+          print("Blend bytes:",len(blend),"GLB bytes:",len(glb))
+          PY
+
+      - name: Save validated Stage 2 as development-only backup
+        if: success()
+        run: |
+          set -euo pipefail
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage2-ribcage-v1"
+          mkdir -p "$ARCHIVE_DIR"
+          cp cloud_output/thornhelm-stage2/thornhelm_stage2_manifest.json "$ARCHIVE_DIR/V1_manifest.json"
+          cp cloud_output/thornhelm-stage2/thornhelm_stage2_torso_hero.png "$ARCHIVE_DIR/V1_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Stage2_Ribcage_V1_Working_Backup.zip" cloud_output/thornhelm-stage2
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ARCHIVE_DIR/Thornhelm_Stage2_Ribcage_V1_Working_Backup.zip" "$ARCHIVE_DIR/V1_manifest.json" "$ARCHIVE_DIR/V1_hero_preview.png"
+          if git diff --cached --quiet; then
+            echo "Stage 2 archive already up to date."
+          else
+            git commit -m "Archive Thornhelm Stage 2 torso and ribcage refinement"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Upload Stage 2 review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wildhaven-thornhelm-stage2-ribcage-v1
+          path: cloud_output/thornhelm-stage2/
+          if-no-files-found: warn
+          retention-days: 14
