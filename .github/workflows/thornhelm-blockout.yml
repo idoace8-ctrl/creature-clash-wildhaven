@@ -266,7 +266,7 @@ jobs:
           assert deformation["max_displacement_m"]<=0.050
           assert deformation["regions"]["forequarter_shoulder"]["delta_m"]>=0.005
           assert deformation["regions"]["hindquarter"]["delta_m"]>=0.005
-          assert manifest["qa_status"]=="BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED"
+          assert manifest["qa_status"]=="pending_final_technical_validation"
 
           print("Thornhelm Stage 1 V2.4 GLB/PBR/geometry validation passed")
           print("LOD0 Blender/GLB vertices:",deformation["vertex_count"],pos["count"],"triangles:",manifest["triangle_count"])
@@ -292,6 +292,33 @@ jobs:
             --python-exit-code 1 \
             --python scripts/blender/validate_thornhelm_stage1.py -- \
             --manifest cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json
+
+      - name: Record final technical QA result in the manifest
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path=Path("cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json")
+          manifest=json.loads(path.read_text(encoding="utf-8"))
+          assert manifest["qa_status"]=="pending_final_technical_validation", "Unexpected pre-validation QA state"
+          assert manifest["status"]=="generated_review_required", "Visual approval state must remain pending"
+          topology=manifest["topology_integrity"]
+          manifest["qa_status"]="technical_checks_passed_visual_review_pending"
+          manifest["qa_checks"]={
+              "glb_structure_geometry_pbr":"passed",
+              "blender_project_reopen":"passed",
+              "render_png_integrity":"passed",
+              "source_topology_preserved":"passed",
+              "source_topology_cleanup":"required_before_rigging" if topology["quality_status"]!="single_closed_shell" else "passed",
+              "visual_approval":"pending",
+              "rig_and_animation":"not_started"
+          }
+          path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False),encoding="utf-8")
+          print("THORNHELM_FINAL_QA_STATUS="+manifest["qa_status"])
+          print("THORNHELM_FINAL_QA_CHECKS="+json.dumps(manifest["qa_checks"],sort_keys=True))
+          PY
 
       - name: Save validated Stage 1 V2.4 as a development-only repository backup
         if: success()
