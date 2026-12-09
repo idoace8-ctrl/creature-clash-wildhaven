@@ -1,0 +1,396 @@
+{
+  "asset": "Thornhelm — V18-native shoulder and chest transition refinement V2.6.1",
+  "pipeline_version": "THORNHELM_STAGE2_FOREQUARTER_V2P6P1",
+  "source_glb_sha256": "08607783c550c1b1deb80df7787c1659ef0e97968b070abd2efb1ce62c489482",
+  "source_texture_restore": {
+    "source_glb": "/home/runner/work/_temp/thornhelm-v18/thornhelm_blockout.glb",
+    "restored_images": {
+      "Image_2": {
+        "blender_image_name": "V18_PACKED_Image_2",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p6p1/source_textures/Image_2.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 4793957,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      },
+      "Image_0": {
+        "blender_image_name": "V18_PACKED_Image_0",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p6p1/source_textures/Image_0.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 3344229,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      },
+      "Image_1": {
+        "blender_image_name": "V18_PACKED_Image_1",
+        "filepath": "/home/runner/work/creature-clash-wildhaven/creature-clash-wildhaven/cloud_output/thornhelm-v2p6p1/source_textures/Image_1.jpg",
+        "mimeType": "image/jpeg",
+        "bytes": 278165,
+        "width": 4096,
+        "height": 4096,
+        "reused_packed_blend_image": false
+      }
+    },
+    "relinked_nodes": [
+      {
+        "material": "Material_0",
+        "node": "Image Texture",
+        "source_image": "Image_0",
+        "blender_image": "V18_PACKED_Image_0"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.001",
+        "source_image": "Image_1",
+        "blender_image": "V18_PACKED_Image_1"
+      },
+      {
+        "material": "Material_0",
+        "node": "Image Texture.002",
+        "source_image": "Image_2",
+        "blender_image": "V18_PACKED_Image_2"
+      }
+    ]
+  },
+  "stage": "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
+  "anatomy_focus": {
+    "baseline": "V2.6 measured technical baseline; chest/shoulder visual approval remains pending. V2.6.1 is a same-stage refinement, not a visual sign-off.",
+    "incremental_regions": [
+      "scapular arch",
+      "pectoral shelf",
+      "sternal sweep",
+      "neck-to-shoulder blend"
+    ],
+    "carried_forward_regions": [
+      "forequarter shoulder",
+      "thoracic barrel",
+      "lower chest",
+      "brisket projection"
+    ],
+    "preserved_regions": [
+      "head",
+      "antlers",
+      "ears",
+      "hindquarter baseline",
+      "lower limbs beyond the shoulder junction",
+      "nature accessories"
+    ],
+    "sculpt_intent": "give the shoulder a readable rounded arch, create a naturally deep pectoral shelf and shallow sternal sweep, and blend the neck into the forequarter without inflating the whole torso"
+  },
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "input_working_scene_sha256": "7f2e4a6178966a46e17e65cfcede6a75972009d37009da7e30b29c8fdd3cd9a0",
+  "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 and V2.6 forequarter shaping are reproduced mathematically from untouched V18 coordinates, then the localized V2.6.1 refinement is applied.",
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_triangles": 745466,
+  "source_dimensions_m": {
+    "x": 0.59,
+    "y": 1.7006,
+    "z": 1.5649
+  },
+  "high_detail_source_dimensions_m": {
+    "x": 0.5911,
+    "y": 1.7,
+    "z": 1.5639
+  },
+  "silhouette_dimensions_m": {
+    "x": 0.5904,
+    "y": 1.7006,
+    "z": 1.5649
+  },
+  "triangle_count": 31500,
+  "silhouette_deformation": {
+    "vertex_count": 25784,
+    "mean_displacement_m": 0.007873,
+    "p95_displacement_m": 0.03919,
+    "max_displacement_m": 0.051987,
+    "vertices_over_1mm": 16441,
+    "vertices_over_10mm": 5611,
+    "regions": {
+      "forequarter_shoulder": {
+        "vertices": 6316,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.465692,
+        "delta_m": 0.057933,
+        "mean_vertex_displacement_m": 0.022263,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.014018,
+        "mean_longitudinal_shift_m": 0.006726
+      },
+      "hindquarter": {
+        "vertices": 7366,
+        "before_width_m": 0.399098,
+        "after_width_m": 0.419568,
+        "delta_m": 0.020469,
+        "mean_vertex_displacement_m": 0.00418,
+        "max_vertex_displacement_m": 0.01314,
+        "mean_vertical_shift_m": -0.00044,
+        "mean_longitudinal_shift_m": 0.00014
+      },
+      "lower_chest": {
+        "vertices": 4814,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.465692,
+        "delta_m": 0.057933,
+        "mean_vertex_displacement_m": 0.028378,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.022303,
+        "mean_longitudinal_shift_m": 0.009381
+      },
+      "thoracic_barrel": {
+        "vertices": 8394,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.465692,
+        "delta_m": 0.057933,
+        "mean_vertex_displacement_m": 0.020037,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.013244,
+        "mean_longitudinal_shift_m": 0.006065
+      },
+      "brisket_projection": {
+        "vertices": 3422,
+        "before_width_m": 0.392058,
+        "after_width_m": 0.464929,
+        "delta_m": 0.072872,
+        "mean_vertex_displacement_m": 0.03206,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.027783,
+        "mean_longitudinal_shift_m": 0.011521
+      },
+      "neck_transition": {
+        "vertices": 7882,
+        "before_width_m": 0.436922,
+        "after_width_m": 0.475045,
+        "delta_m": 0.038123,
+        "mean_vertex_displacement_m": 0.003998,
+        "max_vertex_displacement_m": 0.046842,
+        "mean_vertical_shift_m": -0.000187,
+        "mean_longitudinal_shift_m": 0.001021
+      },
+      "scapular_dome": {
+        "vertices": 1456,
+        "before_width_m": 0.391012,
+        "after_width_m": 0.465692,
+        "delta_m": 0.07468,
+        "mean_vertex_displacement_m": 0.029659,
+        "max_vertex_displacement_m": 0.050382,
+        "mean_vertical_shift_m": -0.009304,
+        "mean_longitudinal_shift_m": 0.006645
+      },
+      "scapular_crest": {
+        "vertices": 593,
+        "before_width_m": 0.355697,
+        "after_width_m": 0.428938,
+        "delta_m": 0.073241,
+        "mean_vertex_displacement_m": 0.022941,
+        "max_vertex_displacement_m": 0.045596,
+        "mean_vertical_shift_m": -0.000313,
+        "mean_longitudinal_shift_m": 0.004481
+      },
+      "foreleg_transition": {
+        "vertices": 1045,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.456575,
+        "delta_m": 0.048816,
+        "mean_vertex_displacement_m": 0.030162,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.020897,
+        "mean_longitudinal_shift_m": 0.007808
+      },
+      "shoulder_arch": {
+        "vertices": 2418,
+        "before_width_m": 0.407759,
+        "after_width_m": 0.465692,
+        "delta_m": 0.057933,
+        "mean_vertex_displacement_m": 0.025574,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.009307,
+        "mean_longitudinal_shift_m": 0.006001
+      },
+      "pectoral_shelf": {
+        "vertices": 2069,
+        "before_width_m": 0.398669,
+        "after_width_m": 0.465692,
+        "delta_m": 0.067024,
+        "mean_vertex_displacement_m": 0.036269,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.025737,
+        "mean_longitudinal_shift_m": 0.011466
+      },
+      "sternal_sweep": {
+        "vertices": 3227,
+        "before_width_m": 0.390882,
+        "after_width_m": 0.464929,
+        "delta_m": 0.074047,
+        "mean_vertex_displacement_m": 0.032806,
+        "max_vertex_displacement_m": 0.051987,
+        "mean_vertical_shift_m": -0.028449,
+        "mean_longitudinal_shift_m": 0.011959
+      },
+      "neck_shoulder_blend": {
+        "vertices": 1939,
+        "before_width_m": 0.430073,
+        "after_width_m": 0.476422,
+        "delta_m": 0.04635,
+        "mean_vertex_displacement_m": 0.012334,
+        "max_vertex_displacement_m": 0.047794,
+        "mean_vertical_shift_m": -0.000327,
+        "mean_longitudinal_shift_m": 0.002839
+      }
+    }
+  },
+  "forequarter_refinement": {
+    "shoulder_arch": {
+      "sample_count": 2418,
+      "mean_lateral_offset_m": 0.006562,
+      "mean_vertical_offset_m": -0.001369,
+      "mean_longitudinal_offset_m": 0.002202,
+      "mean_displacement_m": 0.007361,
+      "max_displacement_m": 0.016373
+    },
+    "pectoral_shelf": {
+      "sample_count": 2069,
+      "mean_lateral_offset_m": 0.006185,
+      "mean_vertical_offset_m": -0.003994,
+      "mean_longitudinal_offset_m": 0.003426,
+      "mean_displacement_m": 0.008575,
+      "max_displacement_m": 0.016373
+    },
+    "sternal_sweep": {
+      "sample_count": 3227,
+      "mean_lateral_offset_m": 0.002778,
+      "mean_vertical_offset_m": -0.003611,
+      "mean_longitudinal_offset_m": 0.002544,
+      "mean_displacement_m": 0.005485,
+      "max_displacement_m": 0.016373
+    },
+    "neck_shoulder_blend": {
+      "sample_count": 1939,
+      "mean_lateral_offset_m": 0.003363,
+      "mean_vertical_offset_m": 0.000501,
+      "mean_longitudinal_offset_m": 0.001412,
+      "mean_displacement_m": 0.00396,
+      "max_displacement_m": 0.015107
+    },
+    "max_incremental_displacement_m": 0.016373,
+    "design_limits": {
+      "shoulder_arch_peak_outward_m": 0.012,
+      "pectoral_shelf_peak_outward_m": 0.008,
+      "pectoral_shelf_peak_vertical_m": -0.006,
+      "sternal_sweep_peak_vertical_m": -0.004,
+      "neck_shoulder_blend_peak_vertical_m": 0.003,
+      "neck_shoulder_blend_peak_longitudinal_m": 0.004,
+      "max_incremental_displacement_m": 0.02
+    }
+  },
+  "mesh_object_count": 1,
+  "material_count": 1,
+  "pbr_texture_count": 3,
+  "uv_layers_used": [
+    "UVMap"
+  ],
+  "silhouette_adjustments": {
+    "applied": true,
+    "method": "V2.5/V2.6 measured Gaussian forequarter baseline plus V2.6.1 scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder bridge on independent V18-derived copies",
+    "forequarter_shoulder_width_peak": 1.1,
+    "thoracic_barrel_width_peak": 1.03,
+    "hindquarter_baseline_width_peak": 1.048,
+    "neck_transition_baseline_width_peak": 1.025,
+    "lower_chest_vertical_change_m": -0.027,
+    "brisket_additional_vertical_change_m": -0.012,
+    "brisket_forward_projection_m": 0.015,
+    "scapular_dome_peak_outward_m": 0.006,
+    "scapular_crest_peak_upward_m": 0.004,
+    "foreleg_transition_peak_inward_m": 0.006,
+    "foreleg_transition_peak_longitudinal_m": -0.003,
+    "shoulder_arch_peak_outward_m": 0.012,
+    "pectoral_shelf_peak_outward_m": 0.008,
+    "pectoral_shelf_peak_vertical_m": -0.006,
+    "sternal_sweep_peak_vertical_m": -0.004,
+    "neck_shoulder_blend_peak_vertical_m": 0.003,
+    "neck_shoulder_blend_peak_longitudinal_m": 0.004,
+    "cumulative_silhouette_max_displacement_limit_m": 0.055,
+    "untouched_v18_source_preserved": true,
+    "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": true,
+    "new_lod0_derived_from_original_textured_v18_lod": true
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre",
+    "root_transform": "Preserved from the approved V18 Blender scene; no automatic axis rotation"
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": []
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png",
+    "thornhelm_blockout_textured.png"
+  ],
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 164148305
+  },
+  "topology_integrity": {
+    "source_v18_lod": {
+      "vertices": 25784,
+      "edges": 57038,
+      "faces": 31500,
+      "connected_components": 246,
+      "boundary_edges": 19372,
+      "nonmanifold_edges": 0,
+      "wire_edges": 102,
+      "is_single_closed_shell": false
+    },
+    "export_lod": {
+      "vertices": 25784,
+      "edges": 57038,
+      "faces": 31500,
+      "connected_components": 246,
+      "boundary_edges": 19372,
+      "nonmanifold_edges": 0,
+      "wire_edges": 102,
+      "is_single_closed_shell": false
+    },
+    "topology_preserved": true,
+    "quality_status": "inherited_open_surface_requires_retopology_before_rigging"
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 9428960,
+    "valid_magic": true,
+    "vertex_count": 25679,
+    "index_count": 94500,
+    "triangle_count": 31500,
+    "exporter_vertex_deduplication": 105
+  },
+  "review_gate": "Approve the clearer scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder transition in front, side, rear and three-quarter views before moving to identity-specific head and antler work",
+  "qa_status": "technical_checks_passed_visual_review_pending",
+  "quality_note": "V2.6.1 is a same-stage forequarter refinement, not final art and not visual approval. Earlier candidates are preserved and hidden if present; none is deleted or allowed to overlap review renders. The shape is calculated from untouched V18 high-detail and original textured V18 LOD meshes; the V2.5 and V2.6 baselines are reproduced mathematically from original V18 coordinates before the localized V2.6.1 fields, never accumulated on a previously deformed mesh. Only the scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder bridge receive incremental changes; head, antlers, ears, hindquarters, lower limbs beyond the shoulder junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy.",
+  "qa_checks": {
+    "glb_structure_geometry_pbr": "passed",
+    "blender_project_reopen": "passed",
+    "render_png_integrity": "passed",
+    "source_topology_preserved": "passed",
+    "forequarter_refinement_metrics": "passed",
+    "source_topology_cleanup": "required_before_rigging",
+    "visual_approval": "pending",
+    "rig_and_animation": "not_started"
+  }
+}
