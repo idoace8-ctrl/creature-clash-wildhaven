@@ -170,21 +170,37 @@ def restore_source_glb_textures(source_glb_path, output_dir):
     binary = raw[binary_header + 8:binary_header + 8 + binary_length]
 
     expected_names = ("Image_0", "Image_1", "Image_2")
-    # The V18 .blend contains empty image placeholders with these names.
-    # Rename them before loading the actual images to avoid Blender's automatic
-    # .001 suffixing and accidentally relinking nodes back to the empty datablocks.
-    placeholders = {
-        name: bpy.data.images.get(name)
-        for name in expected_names
-        if bpy.data.images.get(name) is not None
-    }
-    for name, placeholder in placeholders.items():
-        placeholder.name = "V18_EMPTY_" + name
-
     texture_dir = output_dir / "source_textures"
     texture_dir.mkdir(parents=True, exist_ok=True)
     restored = {}
     restored_datablocks = {}
+
+    # V2.6 may start from the archived V2.5 working scene. In that case the
+    # original V18 maps are already packed in the .blend. Reuse them when all
+    # three verified 4096px maps exist; this avoids duplicate .001 datablocks.
+    existing_packed = {
+        name: bpy.data.images.get("V18_PACKED_" + name)
+        for name in expected_names
+    }
+    reuse_packed = all(
+        image is not None
+        and tuple(image.size) == (4096, 4096)
+        and image.packed_file is not None
+        for image in existing_packed.values()
+    )
+
+    if not reuse_packed:
+        for name, image in existing_packed.items():
+            if image is not None:
+                image.name = "V18_PREVIOUS_PACKED_" + name
+        placeholders = {
+            name: bpy.data.images.get(name)
+            for name in expected_names
+            if bpy.data.images.get(name) is not None
+        }
+        for name, placeholder in placeholders.items():
+            placeholder.name = "V18_EMPTY_" + name
+
     for entry in document.get("images", []):
         name = entry.get("name")
         mime = entry.get("mimeType", "")
@@ -202,11 +218,18 @@ def restore_source_glb_textures(source_glb_path, output_dir):
             raise RuntimeError(f"Unsupported embedded V18 texture type: {mime}")
         texture_path = texture_dir / (name + extension)
         texture_path.write_bytes(payload)
-        loaded = bpy.data.images.load(str(texture_path), check_existing=False)
-        loaded.name = "V18_PACKED_" + name
-        loaded.filepath = str(texture_path)
-        loaded.colorspace_settings.name = "sRGB" if name == "Image_0" else "Non-Color"
-        loaded.pack()
+
+        if reuse_packed:
+            loaded = existing_packed[name]
+            loaded.filepath = str(texture_path)
+            loaded.colorspace_settings.name = "sRGB" if name == "Image_0" else "Non-Color"
+        else:
+            loaded = bpy.data.images.load(str(texture_path), check_existing=False)
+            loaded.name = "V18_PACKED_" + name
+            loaded.filepath = str(texture_path)
+            loaded.colorspace_settings.name = "sRGB" if name == "Image_0" else "Non-Color"
+            loaded.pack()
+
         restored_datablocks[name] = loaded
         restored[name] = {
             "blender_image_name": loaded.name,
@@ -214,7 +237,8 @@ def restore_source_glb_textures(source_glb_path, output_dir):
             "mimeType": mime,
             "bytes": len(payload),
             "width": int(loaded.size[0]),
-            "height": int(loaded.size[1])
+            "height": int(loaded.size[1]),
+            "reused_packed_blend_image": bool(reuse_packed)
         }
 
     if len(restored_datablocks) < 3:
@@ -310,8 +334,9 @@ def main():
 
     source_sha256 = hashlib.sha256(source_blend.read_bytes()).hexdigest()
 
-    # Open the actual, previously reviewed V18 Blender scene. Do not re-import the GLB
-    # and do not infer orientation from bounding-box dimensions.
+    # Open the preserved V18 scene lineage. A V2.5 working .blend may be used as
+    # the container, but the original V18 high-detail mesh and original LOD remain
+    # separate, untouched objects and V2.6 is always reapplied to those originals.
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
     bpy.context.view_layer.update()
     texture_restore = restore_source_glb_textures(args.source_glb, output)
@@ -346,6 +371,17 @@ def main():
     export_collection = bpy.data.collections.get("EXPORT | optimized Thornhelm LOD0")
     if review_collection is None or nature_collection is None or export_collection is None:
         raise RuntimeError("V18 review, nature or export collection is missing")
+
+    # Preserve earlier candidate meshes in the .blend for version comparison,
+    # but hide the visible V2.5 LOD so it cannot z-fight or contaminate V2.6 renders.
+    for previous_name in (
+        "Thornhelm | chest shoulder V2.5 high-detail sculpt",
+        "Thornhelm | chest shoulder V2.5 textured LOD0",
+    ):
+        previous = bpy.data.objects.get(previous_name)
+        if previous is not None:
+            previous.hide_render = True
+            previous.hide_set(True)
 
     # Keep all original V18 content in the editable file, but hide it from this
     # anatomy-only review. Nothing is deleted from the source scene.
@@ -751,7 +787,8 @@ def main():
         },
         "status": "generated_review_required",
         "not_final_art": True,
-        "input_v18_blend_sha256": source_sha256,
+        "input_working_scene_sha256": source_sha256,
+        "source_scene_lineage": "V2.5 working scene container with untouched V18 high-detail source and original textured V18 LOD; V2.6 deformation reapplied from those original V18 meshes",
         "source_asset": v18_manifest.get("source_asset", {}),
         "source_mesh_triangles": source_triangles,
         "source_dimensions_m": {
@@ -842,7 +879,7 @@ def main():
         },
         "review_gate": "Approve the refined chest/shoulder, scapular dome, upper crest and foreleg transition in front, side, rear and three-quarter views before any new body region or identity-specific head/antler work",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. V2.5 and the original V18 source remain preserved. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
+        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. The V2.5 candidate meshes remain in the saved .blend but are hidden from the V2.6 review render; the untouched V18 source objects remain preserved. The V2.6 shape is reapplied to those original V18 high-detail and textured LOD meshes, not accumulated on the already-deformed V2.5 mesh. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
