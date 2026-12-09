@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thornhelm Stage 1 V2: make a measured anatomical refinement inside the approved V18 scene."""
+"""Thornhelm Stage 1 V2.4 QA: measured anatomy export with traceable validation."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,6 @@ def parse_args():
     parser.add_argument("--source-glb", required=True)
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--render-scale", type=float, default=0.8)
-    parser.add_argument("--lod0-target", type=int, default=38000)
     return parser.parse_args(argv)
 
 
@@ -217,10 +216,10 @@ def restore_source_glb_textures(source_glb_path, output_dir):
 
 def clay_material():
     material = bpy.data.materials.new("REVIEW | neutral anatomy clay V2")
-    material.diffuse_color = (0.24, 0.27, 0.25, 1.0)
+    material.diffuse_color = (0.16, 0.18, 0.16, 1.0)
     material.use_nodes = True
     shader = material.node_tree.nodes.get("Principled BSDF")
-    shader.inputs["Base Color"].default_value = (0.24, 0.27, 0.25, 1.0)
+    shader.inputs["Base Color"].default_value = (0.16, 0.18, 0.16, 1.0)
     shader.inputs["Roughness"].default_value = 0.82
     return material
 
@@ -272,6 +271,7 @@ def main():
             f"x={src_dims.x:.4f}, y={src_dims.y:.4f}, z={src_dims.z:.4f}"
         )
     source_triangles = triangle_count(source)
+    lod_source_min, lod_source_max, lod_source_dims = world_bounds(old_lod)
 
     scene = bpy.context.scene
     review_collection = bpy.data.collections.get("REVIEW | lighting and stage")
@@ -299,7 +299,7 @@ def main():
     # local transform, world transform, UVs and original PBR material slots.
     high = source.copy()
     high.data = source.data.copy()
-    high.name = "Thornhelm | silhouette V2 high-detail sculpt"
+    high.name = "Thornhelm | silhouette V2.4 high-detail sculpt"
     stage_collection.objects.link(high)
     high.parent = root
     high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
@@ -341,7 +341,7 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | silhouette V2.2 textured LOD0"
+    low.name = "Thornhelm | silhouette V2.4 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -351,6 +351,13 @@ def main():
 
     low_world = low.matrix_world.copy()
     low_inverse = low_world.inverted()
+    displacement_samples = []
+    affected_regions = {
+        "forequarter_shoulder": {"before_x": [], "after_x": []},
+        "hindquarter": {"before_x": [], "after_x": []},
+        "lower_chest": {"before_x": [], "after_x": []},
+        "neck_transition": {"before_x": [], "after_x": []},
+    }
     for vertex in low.data.vertices:
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
@@ -366,8 +373,60 @@ def main():
         )
         new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
         new_z = z + 0.006 * shoulder_mass
-        vertex.co = low_inverse @ Vector((new_x, new_y, new_z))
+        new_point = Vector((new_x, new_y, new_z))
+        displacement_samples.append((new_point - point).length)
+        for name, weight, threshold in (
+            ("forequarter_shoulder", shoulder_mass, 0.15),
+            ("hindquarter", hindquarter_mass, 0.15),
+            ("lower_chest", chest_under, 0.15),
+            ("neck_transition", neck_blend, 0.15),
+        ):
+            if weight >= threshold:
+                affected_regions[name]["before_x"].append(x)
+                affected_regions[name]["after_x"].append(new_x)
+        vertex.co = low_inverse @ new_point
     low.data.update()
+
+    if not displacement_samples:
+        raise RuntimeError("The LOD0 mesh contains no vertices for silhouette QA")
+    displacement_sorted = sorted(displacement_samples)
+    def percentile(sorted_values, fraction):
+        index = min(len(sorted_values) - 1, max(0, int(round((len(sorted_values) - 1) * fraction))))
+        return sorted_values[index]
+    def region_width_delta(region_name):
+        region = affected_regions[region_name]
+        if len(region["before_x"]) < 2 or len(region["after_x"]) < 2:
+            raise RuntimeError(f"Not enough vertices to measure silhouette region: {region_name}")
+        before_width = max(region["before_x"]) - min(region["before_x"])
+        after_width = max(region["after_x"]) - min(region["after_x"])
+        return {
+            "vertices": len(region["before_x"]),
+            "before_m": round(before_width, 6),
+            "after_m": round(after_width, 6),
+            "delta_m": round(after_width - before_width, 6),
+        }
+    silhouette_deformation = {
+        "vertex_count": len(displacement_samples),
+        "mean_displacement_m": round(sum(displacement_samples) / len(displacement_samples), 6),
+        "p95_displacement_m": round(percentile(displacement_sorted, 0.95), 6),
+        "max_displacement_m": round(max(displacement_samples), 6),
+        "vertices_over_1mm": sum(value > 0.001 for value in displacement_samples),
+        "vertices_over_10mm": sum(value > 0.010 for value in displacement_samples),
+        "regions": {
+            name: region_width_delta(name)
+            for name in affected_regions
+        },
+    }
+    if silhouette_deformation["mean_displacement_m"] < 0.001:
+        raise RuntimeError("Silhouette deformation is too small to be measurable at mesh scale")
+    if silhouette_deformation["p95_displacement_m"] < 0.005:
+        raise RuntimeError("Silhouette deformation did not reach the minimum review threshold")
+    if silhouette_deformation["max_displacement_m"] > 0.050:
+        raise RuntimeError("Silhouette deformation exceeded the 50 mm safety limit")
+    if silhouette_deformation["regions"]["forequarter_shoulder"]["delta_m"] < 0.005:
+        raise RuntimeError("Forequarter shoulder width change is below the 5 mm review threshold")
+    if silhouette_deformation["regions"]["hindquarter"]["delta_m"] < 0.005:
+        raise RuntimeError("Hindquarter width change is below the 5 mm review threshold")
 
     for polygon in low.data.polygons:
         polygon.use_smooth = True
@@ -392,6 +451,8 @@ def main():
     scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
+    original_exposure = scene.view_settings.exposure
+    scene.view_settings.exposure = -0.35
 
     # The new low mesh is a direct data copy of the textured V18 LOD.
     original_materials = [slot.material for slot in low.material_slots]
@@ -495,6 +556,7 @@ def main():
     print("THORNHELM_PBR_IMAGE_DIAGNOSTICS=" + json.dumps(image_diagnostics, ensure_ascii=False))
     print("THORNHELM_PBR_MATERIAL_DIAGNOSTICS=" + json.dumps(material_diagnostics, ensure_ascii=False))
 
+    scene.view_settings.exposure = original_exposure
     render_view(
         scene, "Review | V2.1 textured hero",
         (width * 2.35, height * 1.30, depth * 1.85),
@@ -531,8 +593,8 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V2.2",
-        "pipeline_version": "THORNHELM_STAGE1_V2P3_SOURCE_GLB_TEXTURES_RESTORED",
+        "asset": "Thornhelm — V18-native anatomical silhouette V2.4 QA",
+        "pipeline_version": "THORNHELM_STAGE1_V2P4_QA",
         "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
         "source_texture_restore": texture_restore,
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
@@ -542,6 +604,11 @@ def main():
         "source_asset": v18_manifest.get("source_asset", {}),
         "source_mesh_triangles": source_triangles,
         "source_dimensions_m": {
+            "x": round(lod_source_dims.x, 4),
+            "y": round(lod_source_dims.y, 4),
+            "z": round(lod_source_dims.z, 4)
+        },
+        "high_detail_source_dimensions_m": {
             "x": round(src_dims.x, 4),
             "y": round(src_dims.y, 4),
             "z": round(src_dims.z, 4)
@@ -552,6 +619,7 @@ def main():
             "z": round(low_dims.z, 4)
         },
         "triangle_count": triangles,
+        "silhouette_deformation": silhouette_deformation,
         "mesh_object_count": 1,
         "material_count": len([material for material in original_materials if material is not None]),
         "pbr_texture_count": len(image_nodes),
@@ -588,13 +656,14 @@ def main():
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
         "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+        "qa_status": "BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED",
         "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
         encoding="utf-8"
     )
-    print("THORNHELM_STAGE1_V2_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
+    print("THORNHELM_STAGE1_V2P4_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
 
 
 if __name__ == "__main__":
