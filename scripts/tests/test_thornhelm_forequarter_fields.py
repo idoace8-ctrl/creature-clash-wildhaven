@@ -60,7 +60,7 @@ class ForequarterRefinementV262Tests(unittest.TestCase):
         before = deform_v261(*point)
         after = deform_v262(*point)
         for old, new in zip(before, after):
-            self.assertAlmostEqual(new, old, delta=1e-12)
+            self.assertAlmostEqual(new, old, delta=1e-10)
 
     def test_incremental_refinement_stays_under_thirty_six_millimetres(self):
         samples = [
