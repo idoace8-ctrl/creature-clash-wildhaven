@@ -267,7 +267,7 @@ def main():
     ]
     if len(image_nodes) < 3:
         raise RuntimeError(
-            The copied V18 LOD does not expose the expected PBR image nodes: "
+            "The copied V18 LOD does not expose the expected PBR image nodes: "
             f"found {len(image_nodes)}, expected at least 3"
         )
     lod_uv_names = set(low.data.uv_layers.keys())
