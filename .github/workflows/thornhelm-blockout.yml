@@ -106,7 +106,7 @@ jobs:
           assert version==2 and total==len(glb), "Invalid GLB 2.0 container"
           json_len,json_type=struct.unpack_from("<II",glb,12)
           assert json_type==0x4E4F534A, "GLB JSON chunk missing"
-          doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \\0"))
+          doc=json.loads(glb[20:20+json_len].decode("utf-8").rstrip(" \0"))
           binary_header=20+json_len
           binary_len,binary_type=struct.unpack_from("<II",glb,binary_header)
           assert binary_type==0x004E4942, "GLB BIN chunk missing"
@@ -170,9 +170,9 @@ jobs:
               payload=binary[int(view.get("byteOffset",0)):int(view.get("byteOffset",0))+int(view["byteLength"])]
               mime=image.get("mimeType")
               if mime=="image/jpeg":
-                  assert payload.startswith(b"\\xff\\xd8\\xff"), f"Image {i} has invalid JPEG content"
+                  assert payload.startswith(b"\xff\xd8\xff"), f"Image {i} has invalid JPEG content"
               elif mime=="image/png":
-                  assert payload.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"Image {i} has invalid PNG content"
+                  assert payload.startswith(b"\x89PNG\r\n\\x1a\n"), f"Image {i} has invalid PNG content"
               else:
                   raise AssertionError(f"Unsupported embedded image MIME type: {mime}")
               assert len(payload)>1000, f"Embedded image {i} is unexpectedly small"
