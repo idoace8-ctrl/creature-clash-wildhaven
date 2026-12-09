@@ -23,6 +23,7 @@ from thornhelm_forequarter_fields import (
     THORNHELM_TARGET_WITHERS_HEIGHT_M,
     THORNHELM_TARGET_BODY_LENGTH_M,
     THORNHELM_TARGET_SHOULDER_WIDTH_M,
+    THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M,
     THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M,
     deformation_weights, deform_v25, deform_v26, deform_v27_shape, deform_v27,
 )
@@ -898,6 +899,11 @@ def main():
         },
         "proportion_calibration": {
             "scale_factor": THORNHELM_V27_SCALE,
+            "measurement_tolerances_m": {
+                "withers_height": 0.03,
+                "nose_to_rump_body_length": 0.02,
+                "sampled_forequarter_width": THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M
+            },
             "scale_origin_world_m": [0.0, 0.0, 0.0],
             "hoof_ground_origin_preserved": True,
             "additional_upper_shoulder_width_multiplier": 1.10,
@@ -920,7 +926,12 @@ def main():
                     "before_m": round(silhouette_deformation["regions"]["forequarter_shoulder"]["before_width_m"] * THORNHELM_V27_SCALE, 6),
                     "after_m": round(silhouette_deformation["regions"]["forequarter_shoulder"]["after_width_m"] * THORNHELM_V27_SCALE, 6),
                     "target_m": THORNHELM_TARGET_SHOULDER_WIDTH_M,
-                    "measurement_note": "Same forequarter shoulder vertex mask as V2.6; a masked anatomy sample, not the complete character bounding-box width."
+                    "tolerance_m": THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M,
+                    "within_provisional_tolerance": abs(
+                        silhouette_deformation["regions"]["forequarter_shoulder"]["after_width_m"] * THORNHELM_V27_SCALE
+                        - THORNHELM_TARGET_SHOULDER_WIDTH_M
+                    ) <= THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M,
+                    "measurement_note": "Same forequarter shoulder vertex mask as V2.6; a masked anatomy sample, not the complete character bounding-box width. A 0.04 m blockout tolerance is used because this provisional regional mask is not a full-body bounding-box measurement and player/Zephyra scale comparison has not yet been completed."
                 },
                 "current_source_crown_height": {
                     "before_m": round(lod_source_dims.y, 6),
