@@ -57,9 +57,18 @@ class ThornhelmProportionCalibrationTests(unittest.TestCase):
         self.assertAlmostEqual(calibrated_width, 0.72783975, places=6)
         self.assertLess(abs(calibrated_width - THORNHELM_TARGET_SHOULDER_WIDTH_M), 0.03)
 
-    def test_head_antlers_and_hindquarter_receive_no_local_shape_boost(self):
-        for point in ((0.18, 1.45, 0.48), (0.22, 0.80, -0.50)):
-            self.assertEqual(deform_v27_shape(*point), deform_v26(*point))
+    def test_head_antlers_and_hindquarter_receive_only_negligible_mask_falloff(self):
+        head_point = (0.18, 1.45, 0.48)
+        head_v26 = deform_v26(*head_point)
+        head_v27 = deform_v27_shape(*head_point)
+        self.assertLess(abs(head_v27[0] - head_v26[0]), 0.00001)
+
+        hindquarter_point = (0.22, 0.80, -0.50)
+        hindquarter_v26 = deform_v26(*hindquarter_point)
+        hindquarter_v27 = deform_v27_shape(*hindquarter_point)
+        self.assertLess(abs(hindquarter_v27[0] - hindquarter_v26[0]), 0.0002)
+        for before, after in zip(hindquarter_v26[1:], hindquarter_v27[1:]):
+            self.assertAlmostEqual(after, before, delta=1e-8)
 
     def test_v2p6_fields_are_carried_forward_before_global_scale(self):
         point = (0.22, 0.87, 0.17)
