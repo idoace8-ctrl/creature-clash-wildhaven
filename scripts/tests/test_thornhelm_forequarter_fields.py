@@ -29,7 +29,7 @@ class ForequarterRefinementTests(unittest.TestCase):
         point = (0.22, 0.68, -0.005)
         v25 = deform_v25(*point)
         v26 = deform_v26(*point)
-        self.assertLess(abs(v26[0]), abs(v25[0]))
+        self.assertLess(v26[0] - v25[0], -0.005)
         self.assertLess(v26[2], v25[2])
 
     def test_refinement_does_not_change_distant_regions(self):
