@@ -135,7 +135,7 @@ jobs:
           print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
           PY
 
-      - name: Save validated Stage 1 V2.2 as a development-only repository backup
+      - name: Save validated Stage 1 V7 as a development-only repository backup
         if: success()
         run: |
           set -euo pipefail
@@ -147,11 +147,11 @@ jobs:
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P2_Working_Backup.zip" "$ARCHIVE_DIR/V2P2_manifest.json" "$ARCHIVE_DIR/V2P2_hero_preview.png"
+          git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V7_Working_Backup.zip" "$ARCHIVE_DIR/V7_manifest.json" "$ARCHIVE_DIR/V7_hero_preview.png"
           if git diff --cached --quiet; then
-            echo "Stage 1 V2.2 archive already up to date."
+            echo "Stage 1 V7 archive already up to date."
           else
-            git commit -m "Archive Thornhelm Stage 1 V2.2 preserving the original textured V18 LOD"
+            git commit -m "Archive Thornhelm Stage 1 V7 with recovered embedded PBR textures"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
