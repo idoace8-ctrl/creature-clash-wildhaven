@@ -1,0 +1,73 @@
+{
+  "asset": "Thornhelm — CC0 high-detail deer base adaptation",
+  "pipeline_version": "THORNHELM_STAGE1_SILHOUETTE_V1",
+  "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_count": 1,
+  "source_triangle_count": 745466,
+  "source_dimensions_m": {
+    "x": 0.5912,
+    "y": 1.5641,
+    "z": 1.6999
+  },
+  "lod0_triangle_target": {
+    "min": 25000,
+    "max": 45000,
+    "target": 38000,
+    "base_mesh_target": 38000,
+    "detail_triangle_reserve": 0
+  },
+  "triangle_count": 38000,
+  "mesh_object_count": 1,
+  "material_count": 1,
+  "texture_preservation": "Original CC0 4K PBR textures retained on the optimized deer mesh; review renders use neutral clay for silhouette inspection",
+  "silhouette_adjustments": {
+    "applied": true,
+    "method": "Smooth Gaussian vertex-space deformation on a separate high-resolution duplicate",
+    "forequarter_shoulder_width_peak": 1.095,
+    "hindquarter_width_peak": 1.075,
+    "neck_transition_width_peak": 1.035,
+    "lower_chest_depth_change_m": 0.032,
+    "original_cc0_source_preserved": true,
+    "fantasy_accessories_omitted": true
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": [],
+    "next_step": "Approve anatomical silhouette before adding fantasy armor, then build the quadruped deformation rig in its planned stage"
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre"
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 9618196,
+    "valid_magic": true
+  },
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 152514089
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png"
+  ],
+  "review_gate": "Accept four-view deer anatomy and body proportions before moving to head refinement or any wood, leaf, moss, PBR or rig work",
+  "quality_note": "Stage 1 silhouette pass: a separate high-resolution duplicate received smooth, restrained forequarter/shoulder and hindquarter volume adjustments plus a subtle lower-chest depth change. The untouched CC0 source remains preserved in the editable Blender file. Nature accessories were intentionally omitted so the anatomical silhouette can be reviewed without visual clutter."
+}
