@@ -73,7 +73,7 @@ jobs:
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
-      - name: Validate Stage 1 V2.1 Blender, GLB, PBR and review outputs
+      - name: Validate Stage 1 V2.2 Blender, GLB, PBR and review outputs
         run: |
           set -euo pipefail
           python3 - <<'PY'

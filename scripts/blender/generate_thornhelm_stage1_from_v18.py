@@ -371,7 +371,7 @@ def main():
         "mesh_object_count": 1,
         "material_count": len([material for material in original_materials if material is not None]),
         "pbr_texture_count": len(image_nodes),
-        "uv_layers_used": sorted(high_uv_names.intersection(lod_uv_names)),
+        "uv_layers_used": sorted(lod_uv_names),
         "silhouette_adjustments": {
             "applied": True,
             "method": "Smooth Gaussian vertex-space deformation on a high-detail source duplicate and the original textured V18 LOD mesh in the verified V18 world coordinate system",
