@@ -41,6 +41,12 @@ def main():
     require(root is not None, "V18 root object is missing")
     require(source is not None and source.type == "MESH", "Untouched high-detail V18 source mesh is missing")
     require(original_lod is not None and original_lod.type == "MESH", "Untouched original V18 LOD is missing")
+    previous_v25_high = bpy.data.objects.get("Thornhelm | chest shoulder V2.5 high-detail sculpt")
+    previous_v25_low = bpy.data.objects.get("Thornhelm | chest shoulder V2.5 textured LOD0")
+    if previous_v25_high is not None:
+        require(previous_v25_high.hide_render, "Previous V2.5 high-detail candidate must remain hidden")
+    if previous_v25_low is not None:
+        require(previous_v25_low.hide_render, "Previous V2.5 LOD must remain hidden during V2.6 review")
     require(high is not None and high.type == "MESH", "Deformed high-detail review mesh is missing")
     require(low is not None and low.type == "MESH", "Export LOD0 mesh is missing")
     require(low.parent == root, "Export LOD0 lost its V18 root parent")
@@ -98,6 +104,10 @@ def main():
 
     require(manifest.get("pipeline_version") == "THORNHELM_STAGE2_FOREQUARTER_V2P6",
             "Manifest does not describe the V2.6 forequarter refinement stage")
+    require(bool(manifest.get("input_working_scene_sha256")),
+            "Manifest does not record the working-scene source hash")
+    require("untouched V18 high-detail source" in manifest.get("source_scene_lineage", ""),
+            "Manifest does not prove the V2.6 baseline lineage")
     require(manifest.get("stage") == "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
             "Manifest stage label is incorrect")
     focus = manifest.get("anatomy_focus", {})
