@@ -83,7 +83,7 @@ def render_view(scene, name, location, target, filepath, ortho=False, ortho_scal
 
 
 def restore_source_glb_textures(source_glb_path, output_dir):
-    """Restore texture image datablocks from the original V18 GLB's embedded bufferViews."""
+    """Restore V18's embedded PBR images and relink the matching Blender image nodes."""
     source_path = Path(source_glb_path).resolve()
     if not source_path.is_file():
         raise RuntimeError(f"Missing original V18 GLB: {source_path}")
@@ -103,14 +103,27 @@ def restore_source_glb_textures(source_glb_path, output_dir):
         raise RuntimeError("Original V18 GLB binary chunk is missing")
     binary = raw[binary_header + 8:binary_header + 8 + binary_length]
 
+    expected_names = ("Image_0", "Image_1", "Image_2")
+    # The V18 .blend contains empty image placeholders with these names.
+    # Rename them before loading the actual images to avoid Blender's automatic
+    # .001 suffixing and accidentally relinking nodes back to the empty datablocks.
+    placeholders = {
+        name: bpy.data.images.get(name)
+        for name in expected_names
+        if bpy.data.images.get(name) is not None
+    }
+    for name, placeholder in placeholders.items():
+        placeholder.name = "V18_EMPTY_" + name
+
     texture_dir = output_dir / "source_textures"
     texture_dir.mkdir(parents=True, exist_ok=True)
     restored = {}
+    restored_datablocks = {}
     for entry in document.get("images", []):
         name = entry.get("name")
         mime = entry.get("mimeType", "")
         view_index = entry.get("bufferView")
-        if not name or view_index is None:
+        if name not in expected_names or view_index is None:
             continue
         view = document["bufferViews"][view_index]
         offset = int(view.get("byteOffset", 0))
@@ -124,14 +137,13 @@ def restore_source_glb_textures(source_glb_path, output_dir):
         texture_path = texture_dir / (name + extension)
         texture_path.write_bytes(payload)
         loaded = bpy.data.images.load(str(texture_path), check_existing=False)
-        loaded.name = name
+        loaded.name = "V18_PACKED_" + name
         loaded.filepath = str(texture_path)
-        if name == "Image_0":
-            loaded.colorspace_settings.name = "sRGB"
-        else:
-            loaded.colorspace_settings.name = "Non-Color"
+        loaded.colorspace_settings.name = "sRGB" if name == "Image_0" else "Non-Color"
         loaded.pack()
+        restored_datablocks[name] = loaded
         restored[name] = {
+            "blender_image_name": loaded.name,
             "filepath": str(texture_path),
             "mimeType": mime,
             "bytes": len(payload),
@@ -139,8 +151,8 @@ def restore_source_glb_textures(source_glb_path, output_dir):
             "height": int(loaded.size[1])
         }
 
-    if len(restored) < 3:
-        raise RuntimeError(f"Expected three embedded V18 PBR images, restored {len(restored)}")
+    if len(restored_datablocks) < 3:
+        raise RuntimeError(f"Expected three embedded V18 PBR images, restored {len(restored_datablocks)}")
 
     relinked = []
     for material in bpy.data.materials:
@@ -149,24 +161,27 @@ def restore_source_glb_textures(source_glb_path, output_dir):
         for node in material.node_tree.nodes:
             if node.type != "TEX_IMAGE" or node.image is None:
                 continue
-            replacement = restored.get(node.image.name)
+            previous_name = node.image.name
+            source_name = previous_name.removeprefix("V18_EMPTY_")
+            replacement = restored_datablocks.get(source_name)
             if replacement is None:
                 continue
-            node.image = bpy.data.images.get(node.image.name)
-            if node.image is None or node.image.size[0] <= 0 or node.image.size[1] <= 0:
+            node.image = replacement
+            if node.image.size[0] <= 0 or node.image.size[1] <= 0:
                 raise RuntimeError(f"Failed to relink source texture node: {material.name}/{node.name}")
-            relinked.append({"material": material.name, "node": node.name, "image": node.image.name})
+            relinked.append({
+                "material": material.name,
+                "node": node.name,
+                "source_image": source_name,
+                "blender_image": node.image.name
+            })
 
-    for required_name in ("Image_0", "Image_1", "Image_2"):
-        image = bpy.data.images.get(required_name)
+    for required_name in expected_names:
+        image = restored_datablocks.get(required_name)
         if image is None or image.size[0] <= 0 or image.size[1] <= 0:
             raise RuntimeError(f"Required source PBR image is still empty: {required_name}")
-    if not any(item["image"] == "Image_0" for item in relinked):
-        raise RuntimeError("The source base-colour texture was not connected to a material node")
-    if not any(item["image"] == "Image_1" for item in relinked):
-        raise RuntimeError("The source metallic-roughness texture was not connected to a material node")
-    if not any(item["image"] == "Image_2" for item in relinked):
-        raise RuntimeError("The source normal texture was not connected to a material node")
+        if not any(item["source_image"] == required_name for item in relinked):
+            raise RuntimeError(f"Source PBR image was not connected to a material node: {required_name}")
     return {"source_glb": str(source_path), "restored_images": restored, "relinked_nodes": relinked}
 
 
