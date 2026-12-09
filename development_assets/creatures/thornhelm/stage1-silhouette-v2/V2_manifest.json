@@ -1,0 +1,70 @@
+{
+  "asset": "Thornhelm — V18-native anatomical silhouette V2",
+  "pipeline_version": "THORNHELM_STAGE1_V2_FROM_V18_BLEND",
+  "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "input_v18_blend_sha256": "7f2e4a6178966a46e17e65cfcede6a75972009d37009da7e30b29c8fdd3cd9a0",
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_mesh_triangles": 745466,
+  "source_dimensions_m": {
+    "x": 0.5911,
+    "y": 1.7,
+    "z": 1.5639
+  },
+  "silhouette_dimensions_m": {
+    "x": 0.591,
+    "y": 1.6998,
+    "z": 1.5641
+  },
+  "triangle_count": 38000,
+  "mesh_object_count": 1,
+  "material_count": 1,
+  "silhouette_adjustments": {
+    "applied": true,
+    "method": "Smooth Gaussian vertex-space deformation on a duplicate of the V18 high-detail source in the verified V18 world coordinate system",
+    "forequarter_shoulder_width_peak": 1.065,
+    "hindquarter_width_peak": 1.048,
+    "neck_transition_width_peak": 1.025,
+    "lower_chest_depth_change_m": 0.02,
+    "untouched_v18_source_preserved": true,
+    "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": true
+  },
+  "coordinate_contract": {
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "metre",
+    "root_transform": "Preserved from the approved V18 Blender scene; no automatic axis rotation"
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": []
+  },
+  "renders": [
+    "thornhelm_blockout_hero.png",
+    "thornhelm_blockout_front.png",
+    "thornhelm_blockout_side.png",
+    "thornhelm_blockout_back.png"
+  ],
+  "blend": {
+    "file": "thornhelm_blockout.blend",
+    "bytes": 156355285
+  },
+  "glb": {
+    "file": "thornhelm_blockout.glb",
+    "bytes": 1201600,
+    "valid_magic": true
+  },
+  "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+  "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved; the V2 silhouette is a separate duplicate."
+}
