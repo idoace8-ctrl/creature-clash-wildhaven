@@ -96,7 +96,11 @@ jobs:
               p=root/name
               assert p.is_file() and p.stat().st_size>100, f"Missing or empty output: {name}"
           for name in required[2:7]:
-              assert (root/name).stat().st_size>50000, f"Review render looks incomplete: {name}"
+              render=(root/name).read_bytes()
+              assert render.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"Review render is not a valid PNG: {name}"
+              assert len(render)>50000, f"Review render looks incomplete: {name}"
+              width,height=struct.unpack_from(">II",render,16)
+              assert width>=900 and height>=900, f"Review render resolution is too small: {name} ({width}x{height})"
 
           blend=(root/"thornhelm_blockout.blend").read_bytes()
           assert blend[:7]==b"BLENDER", "Invalid Blender source header"
@@ -140,12 +144,17 @@ jobs:
           assert len(images)==3 and len(textures)==3, f"V18 PBR set incomplete: {len(images)} images / {len(textures)} textures"
           assert doc.get("scene",0)<len(doc.get("scenes",[])), "Active GLB scene index is invalid"
           assert not doc.get("skins") and not doc.get("animations"), "Stage 1 export unexpectedly contains rig/animation data"
+          assert "KHR_draco_mesh_compression" not in doc.get("extensionsRequired",[]), "GLB unexpectedly requires unavailable Draco compression"
 
           node=nodes[0]
           assert 0<=int(node.get("mesh",-1))<len(meshes), "Export node references a missing mesh"
+          assert doc["scenes"][doc.get("scene",0)].get("nodes")==[0], "Unexpected GLB scene root nodes"
+          rotation=node.get("rotation",[])
+          assert len(rotation)==4 and abs(float(rotation[0])+0.70710678)<0.01 and abs(float(rotation[3])-0.70710678)<0.01, "Export root rotation no longer matches the verified V18 Y-up transform"
           primitive_list=meshes[0].get("primitives",[])
           assert len(primitive_list)==1, f"Expected one mesh primitive, got {len(primitive_list)}"
           primitive=primitive_list[0]
+          assert primitive.get("material")==0, "Export primitive is not assigned to the PBR material"
           attributes=primitive.get("attributes",{})
           assert all(key in attributes for key in ("POSITION","NORMAL","TEXCOORD_0")), "Position, normal or UV attribute missing"
           pos=accessors[attributes["POSITION"]]
