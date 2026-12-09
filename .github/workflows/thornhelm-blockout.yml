@@ -6,6 +6,7 @@ on:
       - feature/thornhelm-design-bible-v1
       - feature/thornhelm-stage1-silhouette-v1
       - feature/thornhelm-stage1-silhouette-v2
+      - feature/thornhelm-stage1-silhouette-v3
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
@@ -74,7 +75,7 @@ jobs:
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
-      - name: Validate Stage 1 V2.2 Blender, GLB, PBR and review outputs
+      - name: Validate Stage 1 V3 Blender, GLB, PBR and review outputs
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -87,7 +88,7 @@ jobs:
               "thornhelm_blockout_hero.png","thornhelm_blockout_front.png",
               "thornhelm_blockout_side.png","thornhelm_blockout_back.png",
               "thornhelm_blockout_textured.png","thornhelm_blockout_manifest.json",
-              "GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json"
+              "GRAB3D_LICENSE.txt","GRAB3D_SOURCE_MANIFEST.json","thornhelm_texture_diagnostics.json"
           ]
           for name in required:
               p=root/name
@@ -112,7 +113,7 @@ jobs:
           assert base_count>=1 and normal_count>=1 and mr_count>=1, "Base-colour, normal or metallic-roughness texture binding missing"
           attributes=doc["meshes"][0]["primitives"][0].get("attributes",{})
           assert "TEXCOORD_0" in attributes, "GLB has no texture UV coordinates"
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V3_BOUNDS_DERIVED_ANATOMY_TEXTURE_DIAGNOSTICS"
           assert manifest["status"]=="generated_review_required"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
           assert manifest["coordinate_contract"]["up"]=="+Y"
@@ -122,7 +123,7 @@ jobs:
           dims=manifest["silhouette_dimensions_m"]
           assert dims["y"]>dims["z"] and dims["y"]>dims["x"], "Stage 1 mesh failed V18 upright world-space orientation"
           assert manifest["rigging"]["present"] is False
-          print("Thornhelm Stage 1 V2.2 textured LOD/PBR validation passed")
+          print("Thornhelm Stage 1 V3 measured anatomy / PBR validation passed")
           print("World-space dimensions:",dims)
           print("LOD0 triangles:",manifest["triangle_count"])
           print("PBR images:",len(images),"textures:",len(textures),"base:",base_count,"normal:",normal_count,"metallic-roughness:",mr_count)
@@ -133,11 +134,11 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2p2"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v3"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P2_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P2_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P2_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V3_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V3_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V3_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -153,7 +154,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-silhouette-v2p2
+          name: wildhaven-thornhelm-silhouette-v3
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14

@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -135,6 +136,22 @@ def main():
             f"x={src_dims.x:.4f}, y={src_dims.y:.4f}, z={src_dims.z:.4f}"
         )
     source_triangles = triangle_count(source)
+    # Derive anatomical landmarks from the verified V18 mesh bounds.
+    center_x = (src_min.x + src_max.x) * 0.5
+    body_length = src_dims.z
+    body_height = src_dims.y
+    stage_landmarks = {
+        "shoulder_z": float(src_min.z + body_length * 0.77),
+        "rump_z": float(src_min.z + body_length * 0.24),
+        "neck_z": float(src_min.z + body_length * 0.92),
+        "shoulder_y": float(src_min.y + body_height * 0.60),
+        "chest_y": float(src_min.y + body_height * 0.46),
+        "rump_y": float(src_min.y + body_height * 0.57),
+        "neck_y": float(src_min.y + body_height * 0.78),
+        "center_x": float(center_x),
+        "body_length": float(body_length),
+        "body_height": float(body_height),
+    }
 
     scene = bpy.context.scene
     review_collection = bpy.data.collections.get("REVIEW | lighting and stage")
@@ -178,19 +195,14 @@ def main():
         point = world_matrix @ vertex.co
         x, y, z = point.x, point.y, point.z
 
-        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
-        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
-        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
-        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
-
-        # Controlled silhouette changes: broad upper masses, natural lower limbs.
-        new_x = x * (
-            1.0
-            + 0.065 * shoulder_mass
-            + 0.048 * hindquarter_mass
-            + 0.025 * neck_blend
+        shoulder_mass = gaussian(z, stage_landmarks["shoulder_z"], body_length * 0.105) * gaussian(y, stage_landmarks["shoulder_y"], body_height * 0.17)
+        chest_under = gaussian(z, stage_landmarks["shoulder_z"] - body_length * 0.035, body_length * 0.085) * gaussian(y, stage_landmarks["chest_y"], body_height * 0.14)
+        hindquarter_mass = gaussian(z, stage_landmarks["rump_z"], body_length * 0.115) * gaussian(y, stage_landmarks["rump_y"], body_height * 0.19)
+        neck_blend = gaussian(z, stage_landmarks["neck_z"], body_length * 0.075) * gaussian(y, stage_landmarks["neck_y"], body_height * 0.13)
+        new_x = stage_landmarks["center_x"] + (x-stage_landmarks["center_x"]) * (
+            1.0 + 0.085 * shoulder_mass + 0.065 * hindquarter_mass + 0.030 * neck_blend
         )
-        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
+        new_y = y - 0.024 * chest_under + 0.008 * shoulder_mass
         new_z = z + 0.006 * shoulder_mass
 
         vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
@@ -217,17 +229,14 @@ def main():
     for vertex in low.data.vertices:
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
-        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
-        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
-        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
-        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
-        new_x = x * (
-            1.0
-            + 0.065 * shoulder_mass
-            + 0.048 * hindquarter_mass
-            + 0.025 * neck_blend
+        shoulder_mass = gaussian(z, stage_landmarks["shoulder_z"], body_length * 0.105) * gaussian(y, stage_landmarks["shoulder_y"], body_height * 0.17)
+        chest_under = gaussian(z, stage_landmarks["shoulder_z"] - body_length * 0.035, body_length * 0.085) * gaussian(y, stage_landmarks["chest_y"], body_height * 0.14)
+        hindquarter_mass = gaussian(z, stage_landmarks["rump_z"], body_length * 0.115) * gaussian(y, stage_landmarks["rump_y"], body_height * 0.19)
+        neck_blend = gaussian(z, stage_landmarks["neck_z"], body_length * 0.075) * gaussian(y, stage_landmarks["neck_y"], body_height * 0.13)
+        new_x = stage_landmarks["center_x"] + (x-stage_landmarks["center_x"]) * (
+            1.0 + 0.085 * shoulder_mass + 0.065 * hindquarter_mass + 0.030 * neck_blend
         )
-        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
+        new_y = y - 0.024 * chest_under + 0.008 * shoulder_mass
         new_z = z + 0.006 * shoulder_mass
         vertex.co = low_inverse @ Vector((new_x, new_y, new_z))
     low.data.update()
@@ -265,6 +274,53 @@ def main():
         for node in material.node_tree.nodes
         if node.type == "TEX_IMAGE" and node.image is not None
     ]
+
+    texture_diagnostics = {
+        "source_blend": str(source_blend),
+        "source_materials": [],
+        "world_bounds": {
+            "min": [round(float(v), 6) for v in src_min],
+            "max": [round(float(v), 6) for v in src_max],
+            "dimensions": [round(float(v), 6) for v in src_dims]
+        },
+    }
+    for material in original_materials:
+        if material is None:
+            continue
+        item = {"material": material.name, "nodes": [], "links": []}
+        if material.use_nodes:
+            node_tree = material.node_tree
+            for node in node_tree.nodes:
+                record = {"name": node.name, "label": node.label, "type": node.type}
+                if node.type == "TEX_IMAGE" and node.image is not None:
+                    image = node.image
+                    raw = image.filepath
+                    resolved = bpy.path.abspath(raw) if raw else ""
+                    record["image"] = {
+                        "name": image.name,
+                        "filepath": raw,
+                        "resolved_path": resolved,
+                        "file_exists": bool(resolved and os.path.isfile(resolved)),
+                        "has_data": bool(image.has_data),
+                        "size": list(image.size),
+                        "channels": int(image.channels),
+                        "source": image.source,
+                        "packed": image.packed_file is not None,
+                        "packed_files": len(image.packed_files) if hasattr(image, "packed_files") else 0,
+                        "colorspace": image.colorspace_settings.name,
+                    }
+                item["nodes"].append(record)
+            for link in node_tree.links:
+                item["links"].append({
+                    "from_node": link.from_node.name,
+                    "from_socket": link.from_socket.name,
+                    "to_node": link.to_node.name,
+                    "to_socket": link.to_socket.name,
+                })
+        texture_diagnostics["source_materials"].append(item)
+    (output / "thornhelm_texture_diagnostics.json").write_text(
+        json.dumps(texture_diagnostics, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     if len(image_nodes) < 3:
         raise RuntimeError(
             "The copied V18 LOD does not expose the expected PBR image nodes: "
@@ -349,9 +405,9 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V2.2",
-        "pipeline_version": "THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED",
-        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+        "asset": "Thornhelm — V18-native anatomical silhouette V3",
+        "pipeline_version": "THORNHELM_STAGE1_V3_BOUNDS_DERIVED_ANATOMY_TEXTURE_DIAGNOSTICS",
+        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V3",
         "status": "generated_review_required",
         "not_final_art": True,
         "input_v18_blend_sha256": source_sha256,
@@ -372,13 +428,14 @@ def main():
         "material_count": len([material for material in original_materials if material is not None]),
         "pbr_texture_count": len(image_nodes),
         "uv_layers_used": sorted(lod_uv_names),
+        "anatomical_landmarks_world_m": {key: round(value, 5) for key, value in stage_landmarks.items()},
         "silhouette_adjustments": {
             "applied": True,
-            "method": "Smooth Gaussian vertex-space deformation on a high-detail source duplicate and the original textured V18 LOD mesh in the verified V18 world coordinate system",
-            "forequarter_shoulder_width_peak": 1.065,
-            "hindquarter_width_peak": 1.048,
-            "neck_transition_width_peak": 1.025,
-            "lower_chest_depth_change_m": 0.020,
+            "method": "Bounds-derived Gaussian vertex-space deformation on separate high-detail source duplicate and textured V18 LOD in verified world coordinates",
+            "forequarter_shoulder_width_peak": 1.085,
+            "hindquarter_width_peak": 1.065,
+            "neck_transition_width_peak": 1.030,
+            "lower_chest_depth_change_m": 0.024,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
@@ -395,7 +452,8 @@ def main():
             "thornhelm_blockout_front.png",
             "thornhelm_blockout_side.png",
             "thornhelm_blockout_back.png",
-            "thornhelm_blockout_textured.png"
+            "thornhelm_blockout_textured.png",
+            "thornhelm_texture_diagnostics.json"
         ],
         "blend": {"file": blend_path.name, "bytes": blend_path.stat().st_size},
         "glb": {
@@ -403,7 +461,7 @@ def main():
             "bytes": glb_path.stat().st_size,
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
-        "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+        "review_gate": "Verify measured shoulder/chest/rump shaping, intact source maps and four-view anatomical silhouette before moving on",
         "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
