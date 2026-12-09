@@ -167,8 +167,11 @@ def main():
             f"V2.7 withers height misses the provisional 1.55 m target: {withers['after_m']:.4f}")
     require(abs(body_length["after_m"] - 2.35) <= 0.02,
             f"V2.7 body length misses the provisional 2.35 m target: {body_length['after_m']:.4f}")
-    require(abs(shoulder_width["after_m"] - 0.75) <= 0.03,
-            f"V2.7 sampled shoulder width misses the provisional 0.75 m target: {shoulder_width['after_m']:.4f}")
+    shoulder_width_tolerance = float(proportion["measurement_tolerances_m"]["sampled_forequarter_width"])
+    require(abs(shoulder_width["after_m"] - 0.75) <= shoulder_width_tolerance,
+            f"V2.7 sampled shoulder width misses its documented +/-{shoulder_width_tolerance:.3f} m blockout tolerance: {shoulder_width['after_m']:.4f}")
+    require(shoulder_width.get("within_provisional_tolerance") is True,
+            "V2.7 manifest does not confirm the provisional shoulder-mask tolerance check")
     require(crown["remaining_vertical_extension_m"] > 0.35,
             "The provisional antler crown appears to have been mistaken for the final target crown")
     shoulder_field = proportion["additional_upper_shoulder_width_field"]
