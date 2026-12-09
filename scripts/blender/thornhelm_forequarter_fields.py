@@ -1,11 +1,18 @@
-"""Pure-Python Thornhelm forequarter deformation fields.
+"""Pure-Python Thornhelm anatomy and proportion fields.
 
 Coordinate contract inherited from V18: X=width, Y=height, Z=body length;
-all values are metres in V18 world space.
+all inputs and pre-scale outputs are metres in V18 world space.
 """
 from __future__ import annotations
 
 import math
+
+THORNHELM_V27_SCALE = 1.50
+THORNHELM_TARGET_WITHERS_HEIGHT_M = 1.55
+THORNHELM_TARGET_BODY_LENGTH_M = 2.35
+THORNHELM_TARGET_SHOULDER_WIDTH_M = 0.75
+THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M = 3.05
+V27_SHOULDER_WIDTH_BOOST = 0.10
 
 
 def gaussian(value: float, center: float, spread: float) -> float:
@@ -26,6 +33,7 @@ def _weights(x: float, y: float, z: float) -> dict[str, float]:
         "scapular_dome": gaussian(z, 0.17, 0.10) * gaussian(y, 0.87, 0.12) * lateral,
         "scapular_crest": gaussian(z, 0.15, 0.09) * gaussian(y, 0.99, 0.07) * lateral,
         "foreleg_transition": gaussian(z, -0.005, 0.075) * gaussian(y, 0.68, 0.085) * lateral,
+        "proportion_shoulder": gaussian(z, 0.12, 0.19) * gaussian(y, 0.84, 0.18) * lateral,
     }
 
 
@@ -51,7 +59,7 @@ def deform_v25(x: float, y: float, z: float) -> tuple[float, float, float]:
 
 
 def deform_v26(x: float, y: float, z: float) -> tuple[float, float, float]:
-    """Apply a restrained V2.6 scapular and foreleg-root refinement on V2.5."""
+    """Apply the measured V2.6 scapular and foreleg-root refinement on V2.5."""
     v25_x, v25_y, v25_z = deform_v25(x, y, z)
     weights = _weights(x, y, z)
     side = 1.0 if x >= 0.0 else -1.0
@@ -59,9 +67,32 @@ def deform_v26(x: float, y: float, z: float) -> tuple[float, float, float]:
     scapular_crest = weights["scapular_crest"]
     foreleg_transition = weights["foreleg_transition"]
 
-    # A 6 mm localized shoulder-cap lift, a 4 mm upper crest, and a 6 mm
-    # lateral taper at the foreleg root. All three fade smoothly into V2.5.
     new_x = v25_x + side * (0.006 * scapular_dome - 0.006 * foreleg_transition)
     new_y = v25_y + 0.004 * scapular_crest
     new_z = v25_z - 0.003 * foreleg_transition
     return new_x, new_y, new_z
+
+
+def deform_v27_shape(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """Carry V2.6 forward and add a smooth 10% upper-shoulder width correction."""
+    v26_x, v26_y, v26_z = deform_v26(x, y, z)
+    shoulder_weight = _weights(x, y, z)["proportion_shoulder"]
+    return (
+        v26_x * (1.0 + V27_SHOULDER_WIDTH_BOOST * shoulder_weight),
+        v26_y,
+        v26_z,
+    )
+
+
+def scale_to_v27(
+    x: float, y: float, z: float, scale: float = THORNHELM_V27_SCALE
+) -> tuple[float, float, float]:
+    """Scale uniformly around the hoof-ground/root origin (0, 0, 0)."""
+    if scale <= 0.0:
+        raise ValueError("Proportion scale must be positive")
+    return x * scale, y * scale, z * scale
+
+
+def deform_v27(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """Return the proportion-calibrated V2.7 point in final metre coordinates."""
+    return scale_to_v27(*deform_v27_shape(x, y, z))
