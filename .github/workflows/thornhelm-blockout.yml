@@ -1,4 +1,4 @@
-name: Thornhelm Stage 2 V2.6 Forequarter
+name: Thornhelm Stage 2 V2.7 Proportion Calibration
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - feature/thornhelm-stage1-silhouette-v1
       - feature/thornhelm-stage1-silhouette-v2
       - feature/thornhelm-stage2-v2p6-forequarter
+      - feature/thornhelm-stage2-v2p7-proportion-calibration
     paths:
       - "scripts/blender/generate_thornhelm_blockout.py"
       - "scripts/blender/generate_thornhelm_from_cc0_base.py"
@@ -57,17 +58,19 @@ jobs:
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
-      - name: Run forequarter tests and compile-check the Thornhelm generator
+      - name: Run anatomy and proportion tests and compile-check the Thornhelm generator
         run: |
           set -euo pipefail
           python3 -m unittest discover -s scripts/tests -p "test_thornhelm_forequarter_fields.py" -v
+          python3 -m unittest discover -s scripts/tests -p "test_thornhelm_proportion_calibration.py" -v
           python3 -m py_compile \
             scripts/blender/thornhelm_forequarter_fields.py \
             scripts/blender/generate_thornhelm_stage1_from_v18.py \
             scripts/blender/validate_thornhelm_chest_shoulder.py \
-            scripts/tests/test_thornhelm_forequarter_fields.py
+            scripts/tests/test_thornhelm_forequarter_fields.py \
+            scripts/tests/test_thornhelm_proportion_calibration.py
 
-      - name: Generate Stage 2 V2.6 forequarter refinement from the preserved V18 scene
+      - name: Generate Stage 2 V2.7 body proportion calibration from the preserved V18 scene
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -75,7 +78,7 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
-          mkdir -p cloud_output/thornhelm-v2p6
+          mkdir -p cloud_output/thornhelm-v2p7
           test -s "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend"
           blender --background --python-exit-code 1 \
             --python scripts/blender/generate_thornhelm_stage1_from_v18.py -- \
@@ -83,16 +86,16 @@ jobs:
             --source-manifest "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout_manifest.json" \
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
             --source-glb "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.glb" \
-            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-v2p6" --render-scale 0.8
+            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-v2p7" --render-scale 0.8
 
-      - name: Validate V2.6 GLB geometry, PBR maps and review renders
+      - name: Validate V2.7 GLB geometry, PBR maps, dimensions and review renders
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json, struct
           from pathlib import Path
 
-          root = Path("cloud_output/thornhelm-v2p6")
+          root = Path("cloud_output/thornhelm-v2p7")
           manifest = json.loads((root / "thornhelm_blockout_manifest.json").read_text(encoding="utf-8"))
           required = [
               "thornhelm_blockout.blend", "thornhelm_blockout.glb",
@@ -161,8 +164,8 @@ jobs:
               else:
                   assert payload.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid embedded PNG"
 
-          assert manifest["pipeline_version"] == "THORNHELM_STAGE2_FOREQUARTER_V2P6"
-          assert manifest["stage"] == "STAGE_2_CHEST_AND_SHOULDER_ANATOMY"
+          assert manifest["pipeline_version"] == "THORNHELM_STAGE2_PROPORTION_CALIBRATION_V2P7"
+          assert manifest["stage"] == "STAGE_2_BODY_PROPORTION_CALIBRATION"
           assert manifest["status"] == "generated_review_required" and manifest["not_final_art"] is True
           assert manifest["qa_status"] == "pending_final_technical_validation"
           assert manifest["source_texture_restore"]["restored_images"].keys() == {"Image_0", "Image_1", "Image_2"}
@@ -182,27 +185,47 @@ jobs:
               print("INHERITED OPEN SOURCE TOPOLOGY — RETOPOLOGY STILL REQUIRED BEFORE RIGGING")
 
           deformation = manifest["silhouette_deformation"]
-          assert deformation["max_displacement_m"] <= 0.050
+          assert deformation["max_displacement_m"] <= 0.075
           assert deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] >= 0.012
           assert deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"] >= 0.010
           assert deformation["regions"]["brisket_projection"]["mean_vertical_shift_m"] <= -0.010
           focus = manifest["anatomy_focus"]["incremental_regions"]
-          assert "scapular dome" in focus and "scapular crest" in focus and "foreleg-to-torso transition" in focus
+          assert "uniform 1.50x hoof-ground proportion scale" in focus
+          assert "upper-shoulder width correction" in focus
           refinement = manifest["forequarter_refinement"]
           assert refinement["scapular_dome"]["mean_lateral_offset_m"] >= 0.0015
           assert refinement["scapular_crest"]["mean_vertical_offset_m"] >= 0.0010
           assert refinement["foreleg_transition"]["mean_lateral_offset_m"] <= -0.0008
           assert refinement["max_incremental_displacement_m"] <= 0.010
+
+          proportion = manifest["proportion_calibration"]
+          assert abs(proportion["scale_factor"] - 1.50) < 1e-8
+          assert proportion["hoof_ground_origin_preserved"] is True
+          measurements = proportion["measurements"]
+          withers = measurements["withers_height"]
+          body_length = measurements["nose_to_rump_body_length"]
+          shoulder_width = measurements["sampled_forequarter_width"]
+          crown = measurements["current_source_crown_height"]
+          assert abs(withers["after_m"] - 1.55) <= 0.03, withers
+          assert abs(body_length["after_m"] - 2.35) <= 0.02, body_length
+          assert abs(shoulder_width["after_m"] - 0.75) <= 0.03, shoulder_width
+          assert crown["remaining_vertical_extension_m"] > 0.35, crown
+          shoulder_field = proportion["additional_upper_shoulder_width_field"]
+          assert shoulder_field["sample_count"] >= 100
+          assert shoulder_field["mean_lateral_offset_m"] >= 0.008
+          assert shoulder_field["max_displacement_m"] <= 0.050
           assert manifest["rigging"]["present"] is False
 
-          print("Thornhelm Stage 2 V2.6 forequarter GLB/PBR/geometry validation passed")
+          print("Thornhelm Stage 2 V2.7 proportion-calibrated GLB/PBR/geometry validation passed")
+          print("V2.7 scale / body / withers / shoulder-mask:", proportion["scale_factor"], body_length["after_m"], withers["after_m"], shoulder_width["after_m"])
           print("V2.6 incremental forequarter max displacement (mm):", round(refinement["max_incremental_displacement_m"] * 1000, 3))
           print("LOD0 triangles / GLB vertices:", manifest["triangle_count"], position["count"])
+          print("Final scaled dimensions X/Y/Z:", manifest["silhouette_dimensions_m"])
           print("Topology:", topology["quality_status"], topology["export_lod"])
           print("Review renders:", ", ".join(manifest["renders"]))
           PY
 
-      - name: Reopen and validate the saved Blender project
+      - name: Reopen and validate the saved V2.7 Blender project
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -210,19 +233,19 @@ jobs:
           PYTHONPATH: /usr/lib/python3/dist-packages
         run: |
           set -euo pipefail
-          blender --background cloud_output/thornhelm-v2p6/thornhelm_blockout.blend \
+          blender --background cloud_output/thornhelm-v2p7/thornhelm_blockout.blend \
             --python-exit-code 1 \
             --python scripts/blender/validate_thornhelm_chest_shoulder.py -- \
-            --manifest cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json
+            --manifest cloud_output/thornhelm-v2p7/thornhelm_blockout_manifest.json
 
-      - name: Record final chest and shoulder technical QA result in the manifest
+      - name: Record final V2.7 proportion-calibration technical QA result in the manifest
         if: success()
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           from pathlib import Path
-          path=Path("cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json")
+          path=Path("cloud_output/thornhelm-v2p7/thornhelm_blockout_manifest.json")
           manifest=json.loads(path.read_text(encoding="utf-8"))
           assert manifest["qa_status"]=="pending_final_technical_validation", "Unexpected pre-validation QA state"
           assert manifest["status"]=="generated_review_required", "Visual approval state must remain pending"
@@ -234,6 +257,7 @@ jobs:
               "render_png_integrity":"passed",
               "source_topology_preserved":"passed",
               "forequarter_refinement_metrics":"passed",
+              "proportion_calibration_metrics":"passed",
               "source_topology_cleanup":"required_before_rigging" if topology["quality_status"]!="single_closed_shell" else "passed",
               "visual_approval":"pending",
               "rig_and_animation":"not_started"
@@ -243,23 +267,23 @@ jobs:
           print("THORNHELM_FINAL_QA_CHECKS="+json.dumps(manifest["qa_checks"],sort_keys=True))
           PY
 
-      - name: Save validated Stage 2 V2.6 as a development-only repository backup
+      - name: Save validated Stage 2 V2.7 as a development-only repository backup
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage2-forequarter-v2p6"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage2-proportion-v2p7"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-v2p6/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P6_manifest.json"
-          cp cloud_output/thornhelm-v2p6/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P6_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Forequarter_V2P6_Working_Backup.zip" cloud_output/thornhelm-v2p6
+          cp cloud_output/thornhelm-v2p7/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P7_manifest.json"
+          cp cloud_output/thornhelm-v2p7/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P7_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Proportion_V2P7_Working_Backup.zip" cloud_output/thornhelm-v2p7
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARCHIVE_DIR/Thornhelm_Forequarter_V2P6_Working_Backup.zip" "$ARCHIVE_DIR/V2P6_manifest.json" "$ARCHIVE_DIR/V2P6_hero_preview.png"
+          git add "$ARCHIVE_DIR/Thornhelm_Proportion_V2P7_Working_Backup.zip" "$ARCHIVE_DIR/V2P7_manifest.json" "$ARCHIVE_DIR/V2P7_hero_preview.png"
           if git diff --cached --quiet; then
-            echo "Stage 2 V2.5 archive already up to date."
+            echo "Stage 2 V2.7 archive already up to date."
           else
-            git commit -m "Archive Thornhelm Stage 2 V2.6 forequarter refinement"
+            git commit -m "Archive Thornhelm Stage 2 V2.7 proportion calibration"
             # Another tool may update this development branch while Blender renders.
             # Rebase the generated archive commit onto the latest branch tip before pushing.
             git fetch origin "$GITHUB_REF_NAME"
@@ -271,7 +295,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-stage2-v2p6-forequarter
-          path: cloud_output/thornhelm-v2p6/
+          name: wildhaven-thornhelm-stage2-v2p7-proportion-calibration
+          path: cloud_output/thornhelm-v2p7/
           if-no-files-found: warn
           retention-days: 90
