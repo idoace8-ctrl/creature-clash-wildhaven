@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def parse_args():
     parser.add_argument("--source-blend", required=True)
     parser.add_argument("--source-manifest", required=True)
     parser.add_argument("--source-license", required=True)
+    parser.add_argument("--source-glb", required=True)
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--render-scale", type=float, default=0.8)
     parser.add_argument("--lod0-target", type=int, default=38000)
@@ -79,6 +81,95 @@ def render_view(scene, name, location, target, filepath, ortho=False, ortho_scal
     bpy.data.objects.remove(camera, do_unlink=True)
 
 
+
+def restore_source_glb_textures(source_glb_path, output_dir):
+    """Restore texture image datablocks from the original V18 GLB's embedded bufferViews."""
+    source_path = Path(source_glb_path).resolve()
+    if not source_path.is_file():
+        raise RuntimeError(f"Missing original V18 GLB: {source_path}")
+    raw = source_path.read_bytes()
+    if raw[:4] != b"glTF":
+        raise RuntimeError("Original V18 GLB has an invalid header")
+    version, total_length = struct.unpack_from("<II", raw, 4)
+    if version != 2 or total_length != len(raw):
+        raise RuntimeError("Original V18 GLB container is invalid")
+    json_length, json_type = struct.unpack_from("<II", raw, 12)
+    if json_type != 0x4E4F534A:
+        raise RuntimeError("Original V18 GLB JSON chunk is missing")
+    document = json.loads(raw[20:20 + json_length].decode("utf-8").rstrip(" \\0"))
+    binary_header = 20 + json_length
+    binary_length, binary_type = struct.unpack_from("<II", raw, binary_header)
+    if binary_type != 0x004E4942:
+        raise RuntimeError("Original V18 GLB binary chunk is missing")
+    binary = raw[binary_header + 8:binary_header + 8 + binary_length]
+
+    texture_dir = output_dir / "source_textures"
+    texture_dir.mkdir(parents=True, exist_ok=True)
+    restored = {}
+    for entry in document.get("images", []):
+        name = entry.get("name")
+        mime = entry.get("mimeType", "")
+        view_index = entry.get("bufferView")
+        if not name or view_index is None:
+            continue
+        view = document["bufferViews"][view_index]
+        offset = int(view.get("byteOffset", 0))
+        length = int(view["byteLength"])
+        payload = binary[offset:offset + length]
+        if len(payload) != length or not payload:
+            raise RuntimeError(f"Embedded GLB texture is incomplete: {name}")
+        extension = ".jpg" if mime == "image/jpeg" else ".png" if mime == "image/png" else None
+        if extension is None:
+            raise RuntimeError(f"Unsupported embedded V18 texture type: {mime}")
+        texture_path = texture_dir / (name + extension)
+        texture_path.write_bytes(payload)
+        loaded = bpy.data.images.load(str(texture_path), check_existing=False)
+        loaded.name = name
+        loaded.filepath = str(texture_path)
+        if name == "Image_0":
+            loaded.colorspace_settings.name = "sRGB"
+        else:
+            loaded.colorspace_settings.name = "Non-Color"
+        loaded.pack()
+        restored[name] = {
+            "filepath": str(texture_path),
+            "mimeType": mime,
+            "bytes": len(payload),
+            "width": int(loaded.size[0]),
+            "height": int(loaded.size[1])
+        }
+
+    if len(restored) < 3:
+        raise RuntimeError(f"Expected three embedded V18 PBR images, restored {len(restored)}")
+
+    relinked = []
+    for material in bpy.data.materials:
+        if not material.use_nodes or not material.node_tree:
+            continue
+        for node in material.node_tree.nodes:
+            if node.type != "TEX_IMAGE" or node.image is None:
+                continue
+            replacement = restored.get(node.image.name)
+            if replacement is None:
+                continue
+            node.image = bpy.data.images.get(node.image.name)
+            if node.image is None or node.image.size[0] <= 0 or node.image.size[1] <= 0:
+                raise RuntimeError(f"Failed to relink source texture node: {material.name}/{node.name}")
+            relinked.append({"material": material.name, "node": node.name, "image": node.image.name})
+
+    for required_name in ("Image_0", "Image_1", "Image_2"):
+        image = bpy.data.images.get(required_name)
+        if image is None or image.size[0] <= 0 or image.size[1] <= 0:
+            raise RuntimeError(f"Required source PBR image is still empty: {required_name}")
+    if not any(item["image"] == "Image_0" for item in relinked):
+        raise RuntimeError("The source base-colour texture was not connected to a material node")
+    if not any(item["image"] == "Image_1" for item in relinked):
+        raise RuntimeError("The source metallic-roughness texture was not connected to a material node")
+    if not any(item["image"] == "Image_2" for item in relinked):
+        raise RuntimeError("The source normal texture was not connected to a material node")
+    return {"source_glb": str(source_path), "restored_images": restored, "relinked_nodes": relinked}
+
+
 def clay_material():
     material = bpy.data.materials.new("REVIEW | neutral anatomy clay V2")
     material.diffuse_color = (0.24, 0.27, 0.25, 1.0)
@@ -112,6 +203,7 @@ def main():
     # and do not infer orientation from bounding-box dimensions.
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
     bpy.context.view_layer.update()
+    texture_restore = restore_source_glb_textures(args.source_glb, output)
 
     root = bpy.data.objects.get("Thornhelm_Root")
     source = bpy.data.objects.get("deer")
@@ -264,20 +356,23 @@ def main():
         node for material in original_materials if material.use_nodes
         for node in material.node_tree.nodes
         if node.type == "TEX_IMAGE" and node.image is not None
+        and node.image.size[0] > 0 and node.image.size[1] > 0
     ]
     if len(image_nodes) < 3:
         raise RuntimeError(
-            "The copied V18 LOD does not expose the expected PBR image nodes: "
+            "The copied V18 LOD does not expose three valid, restored PBR image nodes: "
             f"found {len(image_nodes)}, expected at least 3"
         )
     lod_uv_names = set(low.data.uv_layers.keys())
     if not lod_uv_names:
         raise RuntimeError("The copied V18 textured LOD has no UV layers")
     clay = clay_material()
-    # Use a render-layer override for neutral anatomy renders. Never replace or
-    # clear the actual V18 PBR material slots on the export mesh.
+    # Temporarily assign clay to the duplicated review mesh only. This is more
+    # reliable than a view-layer override in headless Eevee; original V18 PBR
+    # material datablocks remain untouched and are restored before GLB export.
     view_layer = bpy.context.view_layer
-    view_layer.material_override = clay
+    low.data.materials.clear()
+    low.data.materials.append(clay)
 
     width, height, depth = low_dims.x, low_dims.y, low_dims.z
     target = (0.0, height * 0.52, 0.0)
@@ -303,9 +398,10 @@ def main():
         target, output / "thornhelm_blockout_back.png", True, height * 1.48
     )
 
-    # Remove the clay override. The original PBR slots have remained attached
-    # to the mesh throughout, avoiding material datablock/slot reconstruction.
-    view_layer.material_override = None
+    # Restore the original V18 PBR material slots before textured rendering and GLB export.
+    low.data.materials.clear()
+    for original_material in original_materials:
+        low.data.materials.append(original_material)
 
     # Pack source images and emit node/link diagnostics so missing source paths
     # or disconnected texture nodes are visible in the CI log.
@@ -391,7 +487,9 @@ def main():
     triangles = triangle_count(low)
     manifest = {
         "asset": "Thornhelm — V18-native anatomical silhouette V2.2",
-        "pipeline_version": "THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED",
+        "pipeline_version": "THORNHELM_STAGE1_V2P3_SOURCE_GLB_TEXTURES_RESTORED",
+        "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
+        "source_texture_restore": texture_restore,
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
         "status": "generated_review_required",
         "not_final_art": True,
