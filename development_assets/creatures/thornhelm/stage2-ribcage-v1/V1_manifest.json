@@ -1,0 +1,82 @@
+{
+  "asset": "Thornhelm — Stage 2 torso and ribcage refinement",
+  "pipeline_version": "THORNHELM_STAGE2_V1_RIBCAGE_TORSO",
+  "stage": "STAGE_2_TORSO_AND_RIBCAGE_REVIEW",
+  "status": "generated_review_required",
+  "not_final_art": true,
+  "source_stage1_blend_sha256": "4d34f6797e60939d745860fc40ecfa08dbbf4f822369618715faed62a0c32d17",
+  "source_stage1_pipeline": "THORNHELM_STAGE1_V7_BOUNDS_DERIVED_PACKED_GLB_PBR",
+  "source_asset": {
+    "name": "White-Tailed Deer",
+    "source": "https://grab3d.com/models/animals/deer/",
+    "download": "https://grab3d.com/dl/deer/deer.glb",
+    "license": "CC0-1.0",
+    "creator": "Grab3D",
+    "origin_method": "AI-assisted base mesh and textures, cleaned up and checked in Blender",
+    "source_triangles": 745466,
+    "source_texture_resolution": 4096,
+    "static_no_rig": true
+  },
+  "source_dimensions_m": {
+    "x": 0.60168,
+    "y": 1.70094,
+    "z": 1.56537
+  },
+  "stage2_dimensions_m": {
+    "x": 0.6022,
+    "y": 1.70094,
+    "z": 1.56544
+  },
+  "triangle_count": 31500,
+  "mesh_object_count": 1,
+  "pbr_texture_count": 3,
+  "materials": [
+    "THORNHELM | recovered V18 deer PBR"
+  ],
+  "anatomical_landmarks_world_m": {
+    "center_x": 0.00122,
+    "z_min": -0.78263,
+    "y_min": -0.00087,
+    "y_max": 1.70007,
+    "body_length": 1.56537,
+    "body_height": 1.70094,
+    "rib_center_z": 0.1566,
+    "rib_center_y": 0.90913,
+    "lower_thorax_center_z": 0.24269,
+    "belly_center_z": -0.14865,
+    "loin_center_z": -0.21127
+  },
+  "ribcage_adjustments": {
+    "applied": true,
+    "method": "Bounds-derived smooth Gaussian vertex-space volume refinement on a separate V7 high-detail duplicate and V7 textured LOD0",
+    "thoracic_width_peak": 1.042,
+    "lower_thorax_depth_change_m": 0.015,
+    "ventral_belly_tuck_m": 0.01,
+    "loin_width_taper_peak": 0.014,
+    "dorsal_line_preserved": true,
+    "head_neck_legs_hooves_antlers_unchanged": true,
+    "source_stage1_preserved": true
+  },
+  "rigging": {
+    "present": false,
+    "animation_clips": []
+  },
+  "renders": [
+    "thornhelm_stage2_torso_hero.png",
+    "thornhelm_stage2_torso_front.png",
+    "thornhelm_stage2_torso_side.png",
+    "thornhelm_stage2_torso_back.png",
+    "thornhelm_stage2_torso_textured.png"
+  ],
+  "blend": {
+    "file": "thornhelm_stage2_ribcage.blend",
+    "bytes": 232910498
+  },
+  "glb": {
+    "file": "thornhelm_stage2_ribcage.glb",
+    "bytes": 9428992,
+    "valid_magic": true
+  },
+  "review_gate": "Approve thorax, ribcage, abdominal tuck and torso-to-flank transitions before the next small anatomy region",
+  "quality_note": "This stage refines only the torso/ribcage volume. It does not add visible rib lines, wood armor, leaves, moss, head changes, antler changes, leg changes, rigging or animation. The full V7 source and original V18 source remain editable and preserved in the Blender project."
+}
