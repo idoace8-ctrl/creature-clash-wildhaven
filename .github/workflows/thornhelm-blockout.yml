@@ -12,6 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -28,6 +29,14 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: ${{ github.ref_name }}
+
+      - name: Download the preserved V18 candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: wildhaven-thornhelm-dorsal-guardian-v18
+          run-id: 48156186899
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/thornhelm-v18
 
       - name: Install Blender and headless rendering dependencies
         run: |
@@ -62,7 +71,7 @@ jobs:
           set -euo pipefail
           python3 -m py_compile scripts/blender/generate_thornhelm_from_cc0_base.py
 
-      - name: Generate the editable Blender scene, GLB and review renders
+      - name: Inspect the approved V18 Blender scene
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
@@ -71,94 +80,33 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p cloud_output/thornhelm-blockout
-          blender --background --factory-startup --python-exit-code 1 \
-            --python scripts/blender/generate_thornhelm_from_cc0_base.py -- \
-            --source-glb "$RUNNER_TEMP/thornhelm-source-deer.glb" \
-            --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000 --stage1-silhouette-only
+          test -s "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend"
+          blender --background --python-exit-code 1 \
+            --python scripts/blender/inspect_thornhelm_v18_scene.py -- \
+            --blend "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend" \
+            --output "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout/V18_scene_inventory.json"
 
-      - name: Validate GLB, Blender source and visual review outputs
+      - name: Validate V18 scene inventory
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, struct
+          import json
           from pathlib import Path
-
-          root = Path("cloud_output/thornhelm-blockout")
-          manifest = json.loads((root / "thornhelm_blockout_manifest.json").read_text())
-          source_manifest = json.loads((root / "GRAB3D_SOURCE_MANIFEST.json").read_text())
-          required = [
-              "thornhelm_blockout.blend",
-              "thornhelm_blockout.glb",
-              "thornhelm_blockout_hero.png",
-              "thornhelm_blockout_front.png",
-              "thornhelm_blockout_side.png",
-              "thornhelm_blockout_back.png",
-              "thornhelm_blockout_manifest.json",
-              "GRAB3D_LICENSE.txt",
-              "GRAB3D_SOURCE_MANIFEST.json",
-          ]
-          for name in required:
-              path = root / name
-              assert path.is_file() and path.stat().st_size > 100, f"Missing or empty output: {name}"
-
-          blend = (root / "thornhelm_blockout.blend").read_bytes()
-          assert blend[:7] == b"BLENDER", "Invalid Blender project header"
-
-          glb = (root / "thornhelm_blockout.glb").read_bytes()
-          assert glb[:4] == b"glTF", "Invalid GLB magic"
-          version, total_length = struct.unpack_from("<II", glb, 4)
-          assert version == 2, f"Expected glTF 2.0, got {version}"
-          assert total_length == len(glb), "GLB declared length does not match file size"
-          json_length, json_type = struct.unpack_from("<II", glb, 12)
-          assert json_type == 0x4E4F534A, "GLB first chunk must be JSON"
-          gltf = json.loads(glb[20:20 + json_length].decode("utf-8").rstrip(" \\0"))
-          assert gltf.get("meshes"), "GLB has no meshes"
-          assert gltf.get("materials"), "GLB has no materials"
-          assert gltf.get("nodes"), "GLB has no nodes"
-          images = gltf.get("images", [])
-          base_textures = sum(1 for m in gltf.get("materials", [])
-              if m.get("pbrMetallicRoughness", {}).get("baseColorTexture"))
-          normal_textures = sum(1 for m in gltf.get("materials", []) if m.get("normalTexture"))
-          assert len(images) >= 3, f"Expected original 4K PBR maps, got {len(images)} images"
-          assert base_textures >= 1, "Missing original base-colour texture"
-          assert normal_textures >= 1, "Missing original tangent-normal texture"
-
-          assert manifest["pipeline_version"] == "THORNHELM_STAGE1_SILHOUETTE_V1"
-          assert manifest["stage"] == "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW"
-          assert manifest["status"] == "generated_review_required"
-          assert manifest["silhouette_adjustments"]["applied"] is True
-          assert manifest["silhouette_adjustments"]["original_cc0_source_preserved"] is True
-          assert manifest["silhouette_adjustments"]["fantasy_accessories_omitted"] is True
-          assert manifest["mesh_object_count"] == 1, "Stage 1 must contain only the anatomical deer mesh"
-          assert len(gltf.get("skins", [])) == 0, "Unexpected rig in silhouette-only stage"
-          assert len(gltf.get("animations", [])) == 0, "Unexpected animation in silhouette-only stage"
-          assert manifest["source_asset"]["license"] == "CC0-1.0"
-          assert manifest["source_asset"]["static_no_rig"] is True
-          assert manifest["source_asset"]["origin_method"].startswith("AI-assisted")
-          assert manifest["source_triangle_count"] >= 700000
-          assert 25000 <= manifest["triangle_count"] <= 45000, "LOD0 triangle budget exceeded"
-          assert manifest["coordinate_contract"]["up"] == "+Y"
-          assert manifest["coordinate_contract"]["forward"] == "+Z"
-          assert manifest["glb"]["valid_magic"] is True
-          assert source_manifest["extras"]["license"] == "CC0-1.0"
-          assert source_manifest["origin"]["ai_content"] is True
-
-          print("Thornhelm Stage 1 silhouette source, GLB, blend and render validation passed")
-          print("Source triangles:", manifest["source_triangle_count"])
-          print("LOD0 triangles:", manifest["triangle_count"])
-          print("Materials:", manifest["material_count"])
-          print("GLB bytes:", len(glb))
-          print("Embedded images:", len(images))
-          print("Base-colour texture bindings:", base_textures)
-          print("Normal texture bindings:", normal_textures)
-          print("Source license:", manifest["source_asset"]["license"])
-          print("AI-assisted origin disclosed:", manifest["source_asset"]["origin_method"])
-          print("Rig present:", manifest["rigging"]["present"])
-          print("Silhouette adjustments:", manifest["silhouette_adjustments"])
+          p=Path("cloud_output/thornhelm-blockout/V18_scene_inventory.json")
+          data=json.loads(p.read_text(encoding="utf-8"))
+          assert data.get("objects"), "V18 scene inventory is empty"
+          assert data.get("collections"), "V18 collections missing"
+          assert data.get("scene",{}).get("camera"), "V18 render camera missing"
+          print("V18 Blender scene inspection passed")
+          print("Blender:", data["blender_version"])
+          print("Collections:", [c["name"] for c in data["collections"]])
+          for obj in data["objects"]:
+              if obj["type"] == "MESH":
+                  print(obj["name"], "triangles=", obj.get("triangles"), "bounds=", obj.get("bounds_world"))
           PY
 
       - name: Save validated Blender work as a development-only repository backup
-        if: success()
+        if: false
         run: |
           set -euo pipefail
           ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v1"
@@ -183,7 +131,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-silhouette-v1
+          name: thornhelm-v18-scene-inventory
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14
