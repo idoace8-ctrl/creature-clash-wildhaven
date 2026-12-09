@@ -267,15 +267,17 @@ def main():
     ]
     if len(image_nodes) < 3:
         raise RuntimeError(
-            "The copied V18 LOD does not expose the expected PBR image nodes: "
+            The copied V18 LOD does not expose the expected PBR image nodes: "
             f"found {len(image_nodes)}, expected at least 3"
         )
     lod_uv_names = set(low.data.uv_layers.keys())
     if not lod_uv_names:
         raise RuntimeError("The copied V18 textured LOD has no UV layers")
     clay = clay_material()
-    low.data.materials.clear()
-    low.data.materials.append(clay)
+    # Use a render-layer override for neutral anatomy renders. Never replace or
+    # clear the actual V18 PBR material slots on the export mesh.
+    view_layer = bpy.context.view_layer
+    view_layer.material_override = clay
 
     width, height, depth = low_dims.x, low_dims.y, low_dims.z
     target = (0.0, height * 0.52, 0.0)
@@ -301,17 +303,56 @@ def main():
         target, output / "thornhelm_blockout_back.png", True, height * 1.48
     )
 
-    # Restore the V18 PBR materials before the textured check render and export.
-    low.data.materials.clear()
-    for material in original_materials:
-        low.data.materials.append(material)
+    # Remove the clay override. The original PBR slots have remained attached
+    # to the mesh throughout, avoiding material datablock/slot reconstruction.
+    view_layer.material_override = None
 
-    # Keep the original packed images available to both the exporter and editable .blend.
+    # Pack source images and emit node/link diagnostics so missing source paths
+    # or disconnected texture nodes are visible in the CI log.
+    image_diagnostics = []
     for image in bpy.data.images:
+        entry = {
+            "name": image.name,
+            "filepath": image.filepath,
+            "size": list(image.size),
+            "packed_before": image.packed_file is not None
+        }
         try:
-            image.pack()
-        except Exception:
-            pass
+            if image.size[0] > 0 and image.size[1] > 0 and image.packed_file is None:
+                image.pack()
+        except Exception as exc:
+            entry["pack_error"] = str(exc)
+        entry["packed_after"] = image.packed_file is not None
+        image_diagnostics.append(entry)
+
+    material_diagnostics = []
+    for material in original_materials:
+        links = []
+        if material.use_nodes and material.node_tree:
+            for link in material.node_tree.links:
+                links.append({
+                    "from": link.from_node.name,
+                    "from_type": link.from_node.type,
+                    "from_socket": link.from_socket.name,
+                    "to": link.to_node.name,
+                    "to_type": link.to_node.type,
+                    "to_socket": link.to_socket.name
+                })
+        material_diagnostics.append({
+            "name": material.name,
+            "use_nodes": material.use_nodes,
+            "nodes": [
+                {
+                    "name": node.name,
+                    "type": node.type,
+                    "image": node.image.name if node.type == "TEX_IMAGE" and node.image else None
+                }
+                for node in (material.node_tree.nodes if material.use_nodes and material.node_tree else [])
+            ],
+            "links": links
+        })
+    print("THORNHELM_PBR_IMAGE_DIAGNOSTICS=" + json.dumps(image_diagnostics, ensure_ascii=False))
+    print("THORNHELM_PBR_MATERIAL_DIAGNOSTICS=" + json.dumps(material_diagnostics, ensure_ascii=False))
 
     render_view(
         scene, "Review | V2.1 textured hero",
