@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thornhelm Stage 2 V2.6.1: refined shoulder/chest transition from the preserved V18 base."""
+"""Thornhelm Stage 2 V2.6.2: stronger forequarter shield and chest form from the preserved V18 base."""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from thornhelm_forequarter_fields import deformation_weights, deform_v25, deform_v26, deform_v261
+from thornhelm_forequarter_fields import deformation_weights, deform_v25, deform_v26, deform_v261, deform_v262
 
 
 def parse_args():
@@ -395,14 +395,14 @@ def main():
         obj.hide_render = True
         obj.hide_set(True)
 
-    stage_collection = bpy.data.collections.new("STAGE 2 V2.6.1 | shoulder and chest transition")
+    stage_collection = bpy.data.collections.new("STAGE 2 V2.6.2 | forequarter shield form")
     scene.collection.children.link(stage_collection)
 
     # Duplicate the untouched 745k high-detail deer; retain its exact parent,
     # local transform, world transform, UVs and original PBR material slots.
     high = source.copy()
     high.data = source.data.copy()
-    high.name = "Thornhelm | forequarter V2.6.1 high-detail sculpt"
+    high.name = "Thornhelm | forequarter V2.6.2 high-detail sculpt"
     stage_collection.objects.link(high)
     high.parent = root
     high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
@@ -420,7 +420,7 @@ def main():
 
         # V2.5 remains the measured baseline. V2.6 adds only a localized
         # scapular cap, upper crest and foreleg-root transition refinement.
-        new_x, new_y, new_z = deform_v261(x, y, z)
+        new_x, new_y, new_z = deform_v262(x, y, z)
 
         vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
 
@@ -433,7 +433,7 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | forequarter V2.6.1 textured LOD0"
+    low.name = "Thornhelm | forequarter V2.6.2 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -460,9 +460,13 @@ def main():
             "pectoral_shelf",
             "sternal_sweep",
             "neck_shoulder_blend",
+            "thoracic_shield",
+            "pectoral_keel",
+            "sternal_plate",
+            "neck_saddle",
         )
     }
-    refinement_names = ("shoulder_arch", "pectoral_shelf", "sternal_sweep", "neck_shoulder_blend")
+    refinement_names = ("thoracic_shield", "pectoral_keel", "sternal_plate", "neck_saddle")
     refinement_samples = {
         name: {"lateral": [], "vertical": [], "longitudinal": [], "displacement": []}
         for name in refinement_names
@@ -472,9 +476,9 @@ def main():
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
         weights = deformation_weights(x, y, z)
-        v26_point = Vector(deform_v26(x, y, z))
-        new_point = Vector(deform_v261(x, y, z))
-        incremental = new_point - v26_point
+        v261_point = Vector(deform_v261(x, y, z))
+        new_point = Vector(deform_v262(x, y, z))
+        incremental = new_point - v261_point
         incremental_displacement_samples.append(incremental.length)
         side = 1.0 if x >= 0.0 else -1.0
         for name in refinement_names:
@@ -502,6 +506,10 @@ def main():
             ("pectoral_shelf", weights["pectoral_shelf"], 0.15),
             ("sternal_sweep", weights["sternal_sweep"], 0.15),
             ("neck_shoulder_blend", weights["neck_shoulder_blend"], 0.15),
+            ("thoracic_shield", weights["thoracic_shield"], 0.15),
+            ("pectoral_keel", weights["pectoral_keel"], 0.15),
+            ("sternal_plate", weights["sternal_plate"], 0.15),
+            ("neck_saddle", weights["neck_saddle"], 0.15),
         ):
             if weight >= threshold:
                 affected_regions[name]["before"].append(tuple(point))
@@ -538,7 +546,7 @@ def main():
     def refinement_summary(name):
         samples = refinement_samples[name]
         if not samples["lateral"]:
-            raise RuntimeError(f"No vertices sampled for V2.6.1 refinement region: {name}")
+            raise RuntimeError(f"No vertices sampled for V2.6.2 refinement region: {name}")
         count = len(samples["lateral"])
         return {
             "sample_count": count,
@@ -554,21 +562,21 @@ def main():
         for name in refinement_names
     }
     max_incremental_displacement = max(incremental_displacement_samples)
-    if max_incremental_displacement > 0.020:
+    if max_incremental_displacement > 0.036:
         raise RuntimeError(
-            "V2.6.1 incremental shoulder/chest deformation exceeded the 20 mm refinement budget: "
+            "V2.6.2 incremental forequarter sculpt exceeded the 36 mm deformation budget: "
             f"{max_incremental_displacement:.6f} m"
         )
-    if forequarter_refinement["shoulder_arch"]["mean_lateral_offset_m"] < 0.005:
-        raise RuntimeError("Scapular arch refinement is below the 5 mm mean outward-offset threshold")
-    if forequarter_refinement["pectoral_shelf"]["mean_lateral_offset_m"] < 0.003:
-        raise RuntimeError("Pectoral shelf width refinement is below the 3 mm mean outward-offset threshold")
-    if forequarter_refinement["pectoral_shelf"]["mean_vertical_offset_m"] > -0.002:
-        raise RuntimeError("Pectoral shelf depth is below the 2 mm mean downward-offset threshold")
-    if forequarter_refinement["sternal_sweep"]["mean_vertical_offset_m"] > -0.0015:
-        raise RuntimeError("Sternal sweep depth is below the 1.5 mm mean downward-offset threshold")
-    if forequarter_refinement["neck_shoulder_blend"]["mean_longitudinal_offset_m"] < 0.001:
-        raise RuntimeError("Neck-to-shoulder bridge lacks the 1 mm mean forward transition")
+    if forequarter_refinement["thoracic_shield"]["mean_lateral_offset_m"] < 0.009:
+        raise RuntimeError("Thoracic shield is below the 9 mm mean outward-offset threshold")
+    if forequarter_refinement["pectoral_keel"]["mean_lateral_offset_m"] < 0.008:
+        raise RuntimeError("Pectoral keel is below the 8 mm mean outward-offset threshold")
+    if forequarter_refinement["pectoral_keel"]["mean_vertical_offset_m"] > -0.005:
+        raise RuntimeError("Pectoral keel chest depth is below the 5 mm mean downward-offset threshold")
+    if forequarter_refinement["sternal_plate"]["mean_vertical_offset_m"] > -0.0055:
+        raise RuntimeError("Sternal plate depth is below the 5.5 mm mean downward-offset threshold")
+    if forequarter_refinement["neck_saddle"]["mean_longitudinal_offset_m"] < 0.004:
+        raise RuntimeError("Neck saddle forward transition is below the 4 mm mean-offset threshold")
 
     silhouette_deformation = {
         "vertex_count": len(displacement_samples),
@@ -786,22 +794,22 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native shoulder and chest transition refinement V2.6.1",
-        "pipeline_version": "THORNHELM_STAGE2_FOREQUARTER_V2P6P1",
+        "asset": "Thornhelm — V18-native forequarter shield and chest form V2.6.2",
+        "pipeline_version": "THORNHELM_STAGE2_FOREQUARTER_V2P6P2",
         "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
         "source_texture_restore": texture_restore,
         "stage": "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
         "anatomy_focus": {
-            "baseline": "V2.6 measured technical baseline; chest/shoulder visual approval remains pending. V2.6.1 is a same-stage refinement, not a visual sign-off.",
-            "incremental_regions": ["scapular arch", "pectoral shelf", "sternal sweep", "neck-to-shoulder blend"],
+            "baseline": "V2.6.1 measured technical baseline; the forequarter remains under visual review. V2.6.2 is a same-stage silhouette refinement, not a visual sign-off.",
+            "incremental_regions": ["thoracic shield", "pectoral keel", "sternal plate", "neck saddle"],
             "carried_forward_regions": ["forequarter shoulder", "thoracic barrel", "lower chest", "brisket projection"],
             "preserved_regions": ["head", "antlers", "ears", "hindquarter baseline", "lower limbs beyond the shoulder junction", "nature accessories"],
-            "sculpt_intent": "give the shoulder a readable rounded arch, create a naturally deep pectoral shelf and shallow sternal sweep, and blend the neck into the forequarter without inflating the whole torso",
+            "sculpt_intent": "make the forequarter visibly broader and more shield-like, deepen the pectoral keel and sternal plate, and thicken the neck saddle with continuous quadruped anatomy rather than isolated muscle lumps",
         },
         "status": "generated_review_required",
         "not_final_art": True,
         "input_working_scene_sha256": source_sha256,
-        "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 and V2.6 forequarter shaping are reproduced mathematically from untouched V18 coordinates, then the localized V2.6.1 refinement is applied.",
+        "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5, V2.6 and V2.6.1 forequarter shaping are reproduced mathematically from untouched V18 coordinates, then the localized V2.6.2 shield-form refinement is applied.",
         "source_asset": v18_manifest.get("source_asset", {}),
         "source_mesh_triangles": source_triangles,
         "source_dimensions_m": {
@@ -825,13 +833,16 @@ def main():
             **forequarter_refinement,
             "max_incremental_displacement_m": round(max_incremental_displacement, 6),
             "design_limits": {
-                "shoulder_arch_peak_outward_m": 0.012,
-                "pectoral_shelf_peak_outward_m": 0.008,
-                "pectoral_shelf_peak_vertical_m": -0.006,
-                "sternal_sweep_peak_vertical_m": -0.004,
-                "neck_shoulder_blend_peak_vertical_m": 0.003,
-                "neck_shoulder_blend_peak_longitudinal_m": 0.004,
-                "max_incremental_displacement_m": 0.020
+                "thoracic_shield_peak_outward_m": 0.0182,
+                "thoracic_shield_peak_vertical_m": 0.0052,
+                "pectoral_keel_peak_outward_m": 0.0117,
+                "pectoral_keel_peak_vertical_m": -0.0117,
+                "pectoral_keel_peak_forward_m": 0.0143,
+                "sternal_plate_peak_vertical_m": -0.0078,
+                "sternal_plate_peak_forward_m": 0.0130,
+                "neck_saddle_peak_outward_m": 0.0052,
+                "neck_saddle_peak_forward_m": 0.0091,
+                "max_incremental_displacement_m": 0.036
             }
         },
         "mesh_object_count": 1,
@@ -840,7 +851,7 @@ def main():
         "uv_layers_used": sorted(lod_uv_names),
         "silhouette_adjustments": {
             "applied": True,
-            "method": "V2.5/V2.6 measured Gaussian forequarter baseline plus V2.6.1 scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder bridge on independent V18-derived copies",
+            "method": "V2.5/V2.6/V2.6.2 measured V18-derived Gaussian forequarter baseline plus V2.6.2 thoracic shield, pectoral keel, sternal plate and neck saddle",
             "forequarter_shoulder_width_peak": 1.100,
             "thoracic_barrel_width_peak": 1.030,
             "hindquarter_baseline_width_peak": 1.048,
@@ -858,7 +869,15 @@ def main():
             "sternal_sweep_peak_vertical_m": -0.004,
             "neck_shoulder_blend_peak_vertical_m": 0.003,
             "neck_shoulder_blend_peak_longitudinal_m": 0.004,
-            "cumulative_silhouette_max_displacement_limit_m": 0.055,
+            "thoracic_shield_peak_outward_m": 0.0182,
+            "pectoral_keel_peak_outward_m": 0.0117,
+            "pectoral_keel_peak_vertical_m": -0.0117,
+            "pectoral_keel_peak_forward_m": 0.0143,
+            "sternal_plate_peak_vertical_m": -0.0078,
+            "sternal_plate_peak_forward_m": 0.0130,
+            "neck_saddle_peak_outward_m": 0.0052,
+            "neck_saddle_peak_forward_m": 0.0091,
+            "cumulative_silhouette_max_displacement_limit_m": 0.085,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
@@ -899,15 +918,15 @@ def main():
                 int(silhouette_deformation["vertex_count"]) - int(exported_vertex_count)
             ),
         },
-        "review_gate": "Approve the clearer scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder transition in front, side, rear and three-quarter views before moving to identity-specific head and antler work",
+        "review_gate": "Approve the stronger thoracic shield, pectoral keel, sternal plate and neck saddle in front, side, rear and three-quarter views before any identity-specific head or antler work",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "V2.6.1 is a same-stage forequarter refinement, not final art and not visual approval. Earlier candidates are preserved and hidden if present; none is deleted or allowed to overlap review renders. The shape is calculated from untouched V18 high-detail and original textured V18 LOD meshes; the V2.5 and V2.6 baselines are reproduced mathematically from original V18 coordinates before the localized V2.6.1 fields, never accumulated on a previously deformed mesh. Only the scapular arch, pectoral shelf, sternal sweep and neck-to-shoulder bridge receive incremental changes; head, antlers, ears, hindquarters, lower limbs beyond the shoulder junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
+        "quality_note": "V2.6.2 is a same-stage forequarter form refinement, not final art and not visual approval. Earlier candidates are preserved and hidden if present; none is deleted or allowed to overlap review renders. The shape is calculated from untouched V18 high-detail and original textured V18 LOD meshes; the V2.5, V2.6 and V2.6.1 baselines are reproduced mathematically from original V18 coordinates before the localized V2.6.2 fields, never accumulated on a previously deformed mesh. Only the thoracic shield, pectoral keel, sternal plate and neck saddle receive incremental changes; head, antlers, ears, hindquarters, lower limbs beyond the shoulder junction and nature accessories remain unchanged. The new form is intended to read as a broader, naturally armored quadruped forequarter, not an inflated torso. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
         encoding="utf-8"
     )
-    print("THORNHELM_STAGE2_V2P6P1_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
+    print("THORNHELM_STAGE2_V2P6P2_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
 
 
 if __name__ == "__main__":

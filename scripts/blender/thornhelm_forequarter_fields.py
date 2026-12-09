@@ -30,6 +30,10 @@ def _weights(x: float, y: float, z: float) -> dict[str, float]:
         "pectoral_shelf": gaussian(z, 0.17, 0.13) * gaussian(y, 0.66, 0.13) * lateral,
         "sternal_sweep": gaussian(z, 0.20, 0.14) * gaussian(y, 0.54, 0.12),
         "neck_shoulder_blend": gaussian(z, 0.31, 0.14) * gaussian(y, 1.04, 0.15) * lateral,
+        "thoracic_shield": gaussian(z, 0.16, 0.17) * gaussian(y, 0.89, 0.17) * lateral,
+        "pectoral_keel": gaussian(z, 0.17, 0.16) * gaussian(y, 0.64, 0.15) * lateral,
+        "sternal_plate": gaussian(z, 0.20, 0.18) * gaussian(y, 0.52, 0.14),
+        "neck_saddle": gaussian(z, 0.31, 0.16) * gaussian(y, 1.06, 0.17) * lateral,
     }
 
 
@@ -99,5 +103,39 @@ def deform_v261(x: float, y: float, z: float) -> tuple[float, float, float]:
         + 0.006 * pectoral_shelf
         + 0.004 * neck_shoulder_blend
         + 0.002 * sternal_sweep
+    )
+    return new_x, new_y, new_z
+
+
+
+def deform_v262(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """Strengthen the Thornhelm forequarter into a readable natural shield form."""
+    v261_x, v261_y, v261_z = deform_v261(x, y, z)
+    weights = _weights(x, y, z)
+    side = 1.0 if x >= 0.0 else -1.0
+    shield = weights["thoracic_shield"]
+    keel = weights["pectoral_keel"]
+    sternum = weights["sternal_plate"]
+    neck_saddle = weights["neck_saddle"]
+
+    # Controlled 65% sculpt envelope; combined mesh displacement is QA-gated.
+    new_x = v261_x + side * (
+        0.0182 * shield
+        + 0.0117 * keel
+        + 0.0052 * neck_saddle
+    )
+    new_y = (
+        v261_y
+        + 0.0052 * shield
+        - 0.0117 * keel
+        - 0.0078 * sternum
+        + 0.0026 * neck_saddle
+    )
+    new_z = (
+        v261_z
+        + 0.0065 * shield
+        + 0.0143 * keel
+        + 0.0130 * sternum
+        + 0.0091 * neck_saddle
     )
     return new_x, new_y, new_z
