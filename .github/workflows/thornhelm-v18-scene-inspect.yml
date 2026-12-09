@@ -1,0 +1,63 @@
+name: Thornhelm V18 Scene Inspection
+
+on:
+  push:
+    branches:
+      - feature/thornhelm-stage1-silhouette-v1
+    paths:
+      - "scripts/blender/inspect_thornhelm_v18_scene.py"
+      - ".github/workflows/thornhelm-v18-scene-inspect.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    name: Inspect approved V18 Blender scene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Download the preserved V18 candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wildhaven-thornhelm-dorsal-guardian-v18
+          run-id: 48156186899
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/thornhelm-v18
+
+      - name: Install Blender and headless dependencies
+        run: |
+          set -euo pipefail
+          sudo sed -i 's#us-west-2.ec2.archive.ubuntu.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          APT_OPTS=(-o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60)
+          timeout 240 sudo apt-get "${APT_OPTS[@]}" update
+          timeout 1800 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
+          blender --version
+
+      - name: Inspect V18 scene structure and world-space bounds
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
+          MESA_LOADER_DRIVER_OVERRIDE: "llvmpipe"
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -euo pipefail
+          test -s "${RUNNER_TEMP}/thornhelm-v18/thornhelm_blockout.blend"
+          mkdir -p cloud_output/v18-inspection
+          blender --background --python-exit-code 1 --python scripts/blender/inspect_thornhelm_v18_scene.py -- \
+            --blend "${RUNNER_TEMP}/thornhelm-v18/thornhelm_blockout.blend" \
+            --output "$GITHUB_WORKSPACE/cloud_output/v18-inspection/v18_scene_inventory.json"
+
+      - name: Upload V18 scene inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: thornhelm-v18-scene-inventory
+          path: cloud_output/v18-inspection/v18_scene_inventory.json
+          if-no-files-found: error
+          retention-days: 14
