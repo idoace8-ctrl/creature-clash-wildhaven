@@ -14,7 +14,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: thornhelm-stage2-ribcage-\${{ github.ref }}
+  group: thornhelm-stage2-ribcage-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,23 +26,23 @@ jobs:
       - name: Check out Stage 2 development branch
         uses: actions/checkout@v6
         with:
-          ref: \${{ github.ref_name }}
+          ref: ${{ github.sha }}
 
       - name: Download validated Stage 1 V7 Blender package
         uses: actions/download-artifact@v4
         with:
           name: wildhaven-thornhelm-silhouette-v7
           run-id: 48319025674
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          path: \${{ runner.temp }}/thornhelm-stage1-v7
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/thornhelm-stage1-v7
 
       - name: Install Blender and headless rendering dependencies
         run: |
           set -euo pipefail
           sudo sed -i 's#us-west-2.ec2.archive.ubuntu.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
           APT_OPTS=(-o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60)
-          timeout 240 sudo apt-get "\${APT_OPTS[@]}" update
-          timeout 1800 sudo apt-get "\${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
+          timeout 240 sudo apt-get "${APT_OPTS[@]}" update
+          timeout 1800 sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1
           blender --version
           python3 -c "import numpy; print('NumPy:', numpy.__version__)"
 
