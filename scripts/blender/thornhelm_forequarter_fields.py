@@ -26,6 +26,10 @@ def _weights(x: float, y: float, z: float) -> dict[str, float]:
         "scapular_dome": gaussian(z, 0.17, 0.10) * gaussian(y, 0.87, 0.12) * lateral,
         "scapular_crest": gaussian(z, 0.15, 0.09) * gaussian(y, 0.99, 0.07) * lateral,
         "foreleg_transition": gaussian(z, -0.005, 0.075) * gaussian(y, 0.68, 0.085) * lateral,
+        "shoulder_arch": gaussian(z, 0.15, 0.15) * gaussian(y, 0.90, 0.16) * lateral,
+        "pectoral_shelf": gaussian(z, 0.17, 0.13) * gaussian(y, 0.66, 0.13) * lateral,
+        "sternal_sweep": gaussian(z, 0.20, 0.14) * gaussian(y, 0.54, 0.12),
+        "neck_shoulder_blend": gaussian(z, 0.31, 0.14) * gaussian(y, 1.04, 0.15) * lateral,
     }
 
 
@@ -51,7 +55,7 @@ def deform_v25(x: float, y: float, z: float) -> tuple[float, float, float]:
 
 
 def deform_v26(x: float, y: float, z: float) -> tuple[float, float, float]:
-    """Apply a restrained V2.6 scapular and foreleg-root refinement on V2.5."""
+    """Reproduce the measured V2.6 forequarter baseline exactly."""
     v25_x, v25_y, v25_z = deform_v25(x, y, z)
     weights = _weights(x, y, z)
     side = 1.0 if x >= 0.0 else -1.0
@@ -59,9 +63,41 @@ def deform_v26(x: float, y: float, z: float) -> tuple[float, float, float]:
     scapular_crest = weights["scapular_crest"]
     foreleg_transition = weights["foreleg_transition"]
 
-    # A 6 mm localized shoulder-cap lift, a 4 mm upper crest, and a 6 mm
-    # lateral taper at the foreleg root. All three fade smoothly into V2.5.
     new_x = v25_x + side * (0.006 * scapular_dome - 0.006 * foreleg_transition)
     new_y = v25_y + 0.004 * scapular_crest
     new_z = v25_z - 0.003 * foreleg_transition
+    return new_x, new_y, new_z
+
+
+def deform_v261(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """Add a fuller but smoothly blended shoulder/chest junction to V2.6.
+
+    The new fields create a rounded scapular arch, a forward pectoral shelf,
+    a shallow sternal sweep and a soft neck-to-shoulder bridge. They are
+    symmetric, localized, and fade continuously into the V2.6 silhouette.
+    """
+    v26_x, v26_y, v26_z = deform_v26(x, y, z)
+    weights = _weights(x, y, z)
+    side = 1.0 if x >= 0.0 else -1.0
+
+    shoulder_arch = weights["shoulder_arch"]
+    pectoral_shelf = weights["pectoral_shelf"]
+    sternal_sweep = weights["sternal_sweep"]
+    neck_shoulder_blend = weights["neck_shoulder_blend"]
+
+    # Anatomical envelope: up to 12 mm of scapular width, 8 mm of pectoral
+    # width, and smaller vertical/forward shifts to avoid a balloon-like chest.
+    new_x = v26_x + side * (0.012 * shoulder_arch + 0.008 * pectoral_shelf)
+    new_y = (
+        v26_y
+        + 0.003 * neck_shoulder_blend
+        - 0.006 * pectoral_shelf
+        - 0.004 * sternal_sweep
+    )
+    new_z = (
+        v26_z
+        + 0.006 * pectoral_shelf
+        + 0.004 * neck_shoulder_blend
+        + 0.002 * sternal_sweep
+    )
     return new_x, new_y, new_z

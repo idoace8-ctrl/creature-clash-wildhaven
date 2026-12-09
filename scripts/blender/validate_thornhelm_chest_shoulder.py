@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reopen and validate the saved Thornhelm Stage 2 V2.6 forequarter Blender project."""
+"""Reopen and validate the saved Thornhelm Stage 2 V2.6.1 forequarter Blender project."""
 from __future__ import annotations
 import argparse
 import json
@@ -35,8 +35,8 @@ def main():
     root = bpy.data.objects.get("Thornhelm_Root")
     source = bpy.data.objects.get("deer")
     original_lod = bpy.data.objects.get("deer.001")
-    high = bpy.data.objects.get("Thornhelm | forequarter V2.6 high-detail sculpt")
-    low = bpy.data.objects.get("Thornhelm | forequarter V2.6 textured LOD0")
+    high = bpy.data.objects.get("Thornhelm | forequarter V2.6.1 high-detail sculpt")
+    low = bpy.data.objects.get("Thornhelm | forequarter V2.6.1 textured LOD0")
 
     require(root is not None, "V18 root object is missing")
     require(source is not None and source.type == "MESH", "Untouched high-detail V18 source mesh is missing")
@@ -46,7 +46,7 @@ def main():
     if previous_v25_high is not None:
         require(previous_v25_high.hide_render, "Previous V2.5 high-detail candidate must remain hidden")
     if previous_v25_low is not None:
-        require(previous_v25_low.hide_render, "Previous V2.5 LOD must remain hidden during V2.6 review")
+        require(previous_v25_low.hide_render, "Previous V2.5 LOD must remain hidden during V2.6.1 review")
     require(high is not None and high.type == "MESH", "Deformed high-detail review mesh is missing")
     require(low is not None and low.type == "MESH", "Export LOD0 mesh is missing")
     require(low.parent == root, "Export LOD0 lost its V18 root parent")
@@ -102,21 +102,23 @@ def main():
     require(linked("Image Texture.002", "Normal Map", "Color"),
             "Normal texture link was not preserved")
 
-    require(manifest.get("pipeline_version") == "THORNHELM_STAGE2_FOREQUARTER_V2P6",
-            "Manifest does not describe the V2.6 forequarter refinement stage")
+    require(manifest.get("pipeline_version") == "THORNHELM_STAGE2_FOREQUARTER_V2P6P1",
+            "Manifest does not describe the V2.6.1 forequarter refinement stage")
     require(bool(manifest.get("input_working_scene_sha256")),
             "Manifest does not record the working-scene source hash")
     require("untouched V18 high-detail source" in manifest.get("source_scene_lineage", ""),
-            "Manifest does not prove the V2.6 baseline lineage")
+            "Manifest does not prove the V2.6.1 baseline lineage")
     require(manifest.get("stage") == "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
             "Manifest stage label is incorrect")
     focus = manifest.get("anatomy_focus", {})
-    require("scapular dome" in focus.get("incremental_regions", []),
-            "The V2.6 scapular dome focus is missing from the manifest")
-    require("scapular crest" in focus.get("incremental_regions", []),
-            "The V2.6 upper scapular crest focus is missing from the manifest")
-    require("foreleg-to-torso transition" in focus.get("incremental_regions", []),
-            "The V2.6 foreleg-to-torso transition is missing from the manifest")
+    require("scapular arch" in focus.get("incremental_regions", []),
+            "The V2.6.1 scapular arch focus is missing from the manifest")
+    require("pectoral shelf" in focus.get("incremental_regions", []),
+            "The V2.6.1 pectoral shelf focus is missing from the manifest")
+    require("sternal sweep" in focus.get("incremental_regions", []),
+            "The V2.6.1 sternal sweep focus is missing from the manifest")
+    require("neck-to-shoulder blend" in focus.get("incremental_regions", []),
+            "The V2.6.1 neck-to-shoulder blend focus is missing from the manifest")
     regions = manifest["silhouette_deformation"]["regions"]
     require(regions["forequarter_shoulder"]["mean_vertex_displacement_m"] >= 0.012,
             "Shoulder anatomy displacement is below the review threshold")
@@ -128,22 +130,26 @@ def main():
             "Brisket projection is below the review threshold")
 
     refinement = manifest["forequarter_refinement"]
-    require(refinement["scapular_dome"]["mean_lateral_offset_m"] >= 0.0015,
-            "Scapular dome outward refinement is below the review threshold")
-    require(refinement["scapular_crest"]["mean_vertical_offset_m"] >= 0.0010,
-            "Scapular crest lift is below the review threshold")
-    require(refinement["foreleg_transition"]["mean_lateral_offset_m"] <= -0.0008,
-            "Foreleg-root taper is below the review threshold")
-    require(refinement["max_incremental_displacement_m"] <= 0.010,
-            "V2.6 incremental refinement exceeds the 10 mm limit")
+    require(refinement["shoulder_arch"]["mean_lateral_offset_m"] >= 0.005,
+            "Scapular arch outward refinement is below the review threshold")
+    require(refinement["pectoral_shelf"]["mean_lateral_offset_m"] >= 0.003,
+            "Pectoral shelf width refinement is below the review threshold")
+    require(refinement["pectoral_shelf"]["mean_vertical_offset_m"] <= -0.002,
+            "Pectoral shelf chest depth is below the review threshold")
+    require(refinement["sternal_sweep"]["mean_vertical_offset_m"] <= -0.0015,
+            "Sternal sweep is below the review threshold")
+    require(refinement["neck_shoulder_blend"]["mean_longitudinal_offset_m"] >= 0.001,
+            "Neck-to-shoulder bridge is below the review threshold")
+    require(refinement["max_incremental_displacement_m"] <= 0.020,
+            "V2.6.1 incremental refinement exceeds the 20 mm limit")
     require(manifest["topology_integrity"]["topology_preserved"] is True,
-            "V2.6 changed the source LOD topology")
+            "V2.6.1 changed the source LOD topology")
     require(manifest.get("rigging", {}).get("present") is False,
             "Rigging must remain deferred until retopology and visual approval")
 
     require(manifest.get("qa_status") == "pending_final_technical_validation",
             "Manifest QA state changed before the final Blender reopen check")
-    print("THORNHELM_FOREQUARTER_V2P6_BLEND_REOPEN_VALIDATION=passed")
+    print("THORNHELM_FOREQUARTER_V2P6P1_BLEND_REOPEN_VALIDATION=passed")
     print("Reopened Blender version:", bpy.app.version_string)
     print("LOD0 triangles:", actual_triangles)
     print("UV layers:", list(low.data.uv_layers.keys()))
