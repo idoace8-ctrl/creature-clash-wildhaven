@@ -8,6 +8,7 @@ import json
 import math
 import os
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -91,6 +92,123 @@ def clay_material():
     return material
 
 
+def recover_v18_pbr_material(glb_path: Path, output_dir: Path):
+    """Extract the already-validated V18 GLB PBR images and build a glTF-safe Blender material."""
+    raw = glb_path.read_bytes()
+    if raw[:4] != b"glTF":
+        raise RuntimeError("V18 source GLB has an invalid magic header")
+    version, total_length = struct.unpack_from("<II", raw, 4)
+    if version != 2 or total_length != len(raw):
+        raise RuntimeError("V18 source GLB is not a valid glTF 2.0 container")
+    json_length, json_type = struct.unpack_from("<II", raw, 12)
+    if json_type != 0x4E4F534A:
+        raise RuntimeError("V18 source GLB is missing its JSON chunk")
+    doc = json.loads(raw[20:20 + json_length].decode("utf-8").rstrip(" \\0"))
+    bin_header = 20 + json_length
+    bin_length, bin_type = struct.unpack_from("<II", raw, bin_header)
+    if bin_type != 0x004E4942:
+        raise RuntimeError("V18 source GLB is missing its binary texture buffer")
+    binary = raw[bin_header + 8:bin_header + 8 + bin_length]
+
+    materials = doc.get("materials", [])
+    textures = doc.get("textures", [])
+    images = doc.get("images", [])
+    candidates = []
+    for index, mat in enumerate(materials):
+        pbr = mat.get("pbrMetallicRoughness", {})
+        if pbr.get("baseColorTexture") and pbr.get("metallicRoughnessTexture") and mat.get("normalTexture"):
+            candidates.append((index, mat))
+    if not candidates:
+        raise RuntimeError("V18 GLB has no material with base-color, metallic-roughness and normal textures")
+    material_index, gltf_material = candidates[0]
+
+    def image_index_for_texture(texture_info):
+        texture_index = texture_info["index"]
+        return textures[texture_index]["source"]
+
+    base_index = image_index_for_texture(gltf_material["pbrMetallicRoughness"]["baseColorTexture"])
+    mr_index = image_index_for_texture(gltf_material["pbrMetallicRoughness"]["metallicRoughnessTexture"])
+    normal_index = image_index_for_texture(gltf_material["normalTexture"])
+
+    texture_dir = output_dir / "_recovered_v18_pbr"
+    texture_dir.mkdir(parents=True, exist_ok=True)
+
+    def extract_image(index, role, color_space):
+        image_meta = images[index]
+        view = doc["bufferViews"][image_meta["bufferView"]]
+        offset = int(view.get("byteOffset", 0))
+        length = int(view["byteLength"])
+        payload = binary[offset:offset + length]
+        if len(payload) != length or length < 100:
+            raise RuntimeError(f"Embedded V18 {role} texture is incomplete")
+        mime = image_meta.get("mimeType", "image/jpeg")
+        extension = ".png" if mime == "image/png" else ".jpg"
+        path = texture_dir / (role + extension)
+        path.write_bytes(payload)
+        image = bpy.data.images.load(str(path), check_existing=False)
+        image.colorspace_settings.name = color_space
+        image.pack()
+        if not image.has_data or image.size[0] < 16 or image.size[1] < 16:
+            raise RuntimeError(f"Recovered V18 {role} texture failed to load")
+        return image, path
+
+    base_image, base_path = extract_image(base_index, "base_color", "sRGB")
+    mr_image, mr_path = extract_image(mr_index, "metallic_roughness", "Non-Color")
+    normal_image, normal_path = extract_image(normal_index, "normal", "Non-Color")
+
+    mat = bpy.data.materials.new("THORNHELM | recovered V18 deer PBR")
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    nodes.clear()
+
+    output = nodes.new("ShaderNodeOutputMaterial")
+    output.location = (720, 120)
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    shader.location = (420, 120)
+    base = nodes.new("ShaderNodeTexImage")
+    base.name = "V18 Base Color"
+    base.label = "V18 | BASE COLOR"
+    base.image = base_image
+    base.location = (-520, 280)
+    mr = nodes.new("ShaderNodeTexImage")
+    mr.name = "V18 Metallic Roughness"
+    mr.label = "V18 | METALLIC ROUGHNESS"
+    mr.image = mr_image
+    mr.location = (-520, 20)
+    separate = nodes.new("ShaderNodeSeparateColor")
+    separate.mode = "RGB"
+    separate.location = (-220, 20)
+    normal = nodes.new("ShaderNodeTexImage")
+    normal.name = "V18 Normal"
+    normal.label = "V18 | NORMAL"
+    normal.image = normal_image
+    normal.location = (-520, -260)
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    normal_map.location = (-220, -240)
+
+    links.new(base.outputs["Color"], shader.inputs["Base Color"])
+    links.new(mr.outputs["Color"], separate.inputs["Color"])
+    links.new(separate.outputs["Green"], shader.inputs["Roughness"])
+    links.new(separate.outputs["Blue"], shader.inputs["Metallic"])
+    links.new(normal.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+    links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+
+    mat.diffuse_color = (0.30, 0.16, 0.08, 1.0)
+    info = {
+        "source_glb": str(glb_path),
+        "source_material": gltf_material.get("name", "unnamed"),
+        "material_index": material_index,
+        "images": [
+            {"role": "base_color", "source_index": base_index, "file": str(base_path), "size": list(base_image.size)},
+            {"role": "metallic_roughness", "source_index": mr_index, "file": str(mr_path), "size": list(mr_image.size)},
+            {"role": "normal", "source_index": normal_index, "file": str(normal_path), "size": list(normal_image.size)}
+        ]
+    }
+    return mat, info
+
+
 def main():
     args = parse_args()
     source_blend = Path(args.source_blend).resolve()
@@ -115,26 +233,7 @@ def main():
     # to recover its verified game-ready PBR material graph and embedded images.
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
     bpy.context.view_layer.update()
-    existing_objects = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=str(source_glb))
-    imported_glb_objects = [obj for obj in bpy.data.objects if obj not in existing_objects]
-    imported_glb_meshes = [obj for obj in imported_glb_objects if obj.type == "MESH"]
-    if not imported_glb_meshes:
-        raise RuntimeError("The validated V18 GLB did not import any mesh objects")
-    imported_glb_deer = max(imported_glb_meshes, key=triangle_count)
-    if not imported_glb_deer.material_slots or imported_glb_deer.material_slots[0].material is None:
-        raise RuntimeError("The validated V18 GLB deer mesh has no imported PBR material")
-    v18_glb_material = imported_glb_deer.material_slots[0].material
-    if not v18_glb_material.use_nodes:
-        raise RuntimeError("The V18 GLB material did not import as a node-based PBR material")
-    glb_image_nodes = [
-        node for node in v18_glb_material.node_tree.nodes
-        if node.type == "TEX_IMAGE" and node.image is not None
-    ]
-    if len(glb_image_nodes) < 3:
-        raise RuntimeError(f"V18 GLB PBR material imported with only {len(glb_image_nodes)} image nodes")
-    if any(not node.image.has_data for node in glb_image_nodes):
-        raise RuntimeError("One or more embedded V18 GLB PBR images did not load into Blender")
+    v18_glb_material, recovered_pbr_info = recover_v18_pbr_material(source_glb, output)
     bpy.context.view_layer.update()
 
     root = bpy.data.objects.get("Thornhelm_Root")
@@ -305,7 +404,8 @@ def main():
     texture_diagnostics = {
         "source_blend": str(source_blend),
         "source_glb": str(source_glb),
-        "material_recovery": "Exact deer PBR material imported from the validated V18 GLB; assigned to the V18 .blend LOD copy",
+        "material_recovery": "Three PBR image payloads extracted directly from GLB bufferViews and rebuilt as a glTF-compatible Principled material",
+        "recovered_pbr_info": recovered_pbr_info,
         "source_materials": [],
         "world_bounds": {
             "min": [round(float(v), 6) for v in src_min],
@@ -434,9 +534,9 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V4 PBR recovery",
-        "pipeline_version": "THORNHELM_STAGE1_V4_BOUNDS_DERIVED_VERIFIED_V18_GLB_PBR",
-        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V4",
+        "asset": "Thornhelm — V18-native anatomical silhouette V6 embedded-texture recovery",
+        "pipeline_version": "THORNHELM_STAGE1_V6_BOUNDS_DERIVED_DIRECT_GLB_PBR_RECOVERY",
+        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW_V6",
         "status": "generated_review_required",
         "not_final_art": True,
         "input_v18_blend_sha256": source_sha256,
@@ -460,7 +560,7 @@ def main():
         "anatomical_landmarks_world_m": {key: round(value, 5) for key, value in stage_landmarks.items()},
         "silhouette_adjustments": {
             "applied": True,
-            "method": "Bounds-derived Gaussian vertex-space deformation on separate high-detail source duplicate and V18 textured LOD; PBR graph recovered from validated V18 GLB",
+            "method": "Bounds-derived Gaussian vertex-space deformation on separate high-detail source duplicate and V18 LOD; PBR images extracted from GLB binary bufferViews and rebuilt as a native glTF-compatible material",
             "forequarter_shoulder_width_peak": 1.085,
             "hindquarter_width_peak": 1.065,
             "neck_transition_width_peak": 1.030,
@@ -490,7 +590,7 @@ def main():
             "bytes": glb_path.stat().st_size,
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
-        "review_gate": "Verify measured shoulder/chest/rump shaping, intact recovered V18 PBR maps and four-view anatomical silhouette before moving on",
+        "review_gate": "Verify measured anatomical shaping, embedded recovered V18 PBR maps and four-view silhouette before moving on",
         "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
