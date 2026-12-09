@@ -251,7 +251,17 @@ jobs:
           assert manifest["rigging"]["present"] is False
           assert 25000<=manifest["triangle_count"]<=45000
           deformation=manifest["silhouette_deformation"]
-          assert deformation["vertex_count"]==pos["count"], "Silhouette deformation vertex count mismatch"
+          assert manifest["glb"]["vertex_count"]==pos["count"], "Manifest/GLB exported vertex count mismatch"
+          assert manifest["glb"]["index_count"]==indices["count"], "Manifest/GLB index count mismatch"
+          assert manifest["glb"]["triangle_count"]==manifest["triangle_count"], "Manifest/GLB triangle count mismatch"
+          deduplicated=int(deformation["vertex_count"])-int(pos["count"])
+          assert 0<=deduplicated<=max(200,int(deformation["vertex_count"]*0.01)), "GLB exporter changed too many source vertices"
+          assert manifest["glb"]["exporter_vertex_deduplication"]==deduplicated, "GLB vertex deduplication log mismatch"
+          topology=manifest["topology_integrity"]
+          assert topology["topology_preserved"] is True, "Silhouette deformation changed source LOD topology"
+          assert topology["source_v18_lod"]==topology["export_lod"], "V18 source/export LOD topology differs"
+          if topology["quality_status"]!="single_closed_shell":
+              print("INHERITED SOURCE TOPOLOGY WARNING:",json.dumps(topology,sort_keys=True))
           assert deformation["mean_displacement_m"]>=0.001 and deformation["p95_displacement_m"]>=0.005
           assert deformation["max_displacement_m"]<=0.050
           assert deformation["regions"]["forequarter_shoulder"]["delta_m"]>=0.005
@@ -259,7 +269,8 @@ jobs:
           assert manifest["qa_status"]=="BLENDER_REOPEN_AND_GLTF_CONTENT_VALIDATION_REQUIRED"
 
           print("Thornhelm Stage 1 V2.4 GLB/PBR/geometry validation passed")
-          print("LOD0 vertices:",pos["count"],"triangles:",manifest["triangle_count"])
+          print("LOD0 Blender/GLB vertices:",deformation["vertex_count"],pos["count"],"triangles:",manifest["triangle_count"])
+          print("Source topology:",manifest["topology_integrity"]["quality_status"],manifest["topology_integrity"]["source_v18_lod"])
           print("Embedded PBR maps:",index_to_image)
           print("Silhouette mean/p95/max displacement (mm):",
                 round(deformation["mean_displacement_m"]*1000,2),
