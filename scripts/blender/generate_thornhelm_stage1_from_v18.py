@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thornhelm Stage 2 V2.5: focused chest and shoulder anatomy pass from the preserved V18 base."""
+"""Thornhelm Stage 2 V2.6: restrained forequarter surface refinement from the preserved V18 base."""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +13,12 @@ from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from thornhelm_forequarter_fields import deformation_weights, deform_v25, deform_v26
 
 
 def parse_args():
@@ -353,14 +359,14 @@ def main():
         obj.hide_render = True
         obj.hide_set(True)
 
-    stage_collection = bpy.data.collections.new("STAGE 1 V2 | anatomical silhouette")
+    stage_collection = bpy.data.collections.new("STAGE 2 V2.6 | forequarter refinement")
     scene.collection.children.link(stage_collection)
 
     # Duplicate the untouched 745k high-detail deer; retain its exact parent,
     # local transform, world transform, UVs and original PBR material slots.
     high = source.copy()
     high.data = source.data.copy()
-    high.name = "Thornhelm | chest shoulder V2.5 high-detail sculpt"
+    high.name = "Thornhelm | forequarter V2.6 high-detail sculpt"
     stage_collection.objects.link(high)
     high.parent = root
     high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
@@ -376,25 +382,9 @@ def main():
         point = world_matrix @ vertex.co
         x, y, z = point.x, point.y, point.z
 
-        shoulder_mass = gaussian(z, 0.12, 0.16) * gaussian(y, 0.84, 0.17)
-        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
-        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
-        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
-        thoracic_barrel = gaussian(z, 0.02, 0.22) * gaussian(y, 0.70, 0.18)
-        brisket_projection = gaussian(z, 0.10, 0.15) * gaussian(y, 0.52, 0.13)
-
-        # V2.5 focuses only on the forequarter: broad but tapered shoulder,
-        # fuller ribcage and a controlled brisket drop/projection. V2.4's
-        # subtle hindquarter and neck baseline is retained unchanged.
-        new_x = x * (
-            1.0
-            + 0.100 * shoulder_mass
-            + 0.048 * hindquarter_mass
-            + 0.025 * neck_blend
-            + 0.030 * thoracic_barrel
-        )
-        new_y = y - 0.027 * chest_under - 0.012 * brisket_projection
-        new_z = z + 0.004 * shoulder_mass + 0.015 * brisket_projection
+        # V2.5 remains the measured baseline. V2.6 adds only a localized
+        # scapular cap, upper crest and foreleg-root transition refinement.
+        new_x, new_y, new_z = deform_v26(x, y, z)
 
         vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
 
@@ -407,7 +397,7 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | chest shoulder V2.5 textured LOD0"
+    low.name = "Thornhelm | forequarter V2.6 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -427,36 +417,46 @@ def main():
             "thoracic_barrel",
             "brisket_projection",
             "neck_transition",
+            "scapular_dome",
+            "scapular_crest",
+            "foreleg_transition",
         )
     }
+    refinement_samples = {
+        name: {"lateral": [], "vertical": [], "longitudinal": [], "displacement": []}
+        for name in ("scapular_dome", "scapular_crest", "foreleg_transition")
+    }
+    incremental_displacement_samples = []
     for vertex in low.data.vertices:
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
-        shoulder_mass = gaussian(z, 0.12, 0.16) * gaussian(y, 0.84, 0.17)
-        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
-        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
-        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
-        thoracic_barrel = gaussian(z, 0.02, 0.22) * gaussian(y, 0.70, 0.18)
-        brisket_projection = gaussian(z, 0.10, 0.15) * gaussian(y, 0.52, 0.13)
-        new_x = x * (
-            1.0
-            + 0.100 * shoulder_mass
-            + 0.048 * hindquarter_mass
-            + 0.025 * neck_blend
-            + 0.030 * thoracic_barrel
-        )
-        new_y = y - 0.027 * chest_under - 0.012 * brisket_projection
-        new_z = z + 0.004 * shoulder_mass + 0.015 * brisket_projection
-        new_point = Vector((new_x, new_y, new_z))
+        weights = deformation_weights(x, y, z)
+        v25_point = Vector(deform_v25(x, y, z))
+        new_point = Vector(deform_v26(x, y, z))
+        incremental = new_point - v25_point
+        incremental_displacement_samples.append(incremental.length)
+        side = 1.0 if x >= 0.0 else -1.0
+        for name in ("scapular_dome", "scapular_crest", "foreleg_transition"):
+            weight = weights[name]
+            if weight >= 0.15:
+                samples = refinement_samples[name]
+                samples["lateral"].append(side * incremental.x)
+                samples["vertical"].append(incremental.y)
+                samples["longitudinal"].append(incremental.z)
+                samples["displacement"].append(incremental.length)
+
         displacement = (new_point - point).length
         displacement_samples.append(displacement)
         for name, weight, threshold in (
-            ("forequarter_shoulder", shoulder_mass, 0.15),
-            ("hindquarter", hindquarter_mass, 0.15),
-            ("lower_chest", chest_under, 0.15),
-            ("thoracic_barrel", thoracic_barrel, 0.15),
-            ("brisket_projection", brisket_projection, 0.15),
-            ("neck_transition", neck_blend, 0.15),
+            ("forequarter_shoulder", weights["shoulder_mass"], 0.15),
+            ("hindquarter", weights["hindquarter_mass"], 0.15),
+            ("lower_chest", weights["chest_under"], 0.15),
+            ("thoracic_barrel", weights["thoracic_barrel"], 0.15),
+            ("brisket_projection", weights["brisket_projection"], 0.15),
+            ("neck_transition", weights["neck_blend"], 0.15),
+            ("scapular_dome", weights["scapular_dome"], 0.15),
+            ("scapular_crest", weights["scapular_crest"], 0.15),
+            ("foreleg_transition", weights["foreleg_transition"], 0.15),
         ):
             if weight >= threshold:
                 affected_regions[name]["before"].append(tuple(point))
@@ -490,6 +490,37 @@ def main():
             "mean_vertical_shift_m": round(sum(after[i][1] - before[i][1] for i in range(len(before))) / len(before), 6),
             "mean_longitudinal_shift_m": round(sum(after[i][2] - before[i][2] for i in range(len(before))) / len(before), 6),
         }
+    def refinement_summary(name):
+        samples = refinement_samples[name]
+        if not samples["lateral"]:
+            raise RuntimeError(f"No vertices sampled for V2.6 refinement region: {name}")
+        count = len(samples["lateral"])
+        return {
+            "sample_count": count,
+            "mean_lateral_offset_m": round(sum(samples["lateral"]) / count, 6),
+            "mean_vertical_offset_m": round(sum(samples["vertical"]) / count, 6),
+            "mean_longitudinal_offset_m": round(sum(samples["longitudinal"]) / count, 6),
+            "mean_displacement_m": round(sum(samples["displacement"]) / count, 6),
+            "max_displacement_m": round(max(samples["displacement"]), 6),
+        }
+
+    forequarter_refinement = {
+        name: refinement_summary(name)
+        for name in ("scapular_dome", "scapular_crest", "foreleg_transition")
+    }
+    max_incremental_displacement = max(incremental_displacement_samples)
+    if max_incremental_displacement > 0.010:
+        raise RuntimeError(
+            "V2.6 incremental forequarter deformation exceeded the 10 mm refinement budget: "
+            f"{max_incremental_displacement:.6f} m"
+        )
+    if forequarter_refinement["scapular_dome"]["mean_lateral_offset_m"] < 0.0015:
+        raise RuntimeError("Scapular dome refinement is below the 1.5 mm outward-offset threshold")
+    if forequarter_refinement["scapular_crest"]["mean_vertical_offset_m"] < 0.0010:
+        raise RuntimeError("Scapular crest lift is below the 1.0 mm vertical-offset threshold")
+    if forequarter_refinement["foreleg_transition"]["mean_lateral_offset_m"] > -0.0008:
+        raise RuntimeError("Foreleg-root taper is below the 0.8 mm inward-offset threshold")
+
     silhouette_deformation = {
         "vertex_count": len(displacement_samples),
         "mean_displacement_m": round(sum(displacement_samples) / len(displacement_samples), 6),
@@ -706,16 +737,17 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native chest and shoulder anatomy V2.5",
-        "pipeline_version": "THORNHELM_STAGE2_CHEST_SHOULDER_V2P5",
+        "asset": "Thornhelm — V18-native forequarter anatomy refinement V2.6",
+        "pipeline_version": "THORNHELM_STAGE2_FOREQUARTER_V2P6",
         "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
         "source_texture_restore": texture_restore,
         "stage": "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
         "anatomy_focus": {
-            "baseline": "V2.4 approved technical baseline; visual silhouette remains reviewable",
-            "incremental_regions": ["forequarter shoulder", "thoracic barrel", "lower chest", "brisket projection"],
-            "preserved_regions": ["head", "antlers", "ears", "hindquarter baseline", "lower limbs", "nature accessories"],
-            "sculpt_intent": "broader scapular mass, deeper ribcage, tapered chest-to-foreleg transition, and a controlled brisket profile",
+            "baseline": "V2.5 measured technical baseline; chest/shoulder visual approval remains pending. V2.6 is a same-stage refinement, not a visual sign-off.",
+            "incremental_regions": ["scapular dome", "scapular crest", "foreleg-to-torso transition"],
+            "carried_forward_regions": ["forequarter shoulder", "thoracic barrel", "lower chest", "brisket projection"],
+            "preserved_regions": ["head", "antlers", "ears", "hindquarter baseline", "lower limbs beyond the shoulder junction", "nature accessories"],
+            "sculpt_intent": "clarify a smooth scapular cap, lift a restrained upper shoulder crest, and taper the foreleg root without inflating the overall torso",
         },
         "status": "generated_review_required",
         "not_final_art": True,
@@ -739,13 +771,24 @@ def main():
         },
         "triangle_count": triangles,
         "silhouette_deformation": silhouette_deformation,
+        "forequarter_refinement": {
+            **forequarter_refinement,
+            "max_incremental_displacement_m": round(max_incremental_displacement, 6),
+            "design_limits": {
+                "scapular_dome_peak_outward_m": 0.006,
+                "scapular_crest_peak_upward_m": 0.004,
+                "foreleg_transition_peak_inward_m": 0.004,
+                "foreleg_transition_peak_longitudinal_m": -0.003,
+                "max_incremental_displacement_m": 0.010
+            }
+        },
         "mesh_object_count": 1,
         "material_count": len([material for material in original_materials if material is not None]),
         "pbr_texture_count": len(image_nodes),
         "uv_layers_used": sorted(lod_uv_names),
         "silhouette_adjustments": {
             "applied": True,
-            "method": "Focused smooth Gaussian forequarter shaping on independent high-detail and original textured V18 LOD copies, measured in verified V18 world space",
+            "method": "V2.5 smooth Gaussian body fields plus restrained V2.6 scapular dome, upper crest and foreleg-root taper on independent V18-derived copies",
             "forequarter_shoulder_width_peak": 1.100,
             "thoracic_barrel_width_peak": 1.030,
             "hindquarter_baseline_width_peak": 1.048,
@@ -753,6 +796,10 @@ def main():
             "lower_chest_vertical_change_m": -0.027,
             "brisket_additional_vertical_change_m": -0.012,
             "brisket_forward_projection_m": 0.015,
+            "scapular_dome_peak_outward_m": 0.006,
+            "scapular_crest_peak_upward_m": 0.004,
+            "foreleg_transition_peak_inward_m": 0.004,
+            "foreleg_transition_peak_longitudinal_m": -0.003,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
@@ -793,15 +840,15 @@ def main():
                 int(silhouette_deformation["vertex_count"]) - int(exported_vertex_count)
             ),
         },
-        "review_gate": "Approve chest and shoulder anatomy in front, side, rear and three-quarter views before moving to the next body region",
+        "review_gate": "Approve the refined chest/shoulder, scapular dome, upper crest and foreleg transition in front, side, rear and three-quarter views before any new body region or identity-specific head/antler work",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "V2.5 is a focused chest/shoulder iteration on the V18-native baseline. The original V18 source and V2.4 candidate are preserved. Only the thoracic forequarter fields are strengthened; head, antlers, hindquarter baseline, lower limb baseline and nature accessories are not redesigned in this pass. The original V18 UV and PBR datablocks remain attached to the new LOD0 copy."
+        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. V2.5 and the original V18 source remain preserved. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
         encoding="utf-8"
     )
-    print("THORNHELM_STAGE1_V2P4_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
+    print("THORNHELM_STAGE2_V2P6_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
 
 
 if __name__ == "__main__":
