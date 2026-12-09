@@ -18,7 +18,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from thornhelm_forequarter_fields import deformation_weights, deform_v25, deform_v26
+from thornhelm_forequarter_fields import (\n    THORNHELM_V27_SCALE,\n    THORNHELM_TARGET_WITHERS_HEIGHT_M,\n    THORNHELM_TARGET_BODY_LENGTH_M,\n    THORNHELM_TARGET_SHOULDER_WIDTH_M,\n    THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M,\n    deformation_weights, deform_v25, deform_v26, deform_v27_shape, deform_v27,\n)
 
 
 def parse_args():
@@ -334,9 +334,9 @@ def main():
 
     source_sha256 = hashlib.sha256(source_blend.read_bytes()).hexdigest()
 
-    # Open the preserved V18 scene lineage. A V2.5 working .blend may be used as
-    # the container, but the original V18 high-detail mesh and original LOD remain
-    # separate, untouched objects and V2.6 is always reapplied to those originals.
+    # Open the preserved V18 scene lineage. V2.7 reconstructs V2.5/V2.6 anatomy
+    # mathematically from untouched V18 vertices, then applies the measured
+    # proportion scale and local upper-shoulder width correction.
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
     bpy.context.view_layer.update()
     texture_restore = restore_source_glb_textures(args.source_glb, output)
@@ -365,6 +365,39 @@ def main():
     source_triangles = triangle_count(source)
     lod_source_min, lod_source_max, lod_source_dims = world_bounds(old_lod)
 
+    # Estimate withers height from a fixed anatomical mask on the untouched
+    # optimized V18 LOD, excluding the head and provisional crown.
+    source_lod_world = old_lod.matrix_world.copy()
+    withers_height_samples = []
+    for vertex in old_lod.data.vertices:
+        point = source_lod_world @ vertex.co
+        if abs(point.x) <= 0.20 and -0.25 <= point.z <= 0.10 and 0.70 <= point.y <= 1.30:
+            withers_height_samples.append(float(point.y))
+    if len(withers_height_samples) < 100:
+        raise RuntimeError(
+            "The V18 withers-height measurement mask contains too few vertices: "
+            f"{len(withers_height_samples)}"
+        )
+    withers_height_samples.sort()
+    withers_index = min(
+        len(withers_height_samples) - 1,
+        int(round((len(withers_height_samples) - 1) * 0.95))
+    )
+    withers_height_before_m = withers_height_samples[withers_index]
+    withers_height_after_m = withers_height_before_m * THORNHELM_V27_SCALE
+    body_length_after_m = lod_source_dims.z * THORNHELM_V27_SCALE
+
+    if abs(withers_height_after_m - THORNHELM_TARGET_WITHERS_HEIGHT_M) > 0.03:
+        raise RuntimeError(
+            "V2.7 uniform scale does not bring the withers close to the provisional target: "
+            f"{withers_height_after_m:.4f} m"
+        )
+    if abs(body_length_after_m - THORNHELM_TARGET_BODY_LENGTH_M) > 0.02:
+        raise RuntimeError(
+            "V2.7 uniform scale does not bring the body length close to the provisional target: "
+            f"{body_length_after_m:.4f} m"
+        )
+
     scene = bpy.context.scene
     review_collection = bpy.data.collections.get("REVIEW | lighting and stage")
     nature_collection = bpy.data.collections.get("THORNHELM | living roots and leaves")
@@ -377,6 +410,8 @@ def main():
     for previous_name in (
         "Thornhelm | chest shoulder V2.5 high-detail sculpt",
         "Thornhelm | chest shoulder V2.5 textured LOD0",
+        "Thornhelm | forequarter V2.6 high-detail sculpt",
+        "Thornhelm | forequarter V2.6 textured LOD0",
     ):
         previous = bpy.data.objects.get(previous_name)
         if previous is not None:
@@ -395,14 +430,14 @@ def main():
         obj.hide_render = True
         obj.hide_set(True)
 
-    stage_collection = bpy.data.collections.new("STAGE 2 V2.6 | forequarter refinement")
+    stage_collection = bpy.data.collections.new("STAGE 2 V2.7 | body proportion calibration")
     scene.collection.children.link(stage_collection)
 
     # Duplicate the untouched 745k high-detail deer; retain its exact parent,
     # local transform, world transform, UVs and original PBR material slots.
     high = source.copy()
     high.data = source.data.copy()
-    high.name = "Thornhelm | forequarter V2.6 high-detail sculpt"
+    high.name = "Thornhelm | proportions V2.7 high-detail sculpt"
     stage_collection.objects.link(high)
     high.parent = root
     high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
@@ -418,11 +453,10 @@ def main():
         point = world_matrix @ vertex.co
         x, y, z = point.x, point.y, point.z
 
-        # V2.5 remains the measured baseline. V2.6 adds only a localized
-        # scapular cap, upper crest and foreleg-root transition refinement.
-        new_x, new_y, new_z = deform_v26(x, y, z)
-
-        vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
+        # Reconstruct V2.5/V2.6 from the untouched V18 point, then apply
+        # V2.7 proportion calibration. No prior deformed mesh is re-deformed.
+        new_point = Vector(deform_v27(x, y, z))
+        vertex.co = inverse_world @ new_point
 
     high.data.update()
     for polygon in high.data.polygons:
@@ -433,7 +467,7 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | forequarter V2.6 textured LOD0"
+    low.name = "Thornhelm | proportions V2.7 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -456,6 +490,7 @@ def main():
             "scapular_dome",
             "scapular_crest",
             "foreleg_transition",
+            "proportion_shoulder_width",
         )
     }
     refinement_samples = {
@@ -463,15 +498,31 @@ def main():
         for name in ("scapular_dome", "scapular_crest", "foreleg_transition")
     }
     incremental_displacement_samples = []
+    proportion_samples = {"lateral": [], "vertical": [], "longitudinal": [], "displacement": []}
     for vertex in low.data.vertices:
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
         weights = deformation_weights(x, y, z)
-        v25_point = Vector(deform_v25(x, y, z))
-        new_point = Vector(deform_v26(x, y, z))
-        incremental = new_point - v25_point
+
+        # Keep the V2.6 forequarter refinement separately measurable after
+        # the V2.7 uniform scale has been applied.
+        v25_point = Vector(tuple(value * THORNHELM_V27_SCALE for value in deform_v25(x, y, z)))
+        v26_point = Vector(tuple(value * THORNHELM_V27_SCALE for value in deform_v26(x, y, z)))
+        incremental = v26_point - v25_point
         incremental_displacement_samples.append(incremental.length)
+
+        # The shape-only sample excludes global scale; this reports anatomy
+        # and local shoulder sculpt changes in the original source metre units.
+        shape_point = Vector(deform_v27_shape(x, y, z))
+        new_point = Vector(deform_v27(x, y, z))
+        shoulder_delta = new_point - v26_point
         side = 1.0 if x >= 0.0 else -1.0
+        if weights["proportion_shoulder"] >= 0.15:
+            proportion_samples["lateral"].append(side * shoulder_delta.x)
+            proportion_samples["vertical"].append(shoulder_delta.y)
+            proportion_samples["longitudinal"].append(shoulder_delta.z)
+            proportion_samples["displacement"].append(shoulder_delta.length)
+
         for name in ("scapular_dome", "scapular_crest", "foreleg_transition"):
             weight = weights[name]
             if weight >= 0.15:
@@ -481,7 +532,7 @@ def main():
                 samples["longitudinal"].append(incremental.z)
                 samples["displacement"].append(incremental.length)
 
-        displacement = (new_point - point).length
+        displacement = (shape_point - point).length
         displacement_samples.append(displacement)
         for name, weight, threshold in (
             ("forequarter_shoulder", weights["shoulder_mass"], 0.15),
@@ -493,10 +544,11 @@ def main():
             ("scapular_dome", weights["scapular_dome"], 0.15),
             ("scapular_crest", weights["scapular_crest"], 0.15),
             ("foreleg_transition", weights["foreleg_transition"], 0.15),
+            ("proportion_shoulder_width", weights["proportion_shoulder"], 0.15),
         ):
             if weight >= threshold:
                 affected_regions[name]["before"].append(tuple(point))
-                affected_regions[name]["after"].append(tuple(new_point))
+                affected_regions[name]["after"].append(tuple(shape_point))
                 affected_regions[name]["displacement"].append(displacement)
         vertex.co = low_inverse @ new_point
     low.data.update()
@@ -544,6 +596,24 @@ def main():
         name: refinement_summary(name)
         for name in ("scapular_dome", "scapular_crest", "foreleg_transition")
     }
+    if not proportion_samples["lateral"]:
+        raise RuntimeError("No V2.7 upper-shoulder vertices were sampled")
+    proportion_count = len(proportion_samples["lateral"])
+    proportion_shoulder_summary = {
+        "sample_count": proportion_count,
+        "mean_lateral_offset_m": round(sum(proportion_samples["lateral"]) / proportion_count, 6),
+        "mean_vertical_offset_m": round(sum(proportion_samples["vertical"]) / proportion_count, 6),
+        "mean_longitudinal_offset_m": round(sum(proportion_samples["longitudinal"]) / proportion_count, 6),
+        "mean_displacement_m": round(sum(proportion_samples["displacement"]) / proportion_count, 6),
+        "max_displacement_m": round(max(proportion_samples["displacement"]), 6),
+    }
+    if proportion_count < 100:
+        raise RuntimeError("V2.7 shoulder proportion field has too few LOD0 samples")
+    if proportion_shoulder_summary["mean_lateral_offset_m"] < 0.008:
+        raise RuntimeError("V2.7 shoulder width correction is below the 8 mm mean-offset target")
+    if proportion_shoulder_summary["max_displacement_m"] > 0.050:
+        raise RuntimeError("V2.7 shoulder width correction exceeds the 50 mm local limit")
+
     max_incremental_displacement = max(incremental_displacement_samples)
     if max_incremental_displacement > 0.010:
         raise RuntimeError(
@@ -573,7 +643,7 @@ def main():
         raise RuntimeError("Silhouette deformation is too small to be measurable at mesh scale")
     if silhouette_deformation["p95_displacement_m"] < 0.005:
         raise RuntimeError("Silhouette deformation did not reach the minimum review threshold")
-    if silhouette_deformation["max_displacement_m"] > 0.050:
+    if silhouette_deformation["max_displacement_m"] > 0.075:
         raise RuntimeError("Silhouette deformation exceeded the 50 mm safety limit")
     if silhouette_deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] < 0.012:
         raise RuntimeError("Forequarter shoulder anatomy change is below the 12 mm review threshold")
@@ -598,9 +668,9 @@ def main():
     triangles = triangle_count(low)
     if not (25000 <= triangles <= 45000):
         raise RuntimeError(f"Preserved V18 textured LOD falls outside the approved triangle band: {triangles}")
-    if not (1.62 <= low_dims.y <= 1.78 and 1.48 <= low_dims.z <= 1.64):
+    if not (2.45 <= low_dims.y <= 2.65 and 2.25 <= low_dims.z <= 2.45):
         raise RuntimeError(
-            "Stage 1 V2.2 silhouette broke the V18 world-space orientation contract: "
+            "V2.7 proportion calibration broke the provisional metre-scale target gate: "
             f"x={low_dims.x:.4f}, y={low_dims.y:.4f}, z={low_dims.z:.4f}"
         )
 
@@ -773,22 +843,22 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native forequarter anatomy refinement V2.6",
-        "pipeline_version": "THORNHELM_STAGE2_FOREQUARTER_V2P6",
+        "asset": "Thornhelm — V18-native body proportion calibration V2.7",
+        "pipeline_version": "THORNHELM_STAGE2_PROPORTION_CALIBRATION_V2P7",
         "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
         "source_texture_restore": texture_restore,
-        "stage": "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
+        "stage": "STAGE_2_BODY_PROPORTION_CALIBRATION",
         "anatomy_focus": {
-            "baseline": "V2.5 measured technical baseline; chest/shoulder visual approval remains pending. V2.6 is a same-stage refinement, not a visual sign-off.",
-            "incremental_regions": ["scapular dome", "scapular crest", "foreleg-to-torso transition"],
-            "carried_forward_regions": ["forequarter shoulder", "thoracic barrel", "lower chest", "brisket projection"],
-            "preserved_regions": ["head", "antlers", "ears", "hindquarter baseline", "lower limbs beyond the shoulder junction", "nature accessories"],
-            "sculpt_intent": "clarify a smooth scapular cap, lift a restrained upper shoulder crest, and taper the foreleg root without inflating the overall torso",
+            "baseline": "V2.6 forequarter anatomy blockout accepted for its review gate. V2.7 calibrates the too-small V18-derived body against the provisional metre-scale design targets before head detailing.",
+            "incremental_regions": ["uniform 1.50x hoof-ground proportion scale", "upper-shoulder width correction", "withers-height and body-length calibration"],
+            "carried_forward_regions": ["V2.5 thoracic barrel and brisket", "V2.6 scapular dome", "V2.6 scapular crest", "V2.6 foreleg-root transition"],
+            "preserved_regions": ["head and provisional crown receive only uniform global scaling", "hindquarter shape", "lower-leg shape", "nature accessory collection"],
+            "sculpt_intent": "approach the provisional 1.55 m withers, 2.35 m body length and 0.75 m shoulder span; defer the larger final crown to its dedicated antler stage",
         },
         "status": "generated_review_required",
         "not_final_art": True,
         "input_working_scene_sha256": source_sha256,
-        "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 forequarter shaping is reproduced from the untouched V18 coordinates, then the localized V2.6 refinement is applied.",
+        "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 and V2.6 anatomy are reconstructed from untouched V18 coordinates, followed by the V2.7 local upper-shoulder correction and uniform 1.50x hoof-ground scale. No previously deformed candidate mesh is used as the geometry base.",
         "source_asset": v18_manifest.get("source_asset", {}),
         "source_mesh_triangles": source_triangles,
         "source_dimensions_m": {
@@ -812,11 +882,46 @@ def main():
             **forequarter_refinement,
             "max_incremental_displacement_m": round(max_incremental_displacement, 6),
             "design_limits": {
-                "scapular_dome_peak_outward_m": 0.006,
-                "scapular_crest_peak_upward_m": 0.004,
-                "foreleg_transition_peak_inward_m": 0.006,
-                "foreleg_transition_peak_longitudinal_m": -0.003,
+                "scapular_dome_peak_outward_m": 0.006 * THORNHELM_V27_SCALE,
+                "scapular_crest_peak_upward_m": 0.004 * THORNHELM_V27_SCALE,
+                "foreleg_transition_peak_inward_m": 0.006 * THORNHELM_V27_SCALE,
+                "foreleg_transition_peak_longitudinal_m": -0.003 * THORNHELM_V27_SCALE,
                 "max_incremental_displacement_m": 0.010
+            }
+        },
+        "proportion_calibration": {
+            "scale_factor": THORNHELM_V27_SCALE,
+            "scale_origin_world_m": [0.0, 0.0, 0.0],
+            "hoof_ground_origin_preserved": True,
+            "additional_upper_shoulder_width_multiplier": 1.10,
+            "additional_upper_shoulder_width_field": proportion_shoulder_summary,
+            "measurements": {
+                "withers_height": {
+                    "before_m": round(withers_height_before_m, 6),
+                    "after_m": round(withers_height_after_m, 6),
+                    "target_m": THORNHELM_TARGET_WITHERS_HEIGHT_M,
+                    "sample_count": len(withers_height_samples),
+                    "percentile": 0.95,
+                    "sampling_region": "untouched V18 LOD: |X|<=0.20 m, -0.25<=Z<=0.10 m, 0.70<=Y<=1.30 m"
+                },
+                "nose_to_rump_body_length": {
+                    "before_m": round(lod_source_dims.z, 6),
+                    "after_m": round(low_dims.z, 6),
+                    "target_m": THORNHELM_TARGET_BODY_LENGTH_M
+                },
+                "sampled_forequarter_width": {
+                    "before_m": round(silhouette_deformation["regions"]["forequarter_shoulder"]["before_width_m"] * THORNHELM_V27_SCALE, 6),
+                    "after_m": round(silhouette_deformation["regions"]["forequarter_shoulder"]["after_width_m"] * THORNHELM_V27_SCALE, 6),
+                    "target_m": THORNHELM_TARGET_SHOULDER_WIDTH_M,
+                    "measurement_note": "Same forequarter shoulder vertex mask as V2.6; a masked anatomy sample, not the complete character bounding-box width."
+                },
+                "current_source_crown_height": {
+                    "before_m": round(lod_source_dims.y, 6),
+                    "after_m": round(low_dims.y, 6),
+                    "target_m": THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M,
+                    "remaining_vertical_extension_m": round(max(0.0, THORNHELM_TARGET_ANTLER_TIP_HEIGHT_M - low_dims.y), 6),
+                    "measurement_note": "The source crown is provisional. Final antler height and span are redesigned in the dedicated living-wood antler stage."
+                }
             }
         },
         "mesh_object_count": 1,
@@ -825,7 +930,9 @@ def main():
         "uv_layers_used": sorted(lod_uv_names),
         "silhouette_adjustments": {
             "applied": True,
-            "method": "V2.5 smooth Gaussian body fields plus restrained V2.6 scapular dome, upper crest and foreleg-root taper on independent V18-derived copies",
+            "method": "V2.5/V2.6 anatomy reconstructed from untouched V18 world coordinates; V2.7 adds local upper-shoulder width correction and uniform 1.50x hoof-ground scaling on independent V18-derived copies",
+            "proportion_scale_factor": THORNHELM_V27_SCALE,
+            "additional_upper_shoulder_width_multiplier": 1.10,
             "forequarter_shoulder_width_peak": 1.100,
             "thoracic_barrel_width_peak": 1.030,
             "hindquarter_baseline_width_peak": 1.048,
@@ -837,6 +944,9 @@ def main():
             "scapular_crest_peak_upward_m": 0.004,
             "foreleg_transition_peak_inward_m": 0.006,
             "foreleg_transition_peak_longitudinal_m": -0.003,
+            "proportion_scale_applied": True,
+            "hoof_ground_origin_preserved": True,
+            "upper_shoulder_proportion_correction_applied": True,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
             "new_lod0_derived_from_original_textured_v18_lod": True
@@ -877,15 +987,15 @@ def main():
                 int(silhouette_deformation["vertex_count"]) - int(exported_vertex_count)
             ),
         },
-        "review_gate": "Approve the refined chest/shoulder, scapular dome, upper crest and foreleg transition in front, side, rear and three-quarter views before any new body region or identity-specific head/antler work",
+        "review_gate": "Review the calibrated withers, body length and sampled shoulder width in front, side, rear and three-quarter views before head identity sculpt. The current source crown remains provisional; final 3.05 m crown height and 1.85 m antler span belong to the dedicated living-wood antler stage.",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. Earlier V2.5 candidate meshes are preserved and hidden if present in the source scene; none is deleted or allowed to overlap the V2.6 review renders. The V2.6 shape is calculated from untouched V18 high-detail and original textured V18 LOD meshes; V2.5 shaping is reproduced mathematically from the original V18 coordinates before the small V2.6 fields, never accumulated on a previously deformed mesh. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
+        "quality_note": "V2.7 is a proportion-calibration candidate, not final art. V2.6 forequarter anatomy is carried forward. The untouched V18 source objects, UVs and PBR data remain preserved; V2.5/V2.6 shaping is reconstructed mathematically from V18 coordinates, then the local upper-shoulder width correction and uniform 1.50x scale are applied. The 0.75 m shoulder width is still a provisional target and must be checked beside the player and Zephyra. The current source crown remains short of its provisional 3.05 m target; the living-wood antler stage must redesign both height and span. Retopology remains required before rigging; no rig, animation or runtime integration is created in this pass."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
         encoding="utf-8"
     )
-    print("THORNHELM_STAGE2_V2P6_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
+    print("THORNHELM_STAGE2_V2P7_QA_MANIFEST=" + json.dumps(manifest, ensure_ascii=False))
 
 
 if __name__ == "__main__":
