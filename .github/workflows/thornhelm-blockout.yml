@@ -72,6 +72,7 @@ jobs:
             --source-blend "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.blend" \
             --source-manifest "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout_manifest.json" \
             --source-license "$RUNNER_TEMP/thornhelm-v18/GRAB3D_LICENSE.txt" \
+            --source-glb "$RUNNER_TEMP/thornhelm-v18/thornhelm_blockout.glb" \
             --output-dir "$GITHUB_WORKSPACE/cloud_output/thornhelm-blockout" --render-scale 0.8 --lod0-target 38000
 
       - name: Validate Stage 1 V2.2 Blender, GLB, PBR and review outputs
@@ -112,7 +113,9 @@ jobs:
           assert base_count>=1 and normal_count>=1 and mr_count>=1, "Base-colour, normal or metallic-roughness texture binding missing"
           attributes=doc["meshes"][0]["primitives"][0].get("attributes",{})
           assert "TEXCOORD_0" in attributes, "GLB has no texture UV coordinates"
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P3_SOURCE_GLB_TEXTURES_RESTORED"
+          assert len(manifest["source_texture_restore"]["restored_images"]) >= 3
+          assert all(v["width"] > 0 and v["height"] > 0 for v in manifest["source_texture_restore"]["restored_images"].values())
           assert manifest["status"]=="generated_review_required"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
           assert manifest["coordinate_contract"]["up"]=="+Y"
@@ -126,6 +129,7 @@ jobs:
           print("World-space dimensions:",dims)
           print("LOD0 triangles:",manifest["triangle_count"])
           print("PBR images:",len(images),"textures:",len(textures),"base:",base_count,"normal:",normal_count,"metallic-roughness:",mr_count)
+          assert all(v["bytes"] > 1000 for v in manifest["source_texture_restore"]["restored_images"].values()), "An embedded V18 source texture is unexpectedly small"
           print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
           PY
 
