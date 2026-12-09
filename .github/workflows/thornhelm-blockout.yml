@@ -111,7 +111,7 @@ jobs:
           assert base_count>=1 and normal_count>=1 and mr_count>=1, "Base-colour, normal or metallic-roughness texture binding missing"
           attributes=doc["meshes"][0]["primitives"][0].get("attributes",{})
           assert "TEXCOORD_0" in attributes, "GLB has no texture UV coordinates"
-          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P1_PBR_PRESERVATION"
+          assert manifest["pipeline_version"]=="THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED"
           assert manifest["status"]=="generated_review_required"
           assert manifest["silhouette_adjustments"]["untouched_v18_source_preserved"] is True
           assert manifest["coordinate_contract"]["up"]=="+Y"
@@ -121,30 +121,30 @@ jobs:
           dims=manifest["silhouette_dimensions_m"]
           assert dims["y"]>dims["z"] and dims["y"]>dims["x"], "Stage 1 mesh failed V18 upright world-space orientation"
           assert manifest["rigging"]["present"] is False
-          print("Thornhelm Stage 1 V2.1 PBR validation passed")
+          print("Thornhelm Stage 1 V2.2 textured LOD/PBR validation passed")
           print("World-space dimensions:",dims)
           print("LOD0 triangles:",manifest["triangle_count"])
           print("PBR images:",len(images),"textures:",len(textures),"base:",base_count,"normal:",normal_count,"metallic-roughness:",mr_count)
           print("GLB bytes:",len(glb),"Blender bytes:",len(blend))
           PY
 
-      - name: Save validated Stage 1 V2 as a development-only repository backup
+      - name: Save validated Stage 1 V2.2 as a development-only repository backup
         if: success()
         run: |
           set -euo pipefail
-          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2p1"
+          ARCHIVE_DIR="development_assets/creatures/thornhelm/stage1-silhouette-v2p2"
           mkdir -p "$ARCHIVE_DIR"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P1_manifest.json"
-          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P1_hero_preview.png"
-          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P1_Working_Backup.zip" cloud_output/thornhelm-blockout
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_manifest.json "$ARCHIVE_DIR/V2P2_manifest.json"
+          cp cloud_output/thornhelm-blockout/thornhelm_blockout_hero.png "$ARCHIVE_DIR/V2P2_hero_preview.png"
+          zip -qr "$ARCHIVE_DIR/Thornhelm_Silhouette_V2P2_Working_Backup.zip" cloud_output/thornhelm-blockout
           ls -lh "$ARCHIVE_DIR"/*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$ARCHIVE_DIR/Thornhelm_Silhouette_V2_Working_Backup.zip" "$ARCHIVE_DIR/V2_manifest.json" "$ARCHIVE_DIR/V2_hero_preview.png"
           if git diff --cached --quiet; then
-            echo "Stage 1 V2.1 archive already up to date."
+            echo "Stage 1 V2.2 archive already up to date."
           else
-            git commit -m "Archive Thornhelm Stage 1 V2.1 with restored V18 PBR"
+            git commit -m "Archive Thornhelm Stage 1 V2.2 preserving the original textured V18 LOD"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
@@ -152,7 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wildhaven-thornhelm-silhouette-v2p1
+          name: wildhaven-thornhelm-silhouette-v2p2
           path: cloud_output/thornhelm-blockout/
           if-no-files-found: warn
           retention-days: 14

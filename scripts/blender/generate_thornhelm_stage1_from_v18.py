@@ -199,32 +199,49 @@ def main():
     for polygon in high.data.polygons:
         polygon.use_smooth = True
 
-    # Make an independent, game-oriented LOD0 copy while retaining the editable
-    # high-detail V2 sculpt inside the .blend file.
-    low = high.copy()
-    low.data = high.data.copy()
-    low.name = "Thornhelm | silhouette V2 LOD0"
+    # Build LOD0 from the exact, already-textured V18 optimized mesh.
+    # Applying the same world-space silhouette deformation to this mesh preserves
+    # its proven UV set, packed PBR bindings and game-ready topology.
+    low = old_lod.copy()
+    low.data = old_lod.data.copy()
+    low.name = "Thornhelm | silhouette V2.2 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
-    low.matrix_parent_inverse = high.matrix_parent_inverse.copy()
-    low.matrix_world = high.matrix_world.copy()
+    low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
+    low.matrix_world = old_lod.matrix_world.copy()
     low.hide_render = False
     low.hide_set(False)
 
-    target_triangles = max(25000, min(45000, args.lod0_target))
-    ratio = target_triangles / max(1, triangle_count(low))
-    decimate = low.modifiers.new("STAGE 1 V2 | controlled LOD0 reduction", "DECIMATE")
-    decimate.decimate_type = "COLLAPSE"
-    decimate.ratio = ratio
-    set_active(low)
-    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    low_world = low.matrix_world.copy()
+    low_inverse = low_world.inverted()
+    for vertex in low.data.vertices:
+        point = low_world @ vertex.co
+        x, y, z = point.x, point.y, point.z
+        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
+        chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
+        hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
+        neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
+        new_x = x * (
+            1.0
+            + 0.065 * shoulder_mass
+            + 0.048 * hindquarter_mass
+            + 0.025 * neck_blend
+        )
+        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
+        new_z = z + 0.006 * shoulder_mass
+        vertex.co = low_inverse @ Vector((new_x, new_y, new_z))
+    low.data.update()
+
     for polygon in low.data.polygons:
         polygon.use_smooth = True
 
     low_min, low_max, low_dims = world_bounds(low)
+    triangles = triangle_count(low)
+    if not (25000 <= triangles <= 45000):
+        raise RuntimeError(f"Preserved V18 textured LOD falls outside the approved triangle band: {triangles}")
     if not (1.62 <= low_dims.y <= 1.78 and 1.48 <= low_dims.z <= 1.64):
         raise RuntimeError(
-            "Stage 1 V2 silhouette broke the V18 world-space orientation contract: "
+            "Stage 1 V2.2 silhouette broke the V18 world-space orientation contract: "
             f"x={low_dims.x:.4f}, y={low_dims.y:.4f}, z={low_dims.z:.4f}"
         )
 
@@ -239,11 +256,10 @@ def main():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    # Use the known textured material slot from the approved V18 LOD mesh.
-    # The high-detail source and optimized deer can carry different material datablocks.
-    original_materials = [slot.material for slot in old_lod.material_slots]
+    # The new low mesh is a direct data copy of the textured V18 LOD.
+    original_materials = [slot.material for slot in low.material_slots]
     if not original_materials or any(material is None for material in original_materials):
-        raise RuntimeError("The approved V18 LOD material slots are missing")
+        raise RuntimeError("The copied V18 LOD material slots are missing")
     image_nodes = [
         node for material in original_materials if material.use_nodes
         for node in material.node_tree.nodes
@@ -251,21 +267,12 @@ def main():
     ]
     if len(image_nodes) < 3:
         raise RuntimeError(
-            "The approved V18 LOD does not expose the expected PBR image nodes: "
+            "The copied V18 LOD does not expose the expected PBR image nodes: "
             f"found {len(image_nodes)}, expected at least 3"
         )
-    high_uv_names = set(high.data.uv_layers.keys())
-    lod_uv_names = set(old_lod.data.uv_layers.keys())
-    if not high_uv_names or not lod_uv_names or not high_uv_names.intersection(lod_uv_names):
-        raise RuntimeError(
-            "The V18 high-detail and textured LOD meshes do not share a UV layer: "
-            f"high={sorted(high_uv_names)}, lod={sorted(lod_uv_names)}"
-        )
-    # Assign the V18 PBR set to the new LOD0; keep the original source material
-    # datablocks unchanged and restore them after the neutral clay review renders.
-    low.data.materials.clear()
-    for material in original_materials:
-        low.data.materials.append(material)
+    lod_uv_names = set(low.data.uv_layers.keys())
+    if not lod_uv_names:
+        raise RuntimeError("The copied V18 textured LOD has no UV layers")
     clay = clay_material()
     low.data.materials.clear()
     low.data.materials.append(clay)
@@ -342,8 +349,8 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V2",
-        "pipeline_version": "THORNHELM_STAGE1_V2P1_PBR_PRESERVATION",
+        "asset": "Thornhelm — V18-native anatomical silhouette V2.2",
+        "pipeline_version": "THORNHELM_STAGE1_V2P2_TEXTURED_LOD_PRESERVED",
         "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
         "status": "generated_review_required",
         "not_final_art": True,
@@ -367,13 +374,14 @@ def main():
         "uv_layers_used": sorted(high_uv_names.intersection(lod_uv_names)),
         "silhouette_adjustments": {
             "applied": True,
-            "method": "Smooth Gaussian vertex-space deformation on a duplicate of the V18 high-detail source in the verified V18 world coordinate system",
+            "method": "Smooth Gaussian vertex-space deformation on a high-detail source duplicate and the original textured V18 LOD mesh in the verified V18 world coordinate system",
             "forequarter_shoulder_width_peak": 1.065,
             "hindquarter_width_peak": 1.048,
             "neck_transition_width_peak": 1.025,
             "lower_chest_depth_change_m": 0.020,
             "untouched_v18_source_preserved": True,
-            "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True
+            "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
+            "new_lod0_derived_from_original_textured_v18_lod": True
         },
         "coordinate_contract": {
             "up": "+Y",
@@ -396,7 +404,7 @@ def main():
             "valid_magic": glb_path.read_bytes()[:4] == b"glTF"
         },
         "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
-        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved; the V2.1 silhouette is a separate duplicate. The new LOD0 uses the verified V18 textured LOD material set and shared UV layers."
+        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
