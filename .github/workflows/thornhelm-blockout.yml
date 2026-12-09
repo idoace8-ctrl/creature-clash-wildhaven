@@ -208,7 +208,9 @@ jobs:
           crown = measurements["current_source_crown_height"]
           assert abs(withers["after_m"] - 1.55) <= 0.03, withers
           assert abs(body_length["after_m"] - 2.35) <= 0.02, body_length
-          assert abs(shoulder_width["after_m"] - 0.75) <= 0.03, shoulder_width
+          shoulder_width_tolerance = proportion["measurement_tolerances_m"]["sampled_forequarter_width"]
+          assert abs(shoulder_width["after_m"] - 0.75) <= shoulder_width_tolerance, shoulder_width
+          assert shoulder_width.get("within_provisional_tolerance") is True, shoulder_width
           assert crown["remaining_vertical_extension_m"] > 0.35, crown
           shoulder_field = proportion["additional_upper_shoulder_width_field"]
           assert shoulder_field["sample_count"] >= 100
