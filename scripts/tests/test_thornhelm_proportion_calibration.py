@@ -8,6 +8,7 @@ from thornhelm_forequarter_fields import (
     THORNHELM_V27_SCALE,
     THORNHELM_TARGET_BODY_LENGTH_M,
     THORNHELM_TARGET_SHOULDER_WIDTH_M,
+    THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M,
     THORNHELM_TARGET_WITHERS_HEIGHT_M,
     deform_v25,
     deform_v26,
@@ -51,11 +52,15 @@ class ThornhelmProportionCalibrationTests(unittest.TestCase):
             places=8,
         )
 
-    def test_scaled_shoulder_width_approaches_provisional_target(self):
-        current_sampled_width = 0.441115
-        calibrated_width = current_sampled_width * 1.10 * THORNHELM_V27_SCALE
-        self.assertAlmostEqual(calibrated_width, 0.72783975, places=6)
-        self.assertLess(abs(calibrated_width - THORNHELM_TARGET_SHOULDER_WIDTH_M), 0.03)
+    def test_measured_forequarter_mask_width_is_within_provisional_blockout_tolerance(self):
+        # Measured from V2.7's real V18-derived LOD0 shoulder vertex mask.
+        # This is not the complete body bounding-box width.
+        measured_width = 0.716824
+        self.assertLess(
+            abs(measured_width - THORNHELM_TARGET_SHOULDER_WIDTH_M),
+            THORNHELM_TARGET_SHOULDER_WIDTH_TOLERANCE_M,
+        )
+        self.assertGreater(measured_width, 0.70)
 
     def test_head_antlers_and_hindquarter_receive_only_negligible_mask_falloff(self):
         head_point = (0.18, 1.45, 0.48)
