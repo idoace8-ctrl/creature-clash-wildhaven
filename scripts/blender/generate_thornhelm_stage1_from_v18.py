@@ -788,7 +788,7 @@ def main():
         "status": "generated_review_required",
         "not_final_art": True,
         "input_working_scene_sha256": source_sha256,
-        "source_scene_lineage": "V2.5 working scene container with untouched V18 high-detail source and original textured V18 LOD; V2.6 deformation reapplied from those original V18 meshes",
+        "source_scene_lineage": "Preserved V18 scene lineage; untouched V18 high-detail source and original textured V18 LOD are the geometry inputs. V2.5 forequarter shaping is reproduced from the untouched V18 coordinates, then the localized V2.6 refinement is applied.",
         "source_asset": v18_manifest.get("source_asset", {}),
         "source_mesh_triangles": source_triangles,
         "source_dimensions_m": {
@@ -879,7 +879,7 @@ def main():
         },
         "review_gate": "Approve the refined chest/shoulder, scapular dome, upper crest and foreleg transition in front, side, rear and three-quarter views before any new body region or identity-specific head/antler work",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. The V2.5 candidate meshes remain in the saved .blend but are hidden from the V2.6 review render; the untouched V18 source objects remain preserved. The V2.6 shape is reapplied to those original V18 high-detail and textured LOD meshes, not accumulated on the already-deformed V2.5 mesh. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
+        "quality_note": "V2.6 is a restrained same-stage forequarter refinement, not final art and not visual approval. Earlier V2.5 candidate meshes are preserved and hidden if present in the source scene; none is deleted or allowed to overlap the V2.6 review renders. The V2.6 shape is calculated from untouched V18 high-detail and original textured V18 LOD meshes; V2.5 shaping is reproduced mathematically from the original V18 coordinates before the small V2.6 fields, never accumulated on a previously deformed mesh. Only the scapular dome, upper shoulder crest and foreleg-to-torso junction receive incremental shape changes; head, antlers, ears, hindquarters, lower limbs beyond the junction and nature accessories are unchanged. Original V18 UVs and PBR datablocks remain attached to the new independent LOD0 copy."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
