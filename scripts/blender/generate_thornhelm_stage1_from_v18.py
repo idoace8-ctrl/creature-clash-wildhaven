@@ -777,7 +777,7 @@ def main():
             "design_limits": {
                 "scapular_dome_peak_outward_m": 0.006,
                 "scapular_crest_peak_upward_m": 0.004,
-                "foreleg_transition_peak_inward_m": 0.004,
+                "foreleg_transition_peak_inward_m": 0.006,
                 "foreleg_transition_peak_longitudinal_m": -0.003,
                 "max_incremental_displacement_m": 0.010
             }
@@ -798,7 +798,7 @@ def main():
             "brisket_forward_projection_m": 0.015,
             "scapular_dome_peak_outward_m": 0.006,
             "scapular_crest_peak_upward_m": 0.004,
-            "foreleg_transition_peak_inward_m": 0.004,
+            "foreleg_transition_peak_inward_m": 0.006,
             "foreleg_transition_peak_longitudinal_m": -0.003,
             "untouched_v18_source_preserved": True,
             "v18_accessory_collection_preserved_and_hidden_for_anatomy_review": True,
