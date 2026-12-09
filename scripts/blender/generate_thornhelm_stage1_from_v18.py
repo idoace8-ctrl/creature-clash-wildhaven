@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thornhelm Stage 2 V2.6: restrained forequarter surface refinement from the preserved V18 base."""
+"""Thornhelm Stage 2 V2.7: body proportion calibration from the preserved V18 base."""
 from __future__ import annotations
 
 import argparse
