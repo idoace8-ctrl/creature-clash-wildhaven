@@ -156,7 +156,7 @@ def restore_source_glb_textures(source_glb_path, output_dir):
     json_length, json_type = struct.unpack_from("<II", raw, 12)
     if json_type != 0x4E4F534A:
         raise RuntimeError("Original V18 GLB JSON chunk is missing")
-    document = json.loads(raw[20:20 + json_length].decode("utf-8").rstrip(" \\0"))
+    document = json.loads(raw[20:20 + json_length].decode("utf-8").rstrip(" \0"))
     binary_header = 20 + json_length
     binary_length, binary_type = struct.unpack_from("<II", raw, binary_header)
     if binary_type != 0x004E4942:
@@ -651,7 +651,7 @@ def main():
     if exported_json_type != 0x4E4F534A:
         raise RuntimeError("The exported GLB has no JSON chunk")
     exported_glb_json = json.loads(
-        exported_glb_bytes[20:20 + exported_json_length].decode("utf-8").rstrip(" \\0")
+        exported_glb_bytes[20:20 + exported_json_length].decode("utf-8").rstrip(" \0")
     )
     exported_primitive = exported_glb_json["meshes"][0]["primitives"][0]
     exported_vertex_count = exported_glb_json["accessors"][
