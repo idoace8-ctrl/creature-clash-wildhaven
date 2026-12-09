@@ -312,47 +312,17 @@ def main():
         obj.matrix_parent_inverse=root.matrix_world.inverted()
         obj.matrix_world=world_matrix
 
-    # Detect whether Blender imported the GLB as Z-up or Y-up. The longest
-    # dimension is the deer height; convert it to the project's +Y-up contract.
+    # Preserve the verified V18 source orientation.
+    # Do not infer the up-axis from the longest bounding-box dimension: deer
+    # body length can be close to or greater than standing height.
     bpy.context.view_layer.update()
     mins,maxs,dims=bounds_for(imported)
-    vertical_axis=max(range(3),key=lambda i:dims[i])
-    if vertical_axis==2:
-        root.rotation_euler[0]=math.radians(-90)
-    elif vertical_axis==0:
-        root.rotation_euler[1]=math.radians(90)
+    if not (1.45 <= dims.y <= 1.85 and 1.25 <= dims.z <= 1.75 and 0.45 <= dims.x <= 0.80):
+        raise RuntimeError(f"Imported deer does not match the verified V18 axis contract: dimensions x={dims.x:.3f}, y={dims.y:.3f}, z={dims.z:.3f}. Refusing automatic rotation.")
+    root.rotation_euler=(0.0,0.0,0.0)
+    root.location=(0.0,0.0,0.0)
     bpy.context.view_layer.update()
     mins,maxs,dims=bounds_for(imported)
-
-    # Align the long horizontal body axis with +Z. The high head/antler-root
-    # region identifies which end is forward.
-    horizontal_long_axis=0 if dims.x>=dims.z else 2
-    head_axis_values=[]
-    for obj in imported:
-        if obj.type=="MESH":
-            for v in obj.data.vertices:
-                p=obj.matrix_world @ v.co
-                if p.y > mins.y + dims.y*0.58 and p.y < mins.y + dims.y*0.84:
-                    head_axis_values.append(p.x if horizontal_long_axis==0 else p.z)
-    head_axis_center=(sum(head_axis_values)/len(head_axis_values)) if head_axis_values else 1.0
-    head_sign=1 if head_axis_center>=0 else -1
-    if horizontal_long_axis==0:
-        # +X head direction becomes +Z with a -90 degree yaw.
-        root.rotation_euler[1]=math.radians(-90 if head_sign>0 else 90)
-    elif head_sign<0:
-        # Source already uses Z as the long axis, but its head points toward -Z.
-        root.rotation_euler[1]=math.radians(180)
-    bpy.context.view_layer.update()
-    mins,maxs,dims=bounds_for(imported)
-
-    # Place the source on the ground and centre its footprint, preserving real scale.
-    root.location.x -= (mins.x+maxs.x)*0.5
-    root.location.y -= mins.y
-    root.location.z -= (mins.z+maxs.z)*0.5
-    bpy.context.view_layer.update()
-    mins,maxs,dims=bounds_for(imported)
-    if abs(dims.y-1.70)>0.25:
-        raise RuntimeError(f"Unexpected imported deer height after axis conversion: {dims.y:.3f} m")
 
     # Keep the imported CC0 source untouched. Stage 1 sculpts a separate high-resolution duplicate.
     source_coll=make_collection("SOURCE | original high-detail CC0 deer")
