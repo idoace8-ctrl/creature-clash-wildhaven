@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thornhelm Stage 1 V2.4 QA: measured anatomy export with traceable validation."""
+"""Thornhelm Stage 2 V2.5: focused chest and shoulder anatomy pass from the preserved V18 base."""
 from __future__ import annotations
 
 import argparse
@@ -360,7 +360,7 @@ def main():
     # local transform, world transform, UVs and original PBR material slots.
     high = source.copy()
     high.data = source.data.copy()
-    high.name = "Thornhelm | silhouette V2.4 high-detail sculpt"
+    high.name = "Thornhelm | chest shoulder V2.5 high-detail sculpt"
     stage_collection.objects.link(high)
     high.parent = root
     high.matrix_parent_inverse = source.matrix_parent_inverse.copy()
@@ -376,20 +376,25 @@ def main():
         point = world_matrix @ vertex.co
         x, y, z = point.x, point.y, point.z
 
-        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
+        shoulder_mass = gaussian(z, 0.12, 0.16) * gaussian(y, 0.84, 0.17)
         chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
         hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
         neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
+        thoracic_barrel = gaussian(z, 0.02, 0.22) * gaussian(y, 0.70, 0.18)
+        brisket_projection = gaussian(z, 0.10, 0.15) * gaussian(y, 0.52, 0.13)
 
-        # Controlled silhouette changes: broad upper masses, natural lower limbs.
+        # V2.5 focuses only on the forequarter: broad but tapered shoulder,
+        # fuller ribcage and a controlled brisket drop/projection. V2.4's
+        # subtle hindquarter and neck baseline is retained unchanged.
         new_x = x * (
             1.0
-            + 0.065 * shoulder_mass
+            + 0.100 * shoulder_mass
             + 0.048 * hindquarter_mass
             + 0.025 * neck_blend
+            + 0.030 * thoracic_barrel
         )
-        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
-        new_z = z + 0.006 * shoulder_mass
+        new_y = y - 0.027 * chest_under - 0.012 * brisket_projection
+        new_z = z + 0.004 * shoulder_mass + 0.015 * brisket_projection
 
         vertex.co = inverse_world @ Vector((new_x, new_y, new_z))
 
@@ -402,7 +407,7 @@ def main():
     # its proven UV set, packed PBR bindings and game-ready topology.
     low = old_lod.copy()
     low.data = old_lod.data.copy()
-    low.name = "Thornhelm | silhouette V2.4 textured LOD0"
+    low.name = "Thornhelm | chest shoulder V2.5 textured LOD0"
     export_collection.objects.link(low)
     low.parent = root
     low.matrix_parent_inverse = old_lod.matrix_parent_inverse.copy()
@@ -414,37 +419,49 @@ def main():
     low_inverse = low_world.inverted()
     displacement_samples = []
     affected_regions = {
-        "forequarter_shoulder": {"before_x": [], "after_x": []},
-        "hindquarter": {"before_x": [], "after_x": []},
-        "lower_chest": {"before_x": [], "after_x": []},
-        "neck_transition": {"before_x": [], "after_x": []},
+        name: {"before": [], "after": [], "displacement": []}
+        for name in (
+            "forequarter_shoulder",
+            "hindquarter",
+            "lower_chest",
+            "thoracic_barrel",
+            "brisket_projection",
+            "neck_transition",
+        )
     }
     for vertex in low.data.vertices:
         point = low_world @ vertex.co
         x, y, z = point.x, point.y, point.z
-        shoulder_mass = gaussian(z, 0.12, 0.17) * gaussian(y, 0.82, 0.21)
+        shoulder_mass = gaussian(z, 0.12, 0.16) * gaussian(y, 0.84, 0.17)
         chest_under = gaussian(z, 0.10, 0.16) * gaussian(y, 0.58, 0.16)
         hindquarter_mass = gaussian(z, -0.52, 0.19) * gaussian(y, 0.78, 0.22)
         neck_blend = gaussian(z, 0.34, 0.14) * gaussian(y, 1.10, 0.18)
+        thoracic_barrel = gaussian(z, 0.02, 0.22) * gaussian(y, 0.70, 0.18)
+        brisket_projection = gaussian(z, 0.10, 0.15) * gaussian(y, 0.52, 0.13)
         new_x = x * (
             1.0
-            + 0.065 * shoulder_mass
+            + 0.100 * shoulder_mass
             + 0.048 * hindquarter_mass
             + 0.025 * neck_blend
+            + 0.030 * thoracic_barrel
         )
-        new_y = y - 0.020 * chest_under + 0.008 * shoulder_mass * gaussian(y, 1.00, 0.15)
-        new_z = z + 0.006 * shoulder_mass
+        new_y = y - 0.027 * chest_under - 0.012 * brisket_projection
+        new_z = z + 0.004 * shoulder_mass + 0.015 * brisket_projection
         new_point = Vector((new_x, new_y, new_z))
-        displacement_samples.append((new_point - point).length)
+        displacement = (new_point - point).length
+        displacement_samples.append(displacement)
         for name, weight, threshold in (
             ("forequarter_shoulder", shoulder_mass, 0.15),
             ("hindquarter", hindquarter_mass, 0.15),
             ("lower_chest", chest_under, 0.15),
+            ("thoracic_barrel", thoracic_barrel, 0.15),
+            ("brisket_projection", brisket_projection, 0.15),
             ("neck_transition", neck_blend, 0.15),
         ):
             if weight >= threshold:
-                affected_regions[name]["before_x"].append(x)
-                affected_regions[name]["after_x"].append(new_x)
+                affected_regions[name]["before"].append(tuple(point))
+                affected_regions[name]["after"].append(tuple(new_point))
+                affected_regions[name]["displacement"].append(displacement)
         vertex.co = low_inverse @ new_point
     low.data.update()
 
@@ -456,15 +473,22 @@ def main():
         return sorted_values[index]
     def region_width_delta(region_name):
         region = affected_regions[region_name]
-        if len(region["before_x"]) < 2 or len(region["after_x"]) < 2:
-            raise RuntimeError(f"Not enough vertices to measure silhouette region: {region_name}")
-        before_width = max(region["before_x"]) - min(region["before_x"])
-        after_width = max(region["after_x"]) - min(region["after_x"])
+        if len(region["before"]) < 2 or len(region["after"]) < 2:
+            raise RuntimeError(f"Not enough vertices to measure anatomy region: {region_name}")
+        before = region["before"]
+        after = region["after"]
+        displacement = region["displacement"]
+        before_width = max(point[0] for point in before) - min(point[0] for point in before)
+        after_width = max(point[0] for point in after) - min(point[0] for point in after)
         return {
-            "vertices": len(region["before_x"]),
-            "before_m": round(before_width, 6),
-            "after_m": round(after_width, 6),
+            "vertices": len(before),
+            "before_width_m": round(before_width, 6),
+            "after_width_m": round(after_width, 6),
             "delta_m": round(after_width - before_width, 6),
+            "mean_vertex_displacement_m": round(sum(displacement) / len(displacement), 6),
+            "max_vertex_displacement_m": round(max(displacement), 6),
+            "mean_vertical_shift_m": round(sum(after[i][1] - before[i][1] for i in range(len(before))) / len(before), 6),
+            "mean_longitudinal_shift_m": round(sum(after[i][2] - before[i][2] for i in range(len(before))) / len(before), 6),
         }
     silhouette_deformation = {
         "vertex_count": len(displacement_samples),
@@ -484,8 +508,14 @@ def main():
         raise RuntimeError("Silhouette deformation did not reach the minimum review threshold")
     if silhouette_deformation["max_displacement_m"] > 0.050:
         raise RuntimeError("Silhouette deformation exceeded the 50 mm safety limit")
-    if silhouette_deformation["regions"]["forequarter_shoulder"]["delta_m"] < 0.005:
-        raise RuntimeError("Forequarter shoulder width change is below the 5 mm review threshold")
+    if silhouette_deformation["regions"]["forequarter_shoulder"]["mean_vertex_displacement_m"] < 0.012:
+        raise RuntimeError("Forequarter shoulder anatomy change is below the 12 mm review threshold")
+    if silhouette_deformation["regions"]["thoracic_barrel"]["mean_vertex_displacement_m"] < 0.010:
+        raise RuntimeError("Thoracic barrel anatomy change is below the 10 mm review threshold")
+    if silhouette_deformation["regions"]["brisket_projection"]["mean_vertical_shift_m"] > -0.010:
+        raise RuntimeError("Brisket lower-chest drop is below the 10 mm review threshold")
+    if silhouette_deformation["regions"]["brisket_projection"]["mean_longitudinal_shift_m"] < 0.005:
+        raise RuntimeError("Brisket forward projection is below the 5 mm review threshold")
     if silhouette_deformation["regions"]["hindquarter"]["delta_m"] < 0.005:
         raise RuntimeError("Hindquarter width change is below the 5 mm review threshold")
 
@@ -676,11 +706,17 @@ def main():
 
     triangles = triangle_count(low)
     manifest = {
-        "asset": "Thornhelm — V18-native anatomical silhouette V2.4 QA",
-        "pipeline_version": "THORNHELM_STAGE1_V2P4_QA",
+        "asset": "Thornhelm — V18-native chest and shoulder anatomy V2.5",
+        "pipeline_version": "THORNHELM_STAGE2_CHEST_SHOULDER_V2P5",
         "source_glb_sha256": hashlib.sha256(Path(args.source_glb).read_bytes()).hexdigest(),
         "source_texture_restore": texture_restore,
-        "stage": "STAGE_1_ANATOMICAL_SILHOUETTE_REVIEW",
+        "stage": "STAGE_2_CHEST_AND_SHOULDER_ANATOMY",
+        "anatomy_focus": {
+            "baseline": "V2.4 approved technical baseline; visual silhouette remains reviewable",
+            "incremental_regions": ["forequarter shoulder", "thoracic barrel", "lower chest", "brisket projection"],
+            "preserved_regions": ["head", "antlers", "ears", "hindquarter baseline", "lower limbs", "nature accessories"],
+            "sculpt_intent": "broader scapular mass, deeper ribcage, tapered chest-to-foreleg transition, and a controlled brisket profile",
+        },
         "status": "generated_review_required",
         "not_final_art": True,
         "input_v18_blend_sha256": source_sha256,
@@ -754,9 +790,9 @@ def main():
                 int(silhouette_deformation["vertex_count"]) - int(exported_vertex_count)
             ),
         },
-        "review_gate": "Approve the four-view anatomical silhouette before changing the head, antlers or nature armor",
+        "review_gate": "Approve chest and shoulder anatomy in front, side, rear and three-quarter views before moving to the next body region",
         "qa_status": "pending_final_technical_validation",
-        "quality_note": "The V18 scene, root transform, review lights and camera framing are reused. The original V18 source mesh and nature details remain editable and preserved. LOD0 is a separately deformed copy of the approved V18 textured LOD, preserving its exact UV and PBR material datablocks."
+        "quality_note": "V2.5 is a focused chest/shoulder iteration on the V18-native baseline. The original V18 source and V2.4 candidate are preserved. Only the thoracic forequarter fields are strengthened; head, antlers, hindquarter baseline, lower limb baseline and nature accessories are not redesigned in this pass. The original V18 UV and PBR datablocks remain attached to the new LOD0 copy."
     }
     (output / "thornhelm_blockout_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
